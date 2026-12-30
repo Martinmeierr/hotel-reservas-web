@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { userInfo } from 'node:os'
 import { expect, test as base, type Page } from '@playwright/test'
 import type { Bloqueo, Reserva, ReservaDetalle } from '../src/api/tipos.ts'
 import { readFileSync } from 'node:fs'
@@ -44,6 +46,16 @@ export class Api {
     this.pedir<ReservaDetalle>('POST', '/api/reservas', { entrada: this.hoy, salida: this.dia(2), monto: 100_000, ...d })
   accion = (id: number, a: string) => this.pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`)
   ver = (id: number) => this.pedir<ReservaDetalle>('GET', `/api/reservas/${id}`)
+
+  /**
+   * Corre una estadía un día hacia atrás, como si hubiera entrado ayer. La API no permite fabricar el pasado
+   * (y está bien), así que se toca la base de pruebas.
+   */
+  async retroceder(id: number) {
+    if (process.env.HOTEL_E2E === 'simulado') return void (await fetch(`${API}/_prueba/retroceder/${id}`, { method: 'POST' }))
+    const servidor = process.env.HOTEL_PG ?? `postgres://${userInfo().username}@127.0.0.1:5432`
+    execFileSync('psql', [`${servidor}/hotel_e2e`, '-qv', 'ON_ERROR_STOP=1', '-c', `update tramo set entrada = entrada - 1, salida = salida - 1, ocupada_el = ocupada_el - interval '1 day' where reserva_id = ${Number(id)}`])
+  }
 
   /** Un huésped que entró ayer y se va hoy. */
   async saleHoy(habitacion: string, nombre: string, extra: Record<string, unknown> = {}) {

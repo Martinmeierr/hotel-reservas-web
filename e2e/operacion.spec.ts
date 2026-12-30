@@ -7,9 +7,10 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await api.saleHoy('6', sale, { monto: 90_000, sena: 30_000, medio_sena: 'efectivo' })
   await api.reservar({ habitacion: '6', nombre: entra, monto: 80_000 })
 
+  const llegada = page.getByRole('region', { name: 'Llegadas de hoy' }).getByRole('button', { name: new RegExp(entra) })
   await page.goto('/')
   await expect(page.getByRole('link', { name: /Recambio en el día/ }).filter({ hasText: entra })).toContainText(`Todavía no salió ${sale}`)
-  await page.getByRole('button', { name: new RegExp(entra) }).click()
+  await llegada.click()
   const d = dialogo(page)
   await expect(d.getByRole('button', { name: 'Hacer check-in' })).toBeDisabled()
   await expect(d.getByText(new RegExp(sale))).toBeVisible()
@@ -22,7 +23,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await expect(tarjeta).toContainText('Entra hoy')
 
   await page.getByRole('link', { name: 'Tablero' }).click()
-  await page.getByRole('button', { name: new RegExp(sale) }).click()
+  await page.getByRole('region', { name: 'Salidas de hoy' }).getByRole('button', { name: new RegExp(sale) }).click()
   await expect(d.getByText('Tiene saldo pendiente.')).toBeVisible()
   await expect(d.getByLabel('Registrar pago ($)')).toHaveValue('60.000')
   await d.getByLabel('Medio').selectOption('mercado_pago')
@@ -36,7 +37,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await page.keyboard.press('Escape')
 
   // Salió, pero sigue sucia.
-  await page.getByRole('button', { name: new RegExp(entra) }).click()
+  await llegada.click()
   await expect(d.getByRole('button', { name: 'Hacer check-in' })).toBeDisabled()
   await expect(d.getByText('Todavía no se puede hacer el check-in.')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -46,12 +47,12 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await expect(page.getByRole('region', { name: 'Listas' }).getByRole('article', { name: 'Habitación 6', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Tablero' }).click()
-  await page.getByRole('button', { name: new RegExp(entra) }).click()
+  await llegada.click()
   await d.getByRole('button', { name: 'Hacer check-in' }).click()
   await aviso(page, `Check-in hecho: ${entra}, habitación 6`)
   await expect(d.getByText('Alojado')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: new RegExp(entra) })).toContainText('ya ingresó')
+  await expect(llegada).toContainText('ya ingresó')
 })
 
 test('limpieza: deshacer vuelve a dejarla pendiente', async ({ page, api }) => {
@@ -68,9 +69,12 @@ test('limpieza: deshacer vuelve a dejarla pendiente', async ({ page, api }) => {
 
 test('repaso de una habitación ocupada', async ({ page, api }) => {
   await api.vaciar('8')
+  // Si no, la limpieza a fondo de hoy ya cuenta y no hace falta repaso.
+  await api.pedir('DELETE', '/api/limpieza/8/lista')
   const nombre = unico('Sigue Alojado')
-  const r = await api.reservar({ habitacion: '8', nombre, entrada: api.dia(-1), salida: api.dia(3) })
+  const r = await api.reservar({ habitacion: '8', nombre, salida: api.dia(4) })
   await api.accion(r.id, 'checkin')
+  await api.retroceder(r.id)
   await page.goto('/#/limpieza')
   const tarjeta = page.getByRole('region', { name: 'Repaso de habitaciones ocupadas' }).getByRole('article', { name: 'Habitación 8', exact: true })
   await expect(tarjeta).toContainText(`Sigue ${nombre}`)
@@ -155,4 +159,29 @@ test('cambio de habitación de un alojado, hoy: exige la nueva limpia y ensucia 
   await page.goto('/#/limpieza')
   await page.reload()
   await expect(page.getByRole('region', { name: 'Para limpiar ahora' }).getByRole('article', { name: 'Habitación 16', exact: true })).toBeVisible()
+})
+
+test('mudanza planificada: se avisa ese día y se hace desde la reserva', async ({ page, api }) => {
+  await api.vaciar('35', '36')
+  const nombre = unico('Se Muda Mañana')
+  const r = await api.reservar({ habitacion: '35', nombre, salida: api.dia(3) })
+  await api.accion(r.id, 'checkin')
+  await abrirReserva(page, nombre)
+  const d = dialogo(page)
+  await d.getByRole('button', { name: 'Cambiar de habitación' }).click()
+  await d.getByLabel('Desde qué día').fill(api.dia(1))
+  await d.getByLabel('Pasa a la habitación').selectOption('36')
+  await expect(d.getByText(/sigue en la 35/)).toBeVisible()
+  await d.getByRole('button', { name: 'Cambiar habitación' }).click()
+  await expect(d.getByText('Cambio de habitación previsto.')).toBeVisible()
+  await expect(d.getByRole('button', { name: 'Hacer la mudanza' })).toHaveCount(0)
+
+  // Pasa un día.
+  await api.retroceder(r.id)
+  await page.goto('/#/tablero')
+  await page.reload()
+  await page.getByRole('region', { name: 'Avisos' }).getByRole('button', { name: new RegExp(nombre) }).filter({ hasText: 'Cambio de habitación' }).click()
+  await d.getByRole('button', { name: 'Hacer la mudanza' }).click()
+  await aviso(page, 'Mudanza hecha: ahora está en la 36')
+  await expect(d.getByRole('heading', { name: 'Habitación 36' })).toBeVisible()
 })

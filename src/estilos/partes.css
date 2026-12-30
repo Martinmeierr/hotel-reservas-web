@@ -62,7 +62,7 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .f input:disabled, .f select:disabled { opacity: 0.6; cursor: not-allowed; }
 .filters input { flex: 1 1 200px; width: auto; }
 .filters select { width: auto; }
-.tw { overflow-x: auto; }
+.tw { overflow-x: auto; position: relative; }
 .tw.viejo { opacity: 0.6; }
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 th { font-size: 12px; text-align: left; color: var(--muted); font-weight: 500; padding: 8px 10px 12px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
@@ -118,7 +118,8 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .hist time { color: var(--muted); font-size: 12.5px; padding-top: 1px; }
 .hist b { font-weight: 500; }
 .hist span { display: block; color: var(--muted); overflow-wrap: anywhere; }
-.rechazos { max-height: 220px; overflow: auto; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 6px; }
+
+.rechazos { position: relative; max-height: 220px; overflow: auto; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 6px; }
 .enlace { background: none; border: 0; padding: 6px 0; font-weight: 500; color: var(--accent); align-self: flex-start; }
 .enlace:hover { text-decoration: underline; }
 
@@ -138,7 +139,7 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 }
 @media (max-width: 940px) {
   .lgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
-  .lc .btn { min-height: 48px; font-size: 15px; }
+  .lc .btn.sm { min-height: 48px; font-size: 15px; }
   .lc p { font-size: 13.5px; }
   .btn { min-height: 42px; }
   .btn.sm { min-height: 40px; }

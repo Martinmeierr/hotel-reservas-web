@@ -9,8 +9,8 @@ describe('plata', () => {
   it('rechaza lo dudoso en vez de adivinar', () => {
     for (const t of ['', '100.5', '48.00', '1,000', '48,50', '-100', '1e5', 'mil', '1.0000', '.500', '9'.repeat(20)]) expect(leerPesos(t), t).toBeNull()
   })
-  it('lo que muestra se puede volver a leer', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: TOPE }), (n) => {
+  it('lo que muestra se puede volver a leer', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: TOPE }), (n) => {
       expect(leerPesos(miles(n))).toBe(n)
       expect(leerPesos(pesos(n))).toBe(n)
       expect(leerPesos(String(n))).toBe(n)

@@ -37,7 +37,7 @@ test('cambiar la contraseña cierra las demás sesiones y la vieja deja de servi
   const limpio = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const p = await limpio.newPage()
   await p.goto(page.url())
-  await p.getByLabel('Contraseña').fill(NUEVA)
+  await p.getByLabel('Contraseña', { exact: true }).fill(NUEVA)
   await p.getByRole('button', { name: 'Entrar' }).click()
   await expect(p.getByRole('heading', { name: 'Cobros' })).toBeVisible()
   await limpio.close()
@@ -50,14 +50,14 @@ test('cinco fallos seguidos: cuenta regresiva, y ni la correcta entra mientras t
   for (let i = 0; i < 5; i++) {
     await expect(p.getByRole('button', { name: 'Entrar' })).toBeEnabled()
     const r = p.waitForResponse((x) => x.url().endsWith('/api/sesion'))
-    await p.getByLabel('Contraseña').fill(`mala-${i}`)
+    await p.getByLabel('Contraseña', { exact: true }).fill(`mala-${i}`)
     await p.keyboard.press('Enter')
     await r
     if (await p.getByRole('timer').isVisible()) break
   }
   // Si el quinto fallo todavía responde 401, el siguiente intento ya encuentra la espera.
   if (!(await p.getByRole('timer').isVisible())) {
-    await p.getByLabel('Contraseña').fill(NUEVA)
+    await p.getByLabel('Contraseña', { exact: true }).fill(NUEVA)
     await p.keyboard.press('Enter')
   }
   await expect(p.getByRole('timer')).toHaveText(/^(1:00|0:5\d)$/)

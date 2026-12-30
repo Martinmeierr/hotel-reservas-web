@@ -11,10 +11,10 @@ for (const tema of ['claro', 'oscuro'] as const) {
     p.on('pageerror', (e) => console.log(`[${tema} ${equipo}]`, e.message))
     const foto = (n: string) => p.screenshot({ path: `${carpeta}/${n}-${tema}-${equipo}.png` })
     await p.goto(url)
-    await p.getByLabel('Contraseña').waitFor()
+    await p.getByLabel('Contraseña', { exact: true }).waitFor()
     await p.waitForTimeout(300)
     await foto('0-ingreso')
-    await p.getByLabel('Contraseña').fill(process.env.HOTEL_CLAVE ?? '12345')
+    await p.getByLabel('Contraseña', { exact: true }).fill(process.env.HOTEL_CLAVE ?? '12345')
     await p.getByRole('button', { name: 'Entrar' }).click()
     await p.getByRole('heading', { name: 'Llegadas de hoy' }).waitFor()
     for (const [i, s] of ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones'].entries()) {

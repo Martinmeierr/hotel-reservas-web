@@ -70,9 +70,9 @@ describe('filas', () => {
     expect(rechazadas[0]?.motivo).toBe('Falta el nombre; la salida tiene que ser posterior a la entrada; no se entiende el monto «y»; no se entiende la seña «x»')
     expect(rechazadas[1]?.motivo).toBe('Falta la habitación; no se entiende la entrada «pronto»; falta la salida')
   })
-  it('ninguna fila con datos se pierde en silencio', () => {
+  it('ninguna fila con datos se pierde en silencio', async () => {
     const celda = fc.oneof(fc.constant(null), fc.string(), fc.double(), fc.boolean(), fc.date())
-    fc.assert(fc.property(fc.array(fc.array(celda, { minLength: 7, maxLength: 7 })), (datos) => {
+    await fc.assert(fc.property(fc.array(fc.array(celda, { minLength: 7, maxLength: 7 })), (datos) => {
       const r = leerFilas([hoja[0] ?? [], ...datos], 0, mapearColumnas(hoja[0] ?? []))
       const conDatos = datos.filter((f) => f.some((c) => c !== null && !(typeof c === 'string' && c.trim() === ''))).length
       expect(r.filas.length + r.rechazadas.length).toBe(conDatos)

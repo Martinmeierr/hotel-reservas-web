@@ -62,7 +62,7 @@ function Avisos({ t }: { t: DatosTablero }) {
     ...t.sin_sena.map((r) => (
       <button type="button" className="row" key={`s${r.id}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>
         <Circulo habitacion={r.habitacion} tono="block" />
-        <span className="g"><b>Reserva sin seña</b><small>{r.nombre} entra el {corta(r.entrada)}</small></span>
+        <span className="g"><b>Reserva sin seña</b><small>{r.nombre} entra {r.entrada === t.hoy ? 'hoy' : `el ${corta(r.entrada)}`}</small></span>
         <span className="amt"><Pastilla tono="block">Sin seña</Pastilla></span>
       </button>
     )),

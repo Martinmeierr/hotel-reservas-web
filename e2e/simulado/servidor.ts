@@ -25,6 +25,11 @@ createServer((pedido, respuesta) => {
       respuesta.setHeader('Vary', 'Origin')
     }
     if (pedido.method === 'OPTIONS') return respuesta.writeHead(204).end()
+    const atras = /^\/_prueba\/retroceder\/(\d+)$/.exec(pedido.url ?? '')
+    if (atras) {
+      simulado.retroceder(Number(atras[1]))
+      return respuesta.writeHead(204).end()
+    }
     const texto = Buffer.concat(partes).toString()
     let cuerpo: unknown
     try {

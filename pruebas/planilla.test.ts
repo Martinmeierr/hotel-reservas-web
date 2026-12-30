@@ -21,8 +21,8 @@ describe('barras de la planilla', () => {
     expect(posicionBarra('2027-01', '2026-12-28', '2026-12-31')).toBeNull()
     expect(posicionBarra('2027-01', '2027-02-01', '2027-02-03')).toBeNull()
   })
-  it('nunca se sale del mes, y partida en dos meses suma sus noches', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 364 }), fc.integer({ min: 1, max: 60 }), (d, noches) => {
+  it('nunca se sale del mes, y partida en dos meses suma sus noches', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 364 }), fc.integer({ min: 1, max: 60 }), (d, noches) => {
       const entrada = sumarDias('2027-01-01', d)
       const salida = sumarDias(entrada, noches)
       let total = 0

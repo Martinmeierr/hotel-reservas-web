@@ -148,7 +148,7 @@ function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string
         <div className="df">
           {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
           {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
-          {(reservada || alojado) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
+          {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
           <button type="button" className="btn" onClick={editar}>Editar</button>
           {reservada && <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>}
           {alojado && (dudas.length

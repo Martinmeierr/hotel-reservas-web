@@ -47,7 +47,7 @@ test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero
   await api.reservar({ habitacion: '31', nombre })
   await expect(page.getByText(nombre)).toHaveCount(0)
   await page.clock.fastForward(31_000)
-  await expect(page.getByText(nombre)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Llegadas de hoy' }).getByText(nombre)).toBeVisible()
 })
 
 test('Escape cierra el diálogo y el foco vuelve a donde estaba', async ({ page }) => {

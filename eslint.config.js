@@ -21,5 +21,7 @@ export default ts.config(
       'no-restricted-properties': ['error', { object: 'Date', property: 'now', message: 'No uses el reloj del navegador: «hoy» viene de la API.' }],
     },
   },
+  // Playwright exige desestructurar los fixtures aunque no se use ninguno.
+  { files: ['e2e/**/*.ts'], rules: { 'no-empty-pattern': 'off' } },
   { files: ['**/*.js'], ...ts.configs.disableTypeChecked },
 )

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { mensajeDe } from '../api/cliente.ts'
 import type { Estado } from '../api/tipos.ts'
 import { ESTADOS, type Tono } from '../lib/textos.ts'
@@ -115,7 +115,8 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
 export function Dialogo({ titulo, extra, alCerrar, ancho, children }: { titulo: string; extra?: ReactNode; alCerrar: () => void; ancho?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  // De layout, no de efecto común: hay que cerrarlo antes de que salga del documento para que devuelva el foco.
+  useLayoutEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
     return () => d?.close()

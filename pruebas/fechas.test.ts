@@ -33,8 +33,8 @@ describe('fechas', () => {
     expect(momento('cualquier cosa')).toBe('cualquier cosa')
     expect(esMes('2027-13')).toBe(false)
   })
-  it('sumar y contar días son inversas', () => {
-    fc.assert(fc.property(fecha, fc.integer({ min: -4000, max: 4000 }), (f, n) => {
+  it('sumar y contar días son inversas', async () => {
+    await fc.assert(fc.property(fecha, fc.integer({ min: -4000, max: 4000 }), (f, n) => {
       const g = sumarDias(f, n)
       expect(esFecha(g)).toBe(true)
       expect(diasEntre(f, g)).toBe(n)

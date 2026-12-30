@@ -36,6 +36,8 @@ const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLo
 
 export interface Simulado {
   atender: (metodo: string, ruta: string, cuerpo?: unknown, token?: string | null) => Respuesta
+  /** Corre una estadía un día hacia atrás, como si hubiera entrado ayer. */
+  retroceder: (id: number) => void
   /** Para armar escenas que la API no deja crear directo. */
   datos: { habitaciones: Hab[]; tramos: T[]; reservas: R[]; pagos: P[] }
 }
@@ -317,7 +319,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
         libres_esta_noche: habitaciones.filter((x) => x.activa && !buscarChoque(x.numero, h, sumarDias(h, 1))).length, habitaciones: habitaciones.length,
       },
       recambios: T.filter((t) => t.urgente && t.estado !== 'lista').map((t) => ({ habitacion: t.habitacion, sale: t.sale ?? '', entra: t.entra ?? '', salio: t.estado !== 'espera' })),
-      sin_sena: activas.filter((r) => r.estado === 'reservada' && r.sena === 0 && r.entrada > h && diasEntre(h, r.entrada) <= 4),
+      sin_sena: activas.filter((r) => r.estado === 'reservada' && r.monto > 0 && r.pagado === 0 && r.entrada >= h && diasEntre(h, r.entrada) <= 4),
       mudanzas: reservas.filter((r) => r.estado === 'alojado').map(detalle).filter((r) => r.mudanza_pendiente && r.mudanza_pendiente.desde <= h)
         .map((r) => ({ reserva_id: r.id, nombre: r.nombre, desde_habitacion: r.habitacion, a_habitacion: r.mudanza_pendiente?.habitacion ?? '' })),
       ocupacion: Array.from({ length: 24 }, (_, i) => ({ fecha: sumarDias(h, i - 7), ocupadas: noche(sumarDias(h, i - 7)), disponibles })),
@@ -499,6 +501,9 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
   return {
     get datos() {
       return { habitaciones, tramos, reservas, pagos }
+    },
+    retroceder(id) {
+      for (const t of tramos.filter((x) => x.reserva_id === id)) Object.assign(t, { entrada: sumarDias(t.entrada, -1), salida: sumarDias(t.salida, -1) })
     },
     atender(metodo, ruta, cuerpo, token = null) {
       const u = new URL(ruta, 'http://simulado')
