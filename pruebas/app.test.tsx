@@ -180,7 +180,7 @@ describe('alta de reserva', () => {
 describe('detalle', () => {
   async function abrirDetalle(t: ReturnType<typeof montar>, nombre = 'Ana Prueba') {
     t.abrir()
-    await t.usuario.click(await screen.findByRole('button', { name: new RegExp(nombre) }))
+    await t.usuario.click((await screen.findAllByRole('button', { name: new RegExp(nombre) }))[0]!)
     await screen.findByRole('dialog')
     await dialogo().findByText('Huésped')
   }
@@ -222,6 +222,39 @@ describe('detalle', () => {
       expect(boton).toBeDisabled()
       expect(dialogo().getByText(m)).toBeVisible()
     }
+  })
+
+  it.each([['se corta la red', 0], ['el servidor falla', 503]])('cobro sin respuesta (%s): reintentar repite la operación y queda un solo pago', async (_, estado) => {
+    const t = montar()
+    const { id } = t.reservar({})
+    await abrirDetalle(t)
+    const cobrar = async (v: string) => {
+      const campo = dialogo().getByLabelText('Registrar pago ($)')
+      await t.usuario.clear(campo)
+      await t.usuario.type(campo, v)
+      await t.usuario.click(dialogo().getByRole('button', { name: 'Registrar pago' }))
+    }
+    const cobros = () => t.pedidos.filter((p) => p.metodo === 'POST' && p.ruta.endsWith('/pagos')).map((p) => p.cuerpo as { operacion: string; importe: number })
+    // El pago entra, pero la respuesta no vuelve.
+    t.control.interceptar = (metodo, ruta) => {
+      if (metodo !== 'POST' || !ruta.endsWith('/pagos')) return undefined
+      t.control.interceptar = undefined
+      t.llamar(metodo, ruta, cobros()[0])
+      if (estado === 0) throw new TypeError('Failed to fetch')
+      return { estado, cuerpo: { error: 'base_no_disponible', mensaje: 'Probá de nuevo.' } }
+    }
+    await cobrar('20000')
+    // El saldo ya se actualizó y el formulario se rearmó.
+    await waitFor(() => expect(dialogo().getByLabelText('Registrar pago ($)')).toHaveValue('30.000'))
+    await cobrar('20000')
+    expect(await screen.findByText(/Pago registrado/)).toBeInTheDocument()
+    expect(cobros()[1]?.operacion).toBe(cobros()[0]?.operacion)
+    expect(t.llamar<{ pagado: number }>('GET', `/api/reservas/${id}`).pagado).toBe(20000)
+
+    // Después de un éxito, el mismo importe es otro cobro.
+    await cobrar('20000')
+    await waitFor(() => expect(t.llamar<{ pagado: number }>('GET', `/api/reservas/${id}`).pagado).toBe(40000))
+    expect(cobros()[2]?.operacion).not.toBe(cobros()[0]?.operacion)
   })
 
   it('un check-in rechazado explica por qué y queda deshabilitado', async () => {

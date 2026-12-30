@@ -51,6 +51,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
   const historial: (Cambio & { reserva_id: number })[] = []
   const sesiones = new Set<string>()
   let claveActual = clave
+  const operaciones = new Map<string, { reserva: number; importe: number }>()
   let fallos = 0
   let tandas = 0
   let bloqueadoHasta = 0
@@ -386,7 +387,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       case 'PUT acceso/x': {
         const nueva = String(c.nueva)
         comprobarClave(String(c.actual))
-        if (nueva.length < 8) no(400, 'clave_corta', 'La contraseña nueva tiene que tener al menos 8 caracteres.')
+        if (nueva.length < 12) no(400, 'clave_corta', 'La contraseña nueva tiene que tener al menos 12 caracteres.')
         claveActual = nueva
         sesiones.clear()
         sesiones.add(token ?? '')
@@ -433,8 +434,15 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       case 'POST reservas/x/cambio': cambiarHabitacion(res(id), c); return ok(detalle(res(id)))
       case 'POST reservas/x/pagos': {
         const r = res(id)
+        const operacion = texto(c, 'operacion')
+        const previo = operacion === undefined ? undefined : operaciones.get(operacion)
+        if (previo) {
+          if (previo.reserva !== r.id || previo.importe !== entero(c, 'importe')) no(409, 'operacion_repetida', 'Ese cobro ya se registró con otros datos.')
+          return ok(detalle(r), 201)
+        }
         if (r.estado === 'cancelada' || r.estado === 'no_show') no(409, 'estado_no_permite', 'La reserva está cancelada.')
         agregarPago(r, entero(c, 'importe') ?? 0, c.medio as Medio, false, texto(c, 'fecha'))
+        if (operacion !== undefined) operaciones.set(operacion, { reserva: r.id, importe: entero(c, 'importe') ?? 0 })
         return ok(detalle(r), 201)
       }
       case 'POST pagos/x/anular': {

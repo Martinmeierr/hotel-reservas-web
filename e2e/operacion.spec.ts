@@ -185,3 +185,30 @@ test('mudanza planificada: se avisa ese día y se hace desde la reserva', async 
   await aviso(page, 'Mudanza hecha: ahora está en la 36')
   await expect(d.getByRole('heading', { name: 'Habitación 36' })).toBeVisible()
 })
+
+test('cobro con la respuesta perdida: se reintenta y queda un solo pago', async ({ page, api, permitidos }) => {
+  permitidos.push(/ERR_FAILED/)
+  await api.vaciar('37')
+  const nombre = unico('Paga Una Vez')
+  const r = await api.reservar({ habitacion: '37', nombre, monto: 90_000 })
+  await abrirReserva(page, nombre)
+  const d = dialogo(page)
+  const operaciones: unknown[] = []
+  await page.route(`**/api/reservas/${r.id}/pagos`, async (ruta) => {
+    operaciones.push((ruta.request().postDataJSON() as { operacion?: unknown }).operacion)
+    if (operaciones.length > 1) return ruta.continue()
+    // Llega a la API y se guarda, pero la respuesta no vuelve.
+    expect((await ruta.fetch()).status()).toBe(201)
+    await ruta.abort()
+  })
+  const campo = d.getByLabel('Registrar pago ($)')
+  await campo.fill('40000')
+  await d.getByRole('button', { name: 'Registrar pago' }).click()
+  await expect(campo).toHaveValue('50.000')
+  await campo.fill('40000')
+  await d.getByRole('button', { name: 'Registrar pago' }).click()
+  await aviso(page, 'Pago registrado')
+  expect(operaciones[1]).toBe(operaciones[0])
+  const v = await api.ver(r.id)
+  expect([v.pagos.length, v.pagado, v.saldo]).toEqual([1, 40_000, 50_000])
+})

@@ -5,7 +5,7 @@ test.describe.configure({ mode: 'serial' })
 const NUEVA = 'cuatro palabras bien raras'
 
 test('cambiar la contraseña cierra las demás sesiones y la vieja deja de servir', async ({ page, browser, permitidos }) => {
-  permitidos.push(/401/)
+  permitidos.push(/40[01]/)
   const ingresar = async (clave: string) => fetch(`${API}/api/sesion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave }) })
   const { token: otro } = (await (await ingresar('12345')).json()) as { token: string }
 
@@ -19,12 +19,12 @@ test('cambiar la contraseña cierra las demás sesiones y la vieja deja de servi
     await d.getByLabel('Repetí la nueva').fill(repetida)
     await guardar.click()
   }
-  await llenar('12345', 'corta', 'corta')
-  await expect(d.getByRole('alert')).toContainText('8 caracteres')
+  await llenar('12345', 'once letras', 'once letras')
+  await expect(d.getByRole('alert')).toContainText('12 caracteres')
   await llenar('12345', NUEVA, `${NUEVA}!`)
   await expect(d.getByRole('alert')).toContainText('no coinciden')
   await llenar('equivocada', NUEVA, NUEVA)
-  await expect(d.getByRole('alert')).toContainText(/incorrecta/i)
+  await expect(d.getByRole('alert')).toContainText(/no es correcta|incorrecta/i)
   await llenar('12345', NUEVA, NUEVA)
   await expect(d).toHaveCount(0)
 

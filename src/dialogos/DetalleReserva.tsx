@@ -137,7 +137,7 @@ function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string
           </div>
         )}
         {(pagos.length > 0 || r.saldo > 0) && <h3>Pagos</h3>}
-        {pagos.length > 0 && <div className="tw"><table aria-label="Pagos"><tbody>{pagos.map((p) => <FilaPago key={p.id} p={p} />)}</tbody></table></div>}
+        {pagos.length > 0 && <div className="tw pagos"><table aria-label="Pagos"><tbody>{pagos.map((p) => <FilaPago key={p.id} p={p} />)}</tbody></table></div>}
         {/* La clave rearma el importe sugerido cuando cambia el saldo. */}
         {r.saldo > 0 && (reservada || alojado || r.estado === 'finalizada') && <NuevoPago key={r.saldo} r={r} />}
         {alojado && r.saldo > 0 && <div className="msg info"><b>Tiene saldo pendiente.</b> Conviene cobrarlo antes del check-out.</div>}

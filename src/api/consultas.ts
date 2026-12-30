@@ -89,7 +89,22 @@ export type Accion = 'checkin' | 'checkout' | 'cancelar' | 'noshow' | 'mudar'
 export const useAccion = (id: number) => useCambio((a: Accion) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`))
 export const useCambioHabitacion = (id: number) =>
   useCambio((d: { habitacion: string; desde: string }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/cambio`, { cuerpo: d }))
-export const usePago = (id: number) => useCambio((d: { importe: number; medio: Medio }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/pagos`, { cuerpo: d }))
+
+/**
+ * Cobro sin confirmar de cada reserva. Si la respuesta se perdió, el pago pudo haber entrado: reintentar lo mismo
+ * repite la `operacion` y la API no cobra dos veces. Vive fuera del componente porque el formulario se rearma cuando
+ * cambia el saldo, y justamente cambia si el pago perdido había entrado.
+ */
+const cobros = new Map<number, { importe: number; medio: Medio; operacion: string }>()
+export const usePago = (id: number) =>
+  useCambio(async (d: { importe: number; medio: Medio }) => {
+    const previo = cobros.get(id)
+    const cobro = previo?.importe === d.importe && previo.medio === d.medio ? previo : { ...d, operacion: crypto.randomUUID() }
+    cobros.set(id, cobro)
+    const r = await pedir<ReservaDetalle>('POST', `/api/reservas/${id}/pagos`, { cuerpo: cobro })
+    cobros.delete(id)
+    return r
+  })
 export const useAnularPago = () => useCambio((id: number) => pedir<ReservaDetalle>('POST', `/api/pagos/${id}/anular`))
 export const useMarcarLimpieza = () =>
   useCambio((d: { habitacion: string; lista: boolean }) => pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`))

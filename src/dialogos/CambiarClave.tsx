@@ -6,7 +6,7 @@ import { Campo, Dialogo } from '../componentes/Partes.tsx'
 
 function revisarClaves(actual: string, nueva: string, otra: string): string {
   if (!actual) return 'Escribí la contraseña actual.'
-  if ([...nueva].length < 8) return 'La nueva tiene que tener 8 caracteres o más.'
+  if ([...nueva].length < 12) return 'La nueva tiene que tener 12 caracteres o más.'
   if (new TextEncoder().encode(nueva).length > 72) return 'La nueva es demasiado larga.'
   if (nueva !== otra) return 'Las dos contraseñas nuevas no coinciden.'
   if (nueva === actual) return 'La nueva tiene que ser distinta de la actual.'
