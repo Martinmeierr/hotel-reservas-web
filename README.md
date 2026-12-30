@@ -1,0 +1,56 @@
+# Hotel · Reservas (web)
+
+Interfaz del sistema interno de reservas: tablero del día, planilla mensual, reservas, limpieza, cobros y habitaciones. React + TypeScript + Vite, sin servidor propio: habla con la API por HTTP.
+
+## Correrlo
+
+Hace falta Node 22.18 o más nuevo.
+
+```bash
+npm ci
+cp .env.example .env.local   # dirección de la API
+npm run dev                  # http://localhost:5173
+```
+
+Sin la API a mano, hay una versión simulada en memoria con datos inventados (contraseña `12345`):
+
+```bash
+npm run simulado -- --semilla
+```
+
+## Pruebas
+
+| Comando | Qué corre |
+|---|---|
+| `npm run typecheck` · `npm run lint` | Tipos y estilo |
+| `npm test` | Lógica y componentes (Vitest) |
+| `npm run e2e` | Flujos completos contra la **API real**: levanta `../hotel-reservas-api` con una base `hotel_e2e` recién creada. Otra carpeta: `HOTEL_API_DIR` |
+| `npm run e2e:simulado` | Los mismos flujos contra el servidor simulado |
+| `node e2e/capturas.ts <url> <carpeta>` | Pantallazos de todas las pantallas |
+
+La primera vez: `npx playwright install chromium`.
+
+## Publicarlo
+
+`.github/workflows/deploy.yml` compila y publica en GitHub Pages con cada push a `main`. En *Settings → Secrets and variables → Actions → Variables* van:
+
+- `VITE_API_URL`: dirección de la API, sin barra final.
+- `VITE_BASE`: `/nombre-del-repo/`.
+
+La API tiene que aceptar el origen de Pages en `HOTEL_ORIGENES`.
+
+## Para tener en cuenta
+
+- **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. El linter no deja usar el reloj del navegador.
+- **La plata** va en pesos enteros.
+- **La validación de la pantalla es una ayuda**: la que vale es la de la base.
+- **Este repo es público**: nada de datos de huéspedes, claves ni direcciones internas.
+
+```
+src/api         cliente HTTP, tipos del contrato y consultas
+src/lib         fechas, plata, planilla y Excel, sin React
+src/pantallas   una por módulo
+src/dialogos    alta, detalle, cambio de habitación, importar…
+pruebas         Vitest
+e2e             Playwright y servidor simulado
+```
