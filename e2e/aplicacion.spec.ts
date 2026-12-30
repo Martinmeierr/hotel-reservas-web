@@ -1,0 +1,97 @@
+import AxeBuilder from '@axe-core/playwright'
+import { larga } from '../src/lib/fechas.ts'
+import { dialogo, expect, test, unico } from './apoyo.ts'
+
+const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']
+
+test('tema y menú achicado se recuerdan', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const fondo = () => page.locator('.panel').evaluate((e) => getComputedStyle(e).backgroundColor)
+  await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible()
+  expect(await fondo()).toBe('rgb(255, 255, 255)')
+  await page.getByRole('button', { name: 'Ver tema oscuro' }).click()
+  await page.getByRole('button', { name: 'Achicar el menú' }).click()
+  expect(await fondo()).toBe('rgb(25, 26, 32)')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Agrandar el menú' })).toBeVisible()
+  expect(await fondo()).toBe('rgb(25, 26, 32)')
+  await expect.poll(async () => (await page.locator('.sb').boundingBox())?.width).toBe(92)
+  // Achicado sigue diciendo el nombre de cada ítem.
+  await page.getByRole('link', { name: 'Cobros' }).click()
+  await expect(page.getByRole('heading', { name: 'Cobros' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ver tema claro' }).click()
+  await page.getByRole('button', { name: 'Agrandar el menú' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Achicar el menú' })).toBeVisible()
+  expect(await fondo()).toBe('rgb(255, 255, 255)')
+})
+
+test('sin elección guardada sigue el tema del sistema', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Ver tema claro' })).toBeVisible()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.getByRole('button', { name: 'Ver tema oscuro' })).toBeVisible()
+})
+
+test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero se refresca solo', async ({ page, api }) => {
+  await api.vaciar('31')
+  await page.clock.install({ time: new Date('2031-05-05T12:00:00Z') })
+  await page.goto('/')
+  await expect(page.getByText(larga(api.hoy))).toBeVisible()
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  await expect(dialogo(page).getByLabel('Entrada')).toHaveValue(api.hoy)
+  await page.keyboard.press('Escape')
+  const nombre = unico('Cargada Afuera')
+  await api.reservar({ habitacion: '31', nombre })
+  await expect(page.getByText(nombre)).toHaveCount(0)
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText(nombre)).toBeVisible()
+})
+
+test('Escape cierra el diálogo y el foco vuelve a donde estaba', async ({ page }) => {
+  await page.goto('/#/reservas')
+  const boton = page.getByRole('button', { name: 'Nueva reserva' })
+  await boton.focus()
+  await page.keyboard.press('Enter')
+  await expect(dialogo(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialogo(page)).toHaveCount(0)
+  await expect(boton).toBeFocused()
+})
+
+test('sin conexión: avisa y se recupera al reintentar', async ({ page, permitidos }) => {
+  permitidos.push(/ERR_FAILED/)
+  await page.route('**/api/cobros', (r) => r.abort())
+  await page.goto('/#/cobros')
+  await expect(page.getByRole('alert')).toContainText('No hay conexión con el servidor', { timeout: 15_000 })
+  await page.unroute('**/api/cobros')
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.getByText('Saldo por cobrar')).toBeVisible()
+})
+
+for (const tema of ['light', 'dark'] as const) {
+  test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api }) => {
+    await api.vaciar('32')
+    const nombre = unico('Para Mirar')
+    await api.reservar({ habitacion: '32', nombre, sena: 1000, medio_sena: 'efectivo' })
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
+    const revisar = async (donde: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).disableRules(['color-contrast']).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`), donde).toEqual([])
+    }
+    for (const p of PANTALLAS) {
+      await page.goto(`/#/${p}`)
+      await expect(page.getByRole('status').filter({ hasText: 'Cargando' })).toHaveCount(0)
+      await revisar(p)
+    }
+    await page.goto('/#/reservas')
+    await page.getByRole('button', { name: 'Nueva reserva' }).click()
+    await revisar('alta')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
+    await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
+    await revisar('detalle')
+  })
+}

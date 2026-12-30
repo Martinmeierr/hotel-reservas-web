@@ -81,12 +81,13 @@ td .pill + .pill { margin-left: 4px; }
 .lc .r1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lc p { margin: 0; font-size: 12.5px; color: var(--muted); flex: 1; }
 .lc .btn:not(.pri), .hc .btn { background: color-mix(in srgb, var(--ink) 6%, var(--side)); }
-.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; }
 .hc { background: var(--side); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .hc > b { font-size: 24px; font-weight: 600; line-height: 1; }
 .hc span.t { font-size: 12.5px; color: var(--muted); }
 .hc .pill { white-space: normal; border-radius: 12px; }
-.hc .botones { margin-top: auto; padding-top: 4px; }
+.hc .botones { margin-top: auto; padding-top: 4px; gap: 6px; }
+.hc .botones .btn { white-space: nowrap; padding-inline: 10px; }
 .hc.off { background: repeating-linear-gradient(135deg, var(--side) 0 7px, color-mix(in srgb, var(--block) 16%, var(--side)) 7px 10px); }
 
 /* ---------- Diálogos ---------- */

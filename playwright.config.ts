@@ -1,0 +1,56 @@
+import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * Por defecto corre contra la API real: levanta el repo de la API con una base propia (hotel_e2e) recién creada.
+ *   HOTEL_API_DIR   carpeta del repo de la API (../hotel-reservas-api)
+ *   HOTEL_E2E=simulado   contra el servidor simulado, para desarrollar sin base
+ */
+const simulado = process.env.HOTEL_E2E === 'simulado'
+const puertoApi = simulado ? 8093 : 8092
+const puertoWeb = simulado ? 5193 : 5192
+const api = `http://127.0.0.1:${puertoApi}`
+const web = `http://127.0.0.1:${puertoWeb}`
+process.env.HOTEL_API_URL = api
+
+const pagina = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
+const conSesion = { storageState: 'e2e/.sesion/estado.json' }
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  workers: 2,
+  retries: 0,
+  forbidOnly: !!process.env.CI,
+  timeout: 45_000,
+  expect: { timeout: 8_000 },
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: web,
+    locale: 'es-AR',
+    // A propósito, un huso donde «hoy» suele ser otro día: la fecha tiene que salir de la API.
+    timezoneId: 'Pacific/Kiritimati',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'preparar', testMatch: 'preparar.setup.ts' },
+    { name: 'escritorio', testIgnore: ['celular.spec.ts', 'acceso.spec.ts'], use: { ...pagina, ...conSesion }, dependencies: ['preparar'] },
+    { name: 'celular', testMatch: 'celular.spec.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...conSesion }, dependencies: ['preparar'] },
+    // Cambia la contraseña y bloquea el ingreso: va al final para no molestar al resto.
+    { name: 'acceso', testMatch: 'acceso.spec.ts', use: { ...pagina, ...conSesion }, dependencies: ['escritorio', 'celular'] },
+  ],
+  webServer: [
+    simulado
+      ? { command: 'node e2e/simulado/servidor.ts', url: `${api}/salud`, env: { PUERTO: String(puertoApi), HOTEL_ORIGENES: web }, reuseExistingServer: false }
+      : {
+          command: './scripts/dev.sh --limpiar',
+          cwd: process.env.HOTEL_API_DIR ?? '../hotel-reservas-api',
+          url: `${api}/salud`,
+          env: { HOTEL_BASE: 'hotel_e2e', PORT: String(puertoApi), HOTEL_ORIGENES: web, HOTEL_CLAVE_INICIAL: '12345', HOTEL_ENTORNO: 'local' },
+          timeout: 300_000,
+          reuseExistingServer: false,
+          stdout: 'pipe',
+        },
+    { command: `npx vite --port ${puertoWeb} --strictPort --host 127.0.0.1`, url: web, env: { VITE_API_URL: api }, reuseExistingServer: false },
+  ],
+})

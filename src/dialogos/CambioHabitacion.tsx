@@ -1,0 +1,74 @@
+import { useState, type FormEvent } from 'react'
+import { ErrorApi, mensajeDe } from '../api/cliente.ts'
+import { useCambioHabitacion, useDisponibilidad } from '../api/consultas.ts'
+import type { ReservaDetalle } from '../api/tipos.ts'
+import { avisar } from '../componentes/avisos.ts'
+import { Campo } from '../componentes/Partes.tsx'
+import { corta, fechaUtil, sumarDias } from '../lib/fechas.ts'
+import { textoChoque } from '../lib/textos.ts'
+import { opcionHabitacion } from './validarReserva.ts'
+
+/** R9: la estadía sigue en otra habitación a partir de un día. */
+export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; hoy: string; alTerminar: () => void }) {
+  const minimo = r.estado === 'alojado' && hoy > r.entrada ? hoy : r.entrada
+  const maximo = sumarDias(r.salida, -1)
+  const [desde, setDesde] = useState(minimo)
+  const [habitacion, setHabitacion] = useState('')
+  const cambio = useCambioHabitacion(r.id)
+
+  const tramo = r.tramos.find((t) => !t.liberada && t.entrada <= desde && desde < t.salida)
+  const valida = fechaUtil(desde) && desde >= minimo && desde <= maximo && tramo !== undefined
+  const disponibilidad = useDisponibilidad(valida ? desde : '', tramo?.salida ?? '', r.id)
+  const opciones = (valida && !disponibilidad.isPlaceholderData ? disponibilidad.data?.habitaciones : undefined)?.filter((h) => h.numero !== tramo?.habitacion) ?? []
+  const elegida = opciones.find((h) => h.numero === habitacion && h.libre)
+  const ahora = r.estado === 'alojado' && desde === hoy
+
+  function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (!elegida || cambio.isPending) return
+    cambio.mutate({ habitacion, desde }, {
+      onSuccess: () => {
+        avisar(ahora ? `Listo, pasó a la ${habitacion}` : `Desde el ${corta(desde)} queda en la ${habitacion}`)
+        alTerminar()
+      },
+    })
+  }
+
+  return (
+    <form onSubmit={guardar} noValidate aria-label="Cambiar de habitación">
+      <div className="db">
+        <h3>Cambiar de habitación</h3>
+        <div className="fg">
+          <Campo etiqueta="Desde qué día">
+            {(id) => <input id={id} type="date" min={minimo} max={maximo} value={desde} onChange={(e) => { setDesde(e.target.value); cambio.reset() }} />}
+          </Campo>
+          <Campo etiqueta="Pasa a la habitación">
+            {(id) => (
+              <select id={id} value={habitacion} onChange={(e) => { setHabitacion(e.target.value); cambio.reset() }}>
+                <option value="">Elegir habitación…</option>
+                {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre}>{opcionHabitacion(h)}</option>)}
+              </select>
+            )}
+          </Campo>
+        </div>
+        {cambio.isError ? (
+          <div className="msg bad" role="alert"><b>No se pudo cambiar.</b> {cambio.error instanceof ErrorApi && cambio.error.choque ? textoChoque(cambio.error.choque) : mensajeDe(cambio.error)}</div>
+        ) : !valida ? (
+          <div className="msg bad" role="status"><b>Revisá el día.</b> Tiene que estar entre el {corta(minimo)} y el {corta(maximo)}.</div>
+        ) : disponibilidad.isError ? (
+          <div className="msg bad" role="alert"><b>No se pudo controlar la disponibilidad.</b> {mensajeDe(disponibilidad.error)}</div>
+        ) : (
+          <div className="msg info" role="status">
+            {ahora
+              ? <><b>Se muda ahora.</b> La {tramo.habitacion} pasa a limpieza y la nueva tiene que estar lista.</>
+              : <><b>Hasta el {corta(desde)} sigue en la {tramo.habitacion}.</b> Después queda en la nueva hasta el {corta(tramo.salida)}.</>}
+          </div>
+        )}
+      </div>
+      <div className="df">
+        <button type="button" className="btn" onClick={alTerminar}>Volver</button>
+        <button className="cta" disabled={!elegida || cambio.isPending}>{cambio.isPending ? 'Cambiando…' : 'Cambiar habitación'}</button>
+      </div>
+    </form>
+  )
+}

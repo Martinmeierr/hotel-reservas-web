@@ -1,0 +1,133 @@
+import type { ReactNode } from 'react'
+import { useTablero } from '../api/consultas.ts'
+import type { Reserva, Tablero as DatosTablero } from '../api/tipos.ts'
+import { Circulo, Datos, Grupo, Pastilla, Titulo, variables } from '../componentes/Partes.tsx'
+import { useDialogos } from '../dialogos/contexto.ts'
+import { corta, larga } from '../lib/fechas.ts'
+import { pesos } from '../lib/plata.ts'
+import { plural } from '../lib/texto.ts'
+import type { Tono } from '../lib/textos.ts'
+
+function FilaReserva({ r, tono, nota }: { r: Reserva; tono: Tono; nota: string }) {
+  const { abrir } = useDialogos()
+  return (
+    <button type="button" className="row" onClick={() => abrir({ tipo: 'detalle', id: r.id })}>
+      <Circulo habitacion={r.habitacion} tono={tono} />
+      <span className="g">
+        <b>{r.nombre}</b>
+        <small>{[r.telefono, plural(r.noches, 'noche'), nota].filter(Boolean).join(' · ')}</small>
+      </span>
+      <span className="amt">
+        <b className={r.saldo > 0 ? 'saldo' : ''}>{r.saldo > 0 ? pesos(r.saldo) : 'Pagado'}</b>
+        <small>{r.saldo > 0 ? 'a cobrar' : 'sin saldo'}</small>
+      </span>
+    </button>
+  )
+}
+
+function Ocupacion({ t }: { t: DatosTablero }) {
+  const pct = (o: DatosTablero['ocupacion'][number]) => (o.disponibles > 0 ? Math.round((o.ocupadas / o.disponibles) * 100) : 0)
+  const hoy = t.ocupacion.find((o) => o.fecha === t.hoy)
+  const texto = `hoy ${hoy ? pct(hoy) : 0}%`
+  const [primera, ultima] = [t.ocupacion[0], t.ocupacion.at(-1)]
+  return (
+    <>
+      <div className="chart" role="img" aria-label={`Ocupación por noche, de una semana atrás a dos semanas adelante. ${texto}`}>
+        {t.ocupacion.map((o) => (
+          <i key={o.fecha} className={o.fecha === t.hoy ? 'hoy' : ''} style={{ height: `${Math.min(100, Math.max(4, pct(o)))}%` }} title={`${corta(o.fecha)}: ${o.ocupadas} de ${o.disponibles} ocupadas (${pct(o)}%)`} />
+        ))}
+      </div>
+      <div className="chart-cap"><span>{primera && corta(primera.fecha)}</span><span>Ocupación por noche · {texto}</span><span>{ultima && corta(ultima.fecha)}</span></div>
+    </>
+  )
+}
+
+function Avisos({ t }: { t: DatosTablero }) {
+  const { abrir } = useDialogos()
+  const filas: ReactNode[] = [
+    ...t.recambios.map((r) => (
+      <a className="row" href="#/limpieza" key={`r${r.habitacion}`}>
+        <Circulo habitacion={r.habitacion} tono="dirty" />
+        <span className="g"><b>Recambio en el día</b><small>{r.salio ? 'Ya salió, falta limpiar' : `Todavía no salió ${r.sale}`}. Hoy entra {r.entra}</small></span>
+        <span className="amt"><Pastilla tono="dirty">Urgente</Pastilla></span>
+      </a>
+    )),
+    ...t.mudanzas.map((m) => (
+      <button type="button" className="row" key={`m${m.reserva_id}`} onClick={() => abrir({ tipo: 'detalle', id: m.reserva_id })}>
+        <Circulo habitacion={m.desde_habitacion} tono="dep" />
+        <span className="g"><b>Cambio de habitación</b><small>{m.nombre} pasa hoy a la {m.a_habitacion}</small></span>
+        <span className="amt"><Pastilla tono="dep">Se muda hoy</Pastilla></span>
+      </button>
+    )),
+    ...t.sin_sena.map((r) => (
+      <button type="button" className="row" key={`s${r.id}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>
+        <Circulo habitacion={r.habitacion} tono="block" />
+        <span className="g"><b>Reserva sin seña</b><small>{r.nombre} entra el {corta(r.entrada)}</small></span>
+        <span className="amt"><Pastilla tono="block">Sin seña</Pastilla></span>
+      </button>
+    )),
+  ]
+  return <Grupo titulo="Avisos" nota={filas.length}>{filas.length ? filas : <div className="empty">Nada pendiente.</div>}</Grupo>
+}
+
+const notaLlegada = (r: Reserva) => (r.estado !== 'reservada' ? 'ya ingresó' : r.atrasada ? `atrasada, tenía que llegar el ${corta(r.entrada)}` : 'todavía no llegó')
+const notaSalida = (r: Reserva) => (r.estado !== 'alojado' ? 'ya salió' : r.atrasada ? `atrasada, tenía que salir el ${corta(r.salida)}` : 'todavía en la habitación')
+
+function Contenido({ t }: { t: DatosTablero }) {
+  const faltaE = t.llegadas.filter((r) => r.estado === 'reservada').length
+  const faltaS = t.salidas.filter((r) => r.estado === 'alojado').length
+  return (
+    <>
+      <Ocupacion t={t} />
+      <Grupo titulo="Llegadas de hoy" nota={faltaE ? `faltan llegar ${faltaE} de ${t.llegadas.length}` : t.llegadas.length ? 'ya llegaron todos' : ''}>
+        {t.llegadas.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'reservada' ? 'arr' : 'ok'} nota={notaLlegada(r)} />)}
+        {!t.llegadas.length && <div className="empty">Hoy no entra nadie.</div>}
+      </Grupo>
+      <Grupo titulo="Salidas de hoy" nota={faltaS ? `faltan salir ${faltaS} de ${t.salidas.length}` : t.salidas.length ? 'ya salieron todos' : ''}>
+        {t.salidas.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={notaSalida(r)} />)}
+        {!t.salidas.length && <div className="empty">Hoy no sale nadie.</div>}
+      </Grupo>
+      <Avisos t={t} />
+    </>
+  )
+}
+
+export function Tablero() {
+  const consulta = useTablero()
+  return (
+    <>
+      <Titulo titulo="Tablero">{consulta.data ? larga(consulta.data.hoy) : 'Cómo viene el día'}</Titulo>
+      <Datos de={consulta}>{(t) => <Contenido t={t} />}</Datos>
+    </>
+  )
+}
+
+const Avance = ({ que, a, b }: { que: string; a: number; b: number }) => (
+  <div>
+    <div>{que}<span>{a} de {b}</span></div>
+    <i style={variables({ '--p': `${b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0}%` })} />
+  </div>
+)
+
+export function ColumnaTablero() {
+  const { data: t } = useTablero()
+  if (!t) return null
+  const n = t.recambios.length
+  return (
+    <aside className="rp" aria-label="Resumen del día">
+      <h2>Cómo está el hotel hoy</h2>
+      <div className="prog">
+        <Avance que="Ocupadas ahora" a={t.avance.ocupadas} b={t.avance.habitaciones} />
+        <Avance que="Llegadas hechas" a={t.avance.llegadas_hechas} b={t.avance.llegadas} />
+        <Avance que="Salidas hechas" a={t.avance.salidas_hechas} b={t.avance.salidas} />
+        <Avance que="Limpieza hecha" a={t.avance.limpieza_hecha} b={t.avance.limpieza} />
+        <Avance que="Libres esta noche" a={t.avance.libres_esta_noche} b={t.avance.habitaciones} />
+      </div>
+      <div className="tip">
+        <b>{n ? `${plural(n, 'recambio')} en el día` : 'Sin recambios pendientes'}</b>
+        <p>Habitaciones que se liberan y se vuelven a ocupar hoy. Van primero en la lista de limpieza.</p>
+        <a className="cta" href="#/limpieza">Ver limpieza</a>
+      </div>
+    </aside>
+  )
+}

@@ -71,3 +71,7 @@ export function momento(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : fMomento.format(d).replace(',', '')
 }
+
+/** Descarta lo que se ve a medio escribir en un campo de fecha, como el año 0002. */
+export const fechaUtil = (s: string): boolean => esFecha(s) && s >= '2000-01-01' && s < '2100-01-01'
+export const rangoUtil = (desde: string, hasta: string): boolean => fechaUtil(desde) && fechaUtil(hasta) && desde < hasta

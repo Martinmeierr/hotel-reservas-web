@@ -1,0 +1,90 @@
+import { expect, test as base, type Page } from '@playwright/test'
+import type { Bloqueo, Reserva, ReservaDetalle } from '../src/api/tipos.ts'
+import { readFileSync } from 'node:fs'
+import { sumarDias } from '../src/lib/fechas.ts'
+
+export const API = process.env.HOTEL_API_URL ?? 'http://127.0.0.1:8092'
+export const ARCHIVO_TOKEN = 'e2e/.sesion/token.txt'
+
+/** Cliente directo de la API, para preparar cada escena sin pasar por la pantalla. */
+export class Api {
+  readonly token: string
+  hoy = ''
+  constructor(token: string) {
+    this.token = token
+  }
+  async crudo(metodo: string, ruta: string, cuerpo?: unknown): Promise<{ estado: number; cuerpo: unknown }> {
+    const r = await fetch(API + ruta, {
+      method: metodo,
+      headers: { Authorization: `Bearer ${this.token}`, ...(cuerpo !== undefined && { 'Content-Type': 'application/json' }) },
+      ...(cuerpo !== undefined && { body: JSON.stringify(cuerpo) }),
+    })
+    const t = await r.text()
+    return { estado: r.status, cuerpo: t ? JSON.parse(t) : undefined }
+  }
+  async pedir<T = void>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+    const r = await this.crudo(metodo, ruta, cuerpo)
+    if (r.estado >= 400) throw new Error(`${metodo} ${ruta} → ${r.estado} ${JSON.stringify(r.cuerpo)}`)
+    return r.cuerpo as T
+  }
+  dia = (n: number) => sumarDias(this.hoy, n)
+
+  /** Deja una habitación vacía, limpia y en servicio. Cada prueba usa las suyas, así no dependen entre sí. */
+  async vaciar(...habitaciones: string[]) {
+    const { reservas } = await this.pedir<{ reservas: Reserva[] }>('GET', '/api/reservas')
+    const { bloqueos } = await this.pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos')
+    for (const h of habitaciones) {
+      for (const r of reservas.filter((x) => x.habitacion === h)) await this.pedir('POST', `/api/reservas/${r.id}/${r.estado === 'alojado' ? 'checkout' : 'cancelar'}`)
+      for (const b of bloqueos.filter((x) => x.habitacion === h)) await this.pedir('DELETE', `/api/bloqueos/${b.id}`)
+      await this.pedir('PATCH', `/api/habitaciones/${h}`, { activa: true })
+      await this.pedir('POST', `/api/limpieza/${h}/lista`)
+    }
+  }
+  reservar = (d: { habitacion: string; nombre: string; entrada?: string; salida?: string; monto?: number } & Record<string, unknown>) =>
+    this.pedir<ReservaDetalle>('POST', '/api/reservas', { entrada: this.hoy, salida: this.dia(2), monto: 100_000, ...d })
+  accion = (id: number, a: string) => this.pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`)
+  ver = (id: number) => this.pedir<ReservaDetalle>('GET', `/api/reservas/${id}`)
+
+  /** Un huésped que entró ayer y se va hoy. */
+  async saleHoy(habitacion: string, nombre: string, extra: Record<string, unknown> = {}) {
+    const r = await this.reservar({ habitacion, nombre, entrada: this.dia(-1), salida: this.dia(1), ...extra })
+    await this.accion(r.id, 'checkin')
+    return this.pedir<ReservaDetalle>('PATCH', `/api/reservas/${r.id}`, { salida: this.hoy })
+  }
+}
+
+/** Sufijo para que los nombres no se repitan entre corridas. */
+export const unico = (nombre: string) => `${nombre} ${Math.random().toString(36).slice(2, 7)}`
+
+export const test = base.extend<{ api: Api; permitidos: RegExp[]; vigia: void }>({
+  api: async ({}, usar) => {
+    const api = new Api(readFileSync(ARCHIVO_TOKEN, 'utf8'))
+    api.hoy = (await api.pedir<{ hoy: string }>('GET', '/api/sesion')).hoy
+    await usar(api)
+  },
+  /** Errores de consola que la prueba provoca a propósito. */
+  permitidos: async ({}, usar) => usar([]),
+  vigia: [
+    async ({ page, permitidos }, usar) => {
+      const errores: string[] = []
+      page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errores.push(`${m.text()} (${m.location().url})`))
+      page.on('pageerror', (e) => errores.push(e.message))
+      await usar()
+      expect(errores.filter((e) => !permitidos.some((p) => p.test(e))), 'errores inesperados en la consola').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+export { expect }
+
+export const dialogo = (p: Page) => p.getByRole('dialog')
+export const aviso = (p: Page, texto: string | RegExp) => expect(p.locator('.toast').getByText(texto)).toBeVisible()
+export const habitacionAlta = (p: Page) => dialogo(p).getByLabel('Habitación (solo se pueden elegir')
+
+export async function abrirReserva(p: Page, nombre: string, estado?: string) {
+  await p.goto('/#/reservas')
+  if (estado) await p.getByLabel('Filtrar por estado').selectOption(estado)
+  await p.getByLabel('Buscar reservas').fill(nombre)
+  await p.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
+  await expect(dialogo(p).getByText('Huésped', { exact: true })).toBeVisible()
+}

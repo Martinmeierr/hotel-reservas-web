@@ -1,0 +1,20 @@
+import { createContext, useContext } from 'react'
+import type { Barra, Habitacion, ReservaDetalle } from '../api/tipos.ts'
+
+export type Abierto =
+  | { tipo: 'alta'; habitacion?: string; entrada?: string }
+  | { tipo: 'edicion'; reserva: ReservaDetalle }
+  | { tipo: 'detalle'; id: number }
+  | { tipo: 'verBloqueo'; barra: Barra }
+  | { tipo: 'bloqueo'; habitacion?: string }
+  | { tipo: 'habitacion'; habitacion: Habitacion }
+  | { tipo: 'importar' }
+  | { tipo: 'clave' }
+
+export const ContextoDialogos = createContext<{ abrir: (d: Abierto) => void; cerrar: () => void } | null>(null)
+
+export function useDialogos() {
+  const c = useContext(ContextoDialogos)
+  if (!c) throw new Error('Falta el proveedor de diálogos')
+  return c
+}

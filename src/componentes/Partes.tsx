@@ -1,0 +1,156 @@
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { mensajeDe } from '../api/cliente.ts'
+import type { Estado } from '../api/tipos.ts'
+import { ESTADOS, type Tono } from '../lib/textos.ts'
+import { useAviso } from './avisos.ts'
+
+/** Variables CSS en línea, que TypeScript no conoce. */
+export const variables = (v: Record<`--${string}`, string | number>): CSSProperties => v
+
+export const Pastilla = ({ tono, children }: { tono: Tono; children: ReactNode }) => <span className={`pill t-${tono}`}>{children}</span>
+export const PastillaEstado = ({ estado }: { estado: Estado | 'bloqueo' }) => <Pastilla tono={ESTADOS[estado][1]}>{ESTADOS[estado][0]}</Pastilla>
+export const Circulo = ({ habitacion, tono = 'acc' }: { habitacion: string; tono?: Tono }) => (
+  <span className={`dot t-${tono}`}><span className="sr">Habitación </span>{habitacion}</span>
+)
+
+export function Titulo({ titulo, children, botones }: { titulo: string; children?: ReactNode; botones?: ReactNode }) {
+  return (
+    <div className={botones ? 'vh con-botones' : 'vh'}>
+      <div>
+        <h1>{titulo}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {botones && <div className="botones no-imprimir">{botones}</div>}
+    </div>
+  )
+}
+
+export function Grupo({ titulo, nota, children }: { titulo: string; nota?: ReactNode; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section className="grp" aria-labelledby={id}>
+      <h2><span id={id}>{titulo}</span> <small>{nota}</small></h2>
+      {children}
+    </section>
+  )
+}
+
+export const Cargando = ({ que = 'Cargando…' }: { que?: string }) => (
+  <div className="esq" role="status"><span className="sr">{que}</span><i /><i /><i /><i /></div>
+)
+
+export function Falla({ error, reintentar }: { error: unknown; reintentar: () => void }) {
+  return (
+    <div className="msg bad falla" role="alert">
+      <p><b>No se pudo cargar.</b> {mensajeDe(error)}</p>
+      <button type="button" className="btn sm" onClick={reintentar}>Reintentar</button>
+    </div>
+  )
+}
+
+/** Lo que devuelve useQuery, reducido a lo que hace falta para decidir qué mostrar. */
+interface Consulta<T> { data: T | undefined; error: unknown; isError: boolean; refetch: () => unknown }
+
+/** Carga, error con reintento o datos. Si falla un refresco, deja lo último a la vista y avisa. */
+export function Datos<T>({ de, children }: { de: Consulta<T>; children: (d: T) => ReactNode }) {
+  const reintentar = () => void de.refetch()
+  if (de.data === undefined) return de.isError ? <Falla error={de.error} reintentar={reintentar} /> : <Cargando />
+  return (
+    <>
+      {de.isError && (
+        <div className="msg bad falla no-imprimir" role="alert">
+          <p><b>Esto puede estar desactualizado.</b> {mensajeDe(de.error)}</p>
+          <button type="button" className="btn sm" onClick={reintentar}>Reintentar</button>
+        </div>
+      )}
+      {children(de.data)}
+    </>
+  )
+}
+
+export function Campo({ etiqueta, ancho, children, ayuda }: { etiqueta: string; ancho?: boolean; ayuda?: string | undefined; children: (id: string) => ReactNode }) {
+  const id = useId()
+  return (
+    <div className={ancho ? 'f w' : 'f'}>
+      <label htmlFor={id}>{etiqueta}</label>
+      {children(id)}
+      {ayuda && <p className="hint">{ayuda}</p>}
+    </div>
+  )
+}
+
+/** Acción de riesgo: el primer toque pide confirmación, el segundo la hace. */
+export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, className = 'btn warn' }: {
+  children: ReactNode
+  confirmar?: string
+  alConfirmar: () => void
+  disabled?: boolean
+  className?: string
+}) {
+  const [armado, setArmado] = useState(false)
+  const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(reloj.current), [])
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={disabled}
+      onBlur={() => setArmado(false)}
+      onClick={() => {
+        clearTimeout(reloj.current)
+        if (armado) {
+          setArmado(false)
+          alConfirmar()
+        } else {
+          setArmado(true)
+          reloj.current = setTimeout(() => setArmado(false), 6000)
+        }
+      }}
+    >
+      <span aria-live="polite">{armado ? confirmar : children}</span>
+    </button>
+  )
+}
+
+export function Dialogo({ titulo, extra, alCerrar, ancho, children }: { titulo: string; extra?: ReactNode; alCerrar: () => void; ancho?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+    return () => d?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={ancho ? 'ancho' : undefined}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        // Cancelar el selector de archivos también dispara «cancel», y burbujea.
+        if (e.target !== e.currentTarget) return
+        e.preventDefault()
+        alCerrar()
+      }}
+    >
+      <div className="dh">
+        <h2 id={id}>{titulo}</h2>
+        {extra}
+        <button type="button" className="btn sm" onClick={alCerrar}>Cerrar</button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+export function Aviso() {
+  const aviso = useAviso()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Como popover queda por encima de un diálogo abierto.
+    const d = ref.current
+    if (!d || typeof d.showPopover !== 'function') return
+    if (d.matches(':popover-open')) d.hidePopover()
+    if (aviso) d.showPopover()
+  }, [aviso])
+  return <div ref={ref} className="toast" popover="manual" role="status" aria-live="polite">{aviso?.texto}</div>
+}

@@ -1,0 +1,51 @@
+import { sesion } from '../api/cliente.ts'
+import { salir, useTablero } from '../api/consultas.ts'
+import { useDialogos } from '../dialogos/contexto.ts'
+import { media } from '../lib/fechas.ts'
+import { alternarMenu, alternarTema, useMenuMini, useTema } from '../lib/preferencias.ts'
+import { PANTALLAS, type Pantalla } from '../lib/rutas.ts'
+import { Icono } from './Iconos.tsx'
+
+const mayus = (p: Pantalla) => p.charAt(0).toUpperCase() + p.slice(1)
+
+function BotonSecundario({ icono, texto, alTocar }: { icono: 'luna' | 'llave' | 'salir'; texto: string; alTocar: () => void }) {
+  return <button type="button" className="ghost" title={texto} aria-label={texto} onClick={alTocar}><Icono de={icono} /><span className="t">{texto}</span></button>
+}
+
+export function Menu({ pantalla, hoy }: { pantalla: Pantalla; hoy: string | undefined }) {
+  const { abrir } = useDialogos()
+  const mini = useMenuMini()
+  const tema = useTema()
+  const urgentes = useTablero().data?.recambios.length ?? 0
+  const textoMenu = mini ? 'Agrandar el menú' : 'Achicar el menú'
+  return (
+    <aside className="sb">
+      <button type="button" className="sb-tg" aria-label={textoMenu} title={textoMenu} aria-expanded={!mini} onClick={alternarMenu}><Icono de="flecha" /></button>
+      <div className="who">
+        <div className="logo">
+          <span aria-hidden="true">H</span>
+          {urgentes > 0 && <span className="badge" title={`Recambios pendientes: ${urgentes}`}>{urgentes}<span className="sr"> recambios pendientes</span></span>}
+        </div>
+        <div><b>Hotel</b><span className="d">{hoy && media(hoy)}</span></div>
+      </div>
+      <nav aria-label="Módulos">
+        {PANTALLAS.map((p) => (
+          <a key={p} href={`#/${p}`} title={mayus(p)} aria-label={mayus(p)} aria-current={p === pantalla ? 'page' : undefined}><Icono de={p} /><span className="t">{mayus(p)}</span></a>
+        ))}
+      </nav>
+      <div className="sb-foot">
+        <button type="button" className="cta" title="Nueva reserva" aria-label="Nueva reserva" disabled={!hoy} onClick={() => abrir({ tipo: 'alta' })}><span aria-hidden="true">+</span><span className="t"> Nueva reserva</span></button>
+        <BotonSecundario icono="luna" texto={tema === 'oscuro' ? 'Ver tema claro' : 'Ver tema oscuro'} alTocar={alternarTema} />
+        <BotonSecundario icono="llave" texto="Cambiar contraseña" alTocar={() => abrir({ tipo: 'clave' })} />
+        <BotonSecundario
+          icono="salir" texto="Salir"
+          alTocar={() => {
+            // Se avisa al servidor, pero acá se sale igual aunque no haya conexión.
+            void salir().catch(() => undefined)
+            sesion.poner(null)
+          }}
+        />
+      </div>
+    </aside>
+  )
+}

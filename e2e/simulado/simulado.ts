@@ -1,0 +1,513 @@
+/**
+ * Versión en memoria de la API, escrita contra docs/CONTRATO.md del repo de la API.
+ * Sólo para pruebas y desarrollo sin base: no entra al paquete de producción.
+ */
+import type {
+  Bloqueo, Cambio, Choque, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea,
+} from '../../src/api/tipos.ts'
+import { diasEntre, esFecha, mesDe, sumarDias, sumarMeses } from '../../src/lib/fechas.ts'
+
+const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
+
+interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
+interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; liberada_el: number | null; libero_dia: string | null }
+interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string }
+interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
+interface L { habitacion: string; fecha: string; tipo: Tarea['tipo']; orden: number }
+type Cuerpo = Record<string, unknown>
+
+export interface Respuesta { estado: number; cuerpo?: unknown }
+
+class Rechazo extends Error {
+  estado: number
+  codigo: string
+  extra: object
+  constructor(estado: number, codigo: string, mensaje: string, extra: object = {}) {
+    super(mensaje)
+    this.estado = estado
+    this.codigo = codigo
+    this.extra = extra
+  }
+}
+const no = (estado: number, codigo: string, mensaje: string, extra?: object): never => {
+  throw new Rechazo(estado, codigo, mensaje, extra)
+}
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export interface Simulado {
+  atender: (metodo: string, ruta: string, cuerpo?: unknown, token?: string | null) => Respuesta
+  /** Para armar escenas que la API no deja crear directo. */
+  datos: { habitaciones: Hab[]; tramos: T[]; reservas: R[]; pagos: P[] }
+}
+
+export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.now() }: { hoy: () => string; clave?: string; ahora?: () => number }): Simulado {
+  const habitaciones: Hab[] = NUMEROS.map((numero, orden) => ({ numero, orden, tipo: 'Sin definir', capacidad: null, tarifa_base: null, activa: true }))
+  let tramos: T[] = []
+  const reservas: R[] = []
+  const pagos: P[] = []
+  let limpiezas: L[] = []
+  const historial: (Cambio & { reserva_id: number })[] = []
+  const sesiones = new Set<string>()
+  let claveActual = clave
+  let fallos = 0
+  let tandas = 0
+  let bloqueadoHasta = 0
+  let serie = 1
+  let orden = 1
+
+  const hab = (n: string): Hab => habitaciones.find((h) => h.numero === n) ?? no(404, 'no_existe', `La habitación ${n} no existe.`)
+  const res = (id: number): R => reservas.find((r) => r.id === id) ?? no(404, 'no_existe', 'Esa reserva no existe.')
+  const deReserva = (id: number) => tramos.filter((t) => t.reserva_id === id && (t.activo || !['alojado', 'reservada', 'finalizada'].includes(res(id).estado))).sort((a, b) => a.entrada.localeCompare(b.entrada))
+  const pagado = (id: number) => pagos.filter((p) => p.reserva_id === id && !p.anulado_el).reduce((s, p) => s + p.importe, 0)
+  const anotar = (reserva_id: number, entidad: string, antes: object | null, despues: object | null) =>
+    historial.push({ reserva_id, fecha: new Date(Date.UTC(2027, 0, 1, 15, 0, historial.length)).toISOString(), entidad, accion: antes ? 'UPDATE' : 'INSERT', antes: antes && { ...antes }, despues: despues && { ...despues } })
+
+  function buscarChoque(h: string, e: string, s: string, excluir?: (t: T) => boolean): Choque | null {
+    const t = tramos.find((x) => x.activo && x.habitacion === h && x.entrada < s && e < x.salida && !excluir?.(x))
+    return t ? { habitacion: h, nombre: t.motivo ?? res(t.reserva_id ?? 0).nombre, entrada: t.entrada, salida: t.salida, reserva_id: t.reserva_id } : null
+  }
+  function exigirLibre(h: string, e: string, s: string, excluir?: (t: T) => boolean) {
+    if (!hab(h).activa) no(409, 'fuera_de_servicio', `La ${h} está fuera de servicio.`)
+    const choque = buscarChoque(h, e, s, excluir)
+    if (choque) no(409, 'choque', `La ${h} ya está tomada en esas fechas.`, { choque })
+  }
+  const ocupante = (h: string) => tramos.find((t) => t.habitacion === h && t.ocupada_el && !t.liberada_el)
+  function sucia(h: string): boolean {
+    const libero = Math.max(0, ...tramos.filter((t) => t.habitacion === h).map((t) => t.liberada_el ?? 0))
+    const limpia = Math.max(0, ...limpiezas.filter((l) => l.habitacion === h && l.tipo === 'a_fondo').map((l) => l.orden))
+    return libero > limpia
+  }
+  const bloqueada = (h: string) => tramos.find((t) => t.activo && t.motivo && t.habitacion === h && t.entrada <= hoy() && hoy() < t.salida)
+
+  function noLista(h: string): string | null {
+    const o = ocupante(h)
+    if (!hab(h).activa) return `La ${h} está fuera de servicio.`
+    if (bloqueada(h)) return `La ${h} está bloqueada.`
+    if (o) return `Falta que salga ${res(o.reserva_id ?? 0).nombre}.`
+    return sucia(h) ? 'Falta marcarla como limpia en Limpieza.' : null
+  }
+  function motivoNoCheckin(r: R): string | null {
+    const [t] = deReserva(r.id)
+    if (r.estado !== 'reservada' || !t) return 'La reserva no está pendiente de ingreso.'
+    const u = deReserva(r.id).at(-1) ?? t
+    if (hoy() < t.entrada) return 'Todavía no es la fecha de entrada.'
+    if (hoy() >= u.salida) return 'La fecha de salida ya pasó.'
+    return noLista(t.habitacion)
+  }
+  function aReserva(r: R): Reserva {
+    const ts = deReserva(r.id)
+    const primero = ts[0] ?? no(500, 'interno', 'Reserva sin tramos')
+    const ultimo = ts.at(-1) ?? primero
+    const actual = ts.find((t) => t.ocupada_el && !t.liberada_el) ?? ts.find((t) => t.entrada <= hoy() && hoy() < t.salida) ?? primero
+    const suma = pagado(r.id)
+    return {
+      ...r, habitacion: actual.habitacion, entrada: primero.entrada, salida: ultimo.salida, noches: diasEntre(primero.entrada, ultimo.salida),
+      sena: pagos.filter((p) => p.reserva_id === r.id && p.es_sena && !p.anulado_el).reduce((s, p) => s + p.importe, 0), pagado: suma, saldo: r.monto - suma,
+      atrasada: (r.estado === 'alojado' && ultimo.salida < hoy()) || (r.estado === 'reservada' && primero.entrada < hoy() && hoy() < ultimo.salida),
+    }
+  }
+  function detalle(r: R): ReservaDetalle {
+    const ts = deReserva(r.id)
+    const motivo = motivoNoCheckin(r)
+    const futuro = ts.find((t) => !t.ocupada_el && ts.some((x) => x.salida === t.entrada && x.habitacion !== t.habitacion))
+    return {
+      ...aReserva(r),
+      tramos: ts.map((t) => ({ id: t.id, habitacion: t.habitacion, entrada: t.entrada, salida: t.salida, ocupada: t.ocupada_el !== null, liberada: t.liberada_el !== null })),
+      pagos: pagos.filter((p) => p.reserva_id === r.id).map(({ anulado_el, reserva_id: _, ...p }): Pago => ({ ...p, anulado: anulado_el !== null })),
+      puede_checkin: motivo === null,
+      motivo_no_checkin: r.estado === 'reservada' ? motivo : null,
+      mudanza_pendiente: futuro && (r.estado === 'alojado' || r.estado === 'reservada') ? { habitacion: futuro.habitacion, desde: futuro.entrada } : null,
+    }
+  }
+
+  const texto = (c: Cuerpo, k: string): string | undefined => {
+    const v = c[k]
+    if (v === undefined || v === null) return undefined
+    return typeof v === 'string' ? v.trim() : no(422, 'cuerpo_invalido', `El campo ${k} no es un texto.`)
+  }
+  const entero = (c: Cuerpo, k: string): number | undefined => {
+    const v = c[k]
+    if (v === undefined || v === null) return undefined
+    return typeof v === 'number' && Number.isInteger(v) ? v : no(422, 'cuerpo_invalido', `El campo ${k} no es un número entero.`)
+  }
+  const fecha = (c: Cuerpo, k: string): string => {
+    const v = texto(c, k) ?? ''
+    return esFecha(v) ? v : no(400, 'fecha_invalida', `Falta la fecha «${k}» o no es válida.`)
+  }
+  function rango(e: string, s: string) {
+    if (s <= e) no(400, 'fechas_invalidas', 'La salida tiene que ser posterior a la entrada.')
+  }
+
+  function agregarPago(r: R, importe: number, medio: Medio, es_sena: boolean, dia = hoy()) {
+    if (importe <= 0) no(400, 'importe_invalido', 'El importe tiene que ser mayor que cero.')
+    if (pagado(r.id) + importe > r.monto) no(409, 'supera_saldo', es_sena ? 'La seña no puede superar el monto.' : 'El pago no puede superar el saldo.')
+    const p: P = { id: serie++, reserva_id: r.id, importe, fecha: dia, medio, es_sena, anulado_el: null }
+    pagos.push(p)
+    anotar(r.id, 'pago', null, p)
+  }
+  function alta(c: Cuerpo, forzarEstado?: Estado): R {
+    const habitacion = texto(c, 'habitacion') ?? ''
+    const nombre = texto(c, 'nombre') ?? ''
+    const entrada = fecha(c, 'entrada')
+    const salida = fecha(c, 'salida')
+    const monto = entero(c, 'monto') ?? 0
+    const sena = entero(c, 'sena') ?? 0
+    if (!nombre) no(400, 'falta_nombre', 'Falta el nombre y apellido.')
+    if (monto < 0) no(400, 'monto_invalido', 'El monto no puede ser negativo.')
+    rango(entrada, salida)
+    exigirLibre(habitacion, entrada, salida)
+    if (sena > monto) no(409, 'supera_saldo', 'La seña no puede superar el monto.')
+    const r: R = {
+      id: serie++, nombre, telefono: texto(c, 'telefono') ?? '', documento: texto(c, 'documento') ?? '', monto, estado: forzarEstado ?? 'reservada',
+      origen: (texto(c, 'origen') as Origen | undefined) ?? null, codigo_externo: texto(c, 'codigo_externo') ?? '', notas: texto(c, 'notas') ?? '',
+    }
+    reservas.push(r)
+    anotar(r.id, 'reserva', null, r)
+    const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
+    tramos.push(t)
+    anotar(r.id, 'tramo', null, t)
+    if (sena > 0) agregarPago(r, sena, (texto(c, 'medio_sena') as Medio | undefined) ?? 'efectivo', true)
+    return r
+  }
+  function editar(r: R, c: Cuerpo) {
+    if (r.estado === 'cancelada' || r.estado === 'no_show') no(409, 'estado_no_permite', 'Una reserva cancelada no se puede editar.')
+    const ts = deReserva(r.id)
+    const [primero, ultimo] = [ts[0], ts.at(-1)]
+    if (!primero || !ultimo) return
+    const e = c.entrada != null ? fecha(c, 'entrada') : primero.entrada
+    const s = c.salida != null ? fecha(c, 'salida') : ultimo.salida
+    const h = texto(c, 'habitacion') ?? primero.habitacion
+    const monto = entero(c, 'monto') ?? r.monto
+    if (ts.length > 1 && c.habitacion != null) no(409, 'usa_cambio', 'La estadía tiene varias habitaciones: usá el cambio de habitación.')
+    if (r.estado === 'alojado' && (c.entrada != null || c.habitacion != null)) no(409, 'estado_no_permite', 'Con el huésped alojado no se puede cambiar la entrada ni la habitación.')
+    if (r.estado === 'alojado' && c.salida != null && s < hoy()) no(409, 'estado_no_permite', 'La salida no puede quedar en el pasado.')
+    if (r.estado === 'finalizada' && (c.entrada != null || c.salida != null || c.habitacion != null || c.monto != null)) no(409, 'estado_no_permite', 'La estadía ya terminó.')
+    if (monto < pagado(r.id)) no(409, 'supera_saldo', 'El monto no puede ser menor que lo ya pagado.')
+    rango(ts.length > 1 ? e : e, s)
+    if (e !== primero.entrada || s !== ultimo.salida || h !== primero.habitacion) {
+      if (ts.length === 1) exigirLibre(h, e, s, (t) => t.reserva_id === r.id)
+      const antes = { ...ultimo }
+      primero.entrada = e
+      ultimo.salida = s
+      primero.habitacion = h
+      anotar(r.id, 'tramo', antes, ultimo)
+    }
+    const antes = { ...r }
+    Object.assign(r, {
+      nombre: texto(c, 'nombre') ?? r.nombre, telefono: texto(c, 'telefono') ?? r.telefono, documento: texto(c, 'documento') ?? r.documento, monto,
+      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas,
+    })
+    if (JSON.stringify(antes) !== JSON.stringify(r)) anotar(r.id, 'reserva', antes, r)
+  }
+  function pasar(r: R, estado: Estado) {
+    const antes = { ...r }
+    r.estado = estado
+    anotar(r.id, 'reserva', antes, r)
+  }
+  function liberar(t: T) {
+    t.liberada_el = orden++
+    t.libero_dia = hoy()
+  }
+  const ACCIONES: Record<string, (r: R) => void> = {
+    checkin(r) {
+      const motivo = motivoNoCheckin(r)
+      if (motivo) no(409, 'no_checkin', motivo)
+      const [t] = deReserva(r.id)
+      if (t) t.ocupada_el = orden++
+      pasar(r, 'alojado')
+    },
+    checkout(r) {
+      if (r.estado !== 'alojado') no(409, 'estado_no_permite', 'El huésped no está alojado.')
+      for (const t of deReserva(r.id)) {
+        if (t.ocupada_el && !t.liberada_el) {
+          if (hoy() < t.salida) t.salida = hoy() > t.entrada ? hoy() : sumarDias(t.entrada, 1)
+          liberar(t)
+        } else if (!t.ocupada_el) t.activo = false
+      }
+      pasar(r, 'finalizada')
+    },
+    cancelar(r) {
+      if (r.estado !== 'reservada') no(409, 'estado_no_permite', 'Sólo se puede cancelar una reserva que todavía no ingresó.')
+      deReserva(r.id).forEach((t) => (t.activo = false))
+      pasar(r, 'cancelada')
+    },
+    noshow(r) {
+      if (r.estado !== 'reservada' || (deReserva(r.id)[0]?.entrada ?? '9') > hoy()) no(409, 'estado_no_permite', 'Todavía no se puede marcar que no se presentó.')
+      deReserva(r.id).forEach((t) => (t.activo = false))
+      pasar(r, 'no_show')
+    },
+    mudar(r) {
+      const ts = deReserva(r.id)
+      const actual = ts.find((t) => t.ocupada_el && !t.liberada_el)
+      const nuevo = ts.find((t) => !t.ocupada_el && t.entrada <= hoy())
+      if (r.estado !== 'alojado' || !actual || !nuevo) return no(409, 'estado_no_permite', 'No hay ninguna mudanza para hoy.')
+      const motivo = noLista(nuevo.habitacion)
+      if (motivo) no(409, 'no_lista', motivo)
+      liberar(actual)
+      nuevo.ocupada_el = orden++
+      anotar(r.id, 'tramo', { ...nuevo, ocupada_el: null }, nuevo)
+    },
+  }
+  function cambiarHabitacion(r: R, c: Cuerpo) {
+    const nueva = texto(c, 'habitacion') ?? ''
+    const desde = fecha(c, 'desde')
+    if (r.estado !== 'reservada' && r.estado !== 'alojado') no(409, 'estado_no_permite', 'La reserva no permite cambiar de habitación.')
+    if (r.estado === 'alojado' && desde < hoy()) no(409, 'estado_no_permite', 'El cambio no puede ser en el pasado.')
+    const t = deReserva(r.id).find((x) => x.entrada <= desde && desde < x.salida)
+    if (!t) return no(400, 'fecha_invalida', 'Ese día no está dentro de la estadía.')
+    if (t.habitacion === nueva) no(409, 'misma_habitacion', 'Ya está en esa habitación.')
+    exigirLibre(nueva, desde, t.salida, (x) => x.reserva_id === r.id)
+    const ahora_ = r.estado === 'alojado' && desde === hoy()
+    if (ahora_) {
+      const motivo = noLista(nueva)
+      if (motivo) no(409, 'no_lista', motivo)
+    }
+    const antes = { ...t }
+    if (desde === t.entrada) {
+      if (ahora_) tramos.push({ ...t, id: serie++, activo: false, liberada_el: orden++, libero_dia: hoy() })
+      t.habitacion = nueva
+      anotar(r.id, 'tramo', antes, t)
+      return
+    }
+    const n: T = { ...t, id: serie++, habitacion: nueva, entrada: desde, ocupada_el: ahora_ ? orden++ : null }
+    t.salida = desde
+    if (ahora_) liberar(t)
+    tramos.push(n)
+    anotar(r.id, 'tramo', antes, t)
+    anotar(r.id, 'tramo', null, n)
+  }
+
+  function tareas(): Tarea[] {
+    const lista: (Tarea & { orden: number })[] = []
+    for (const h of habitaciones) {
+      const o = ocupante(h.numero)
+      const libero = tramos.filter((t) => t.habitacion === h.numero && t.libero_dia === hoy()).at(-1)
+      const nombre = (t: T | undefined) => (t?.reserva_id ? res(t.reserva_id).nombre : null)
+      const entra = tramos.find((t) => t.activo && t.reserva_id && t.habitacion === h.numero && t.entrada <= hoy() && hoy() < t.salida && res(t.reserva_id).estado === 'reservada')
+      const hecha = limpiezas.filter((l) => l.habitacion === h.numero && l.fecha === hoy()).at(-1)
+      const base = { habitacion: h.numero, tipo_habitacion: h.tipo, entra: nombre(entra), urgente: !!entra, orden: h.orden, sigue: null }
+      if (o && o.salida <= hoy()) lista.push({ ...base, tipo: 'a_fondo', estado: 'espera', sale: nombre(o) })
+      else if (o) lista.push({ ...base, tipo: 'repaso', estado: hecha && hecha.orden > (o.ocupada_el ?? 0) ? 'lista' : 'limpiar', urgente: false, sale: null, sigue: nombre(o), entra: null })
+      else if (sucia(h.numero)) lista.push({ ...base, tipo: 'a_fondo', estado: 'limpiar', sale: nombre(libero) })
+      else if (hecha?.tipo === 'a_fondo') lista.push({ ...base, tipo: 'a_fondo', estado: 'lista', sale: nombre(libero) })
+    }
+    return lista.sort((a, b) => Number(b.urgente) - Number(a.urgente) || a.orden - b.orden).map(({ orden: _, ...t }) => t)
+  }
+  function estadoHab(h: Hab): Habitacion {
+    const o = ocupante(h.numero)
+    const b = bloqueada(h.numero)
+    const t = tareas().find((x) => x.habitacion === h.numero)
+    const entra = tramos.some((x) => x.activo && x.reserva_id && x.habitacion === h.numero && x.entrada === hoy() && res(x.reserva_id).estado === 'reservada')
+    const estado: EstadoHab = !h.activa ? 'fuera_de_servicio' : b ? 'bloqueada' : o && o.salida <= hoy() ? (t?.entra ? 'recambio' : 'sale_hoy') : sucia(h.numero) ? 'para_limpiar' : entra ? 'entra_hoy' : o ? 'ocupada' : 'libre'
+    return { numero: h.numero, tipo: h.tipo, capacidad: h.capacidad, tarifa_base: h.tarifa_base, activa: h.activa, estado, detalle: b?.motivo ?? null }
+  }
+  function tablero() {
+    const activas = reservas.filter((r) => r.estado !== 'cancelada' && r.estado !== 'no_show').map(aReserva)
+    const h = hoy()
+    const llegadas = activas.filter((r) => r.entrada === h || (r.estado === 'reservada' && r.atrasada))
+    const salidas = activas.filter((r) => (r.estado !== 'reservada' && r.salida === h) || (r.estado === 'alojado' && r.atrasada))
+    const T = tareas()
+    const noche = (d: string) => new Set(tramos.filter((t) => t.activo && t.reserva_id && t.entrada <= d && d < t.salida).map((t) => t.habitacion)).size
+    const disponibles = habitaciones.filter((x) => x.activa).length
+    return {
+      fecha: h, hoy: h, llegadas, salidas,
+      avance: {
+        ocupadas: habitaciones.filter((x) => ocupante(x.numero)).length, llegadas_hechas: llegadas.filter((r) => r.estado !== 'reservada').length, llegadas: llegadas.length,
+        salidas_hechas: salidas.filter((r) => r.estado === 'finalizada').length, salidas: salidas.length, limpieza_hecha: T.filter((t) => t.estado === 'lista').length, limpieza: T.length,
+        libres_esta_noche: habitaciones.filter((x) => x.activa && !buscarChoque(x.numero, h, sumarDias(h, 1))).length, habitaciones: habitaciones.length,
+      },
+      recambios: T.filter((t) => t.urgente && t.estado !== 'lista').map((t) => ({ habitacion: t.habitacion, sale: t.sale ?? '', entra: t.entra ?? '', salio: t.estado !== 'espera' })),
+      sin_sena: activas.filter((r) => r.estado === 'reservada' && r.sena === 0 && r.entrada > h && diasEntre(h, r.entrada) <= 4),
+      mudanzas: reservas.filter((r) => r.estado === 'alojado').map(detalle).filter((r) => r.mudanza_pendiente && r.mudanza_pendiente.desde <= h)
+        .map((r) => ({ reserva_id: r.id, nombre: r.nombre, desde_habitacion: r.habitacion, a_habitacion: r.mudanza_pendiente?.habitacion ?? '' })),
+      ocupacion: Array.from({ length: 24 }, (_, i) => ({ fecha: sumarDias(h, i - 7), ocupadas: noche(sumarDias(h, i - 7)), disponibles })),
+    }
+  }
+
+  function comprobarClave(c: string) {
+    const espera = Math.ceil((bloqueadoHasta - ahora()) / 1000)
+    if (espera > 0) no(429, 'en_espera', 'Demasiados intentos. Esperá un momento.', { espera_segundos: espera })
+    if (c === claveActual) {
+      fallos = tandas = 0
+      return
+    }
+    if (++fallos >= 5) {
+      fallos = 0
+      const s = Math.min(3600, 60 * 2 ** tandas++)
+      bloqueadoHasta = ahora() + s * 1000
+      no(429, 'en_espera', 'Demasiados intentos. Esperá un momento.', { espera_segundos: s })
+    }
+    no(401, 'clave_incorrecta', 'Contraseña incorrecta')
+  }
+
+  function importar(c: Cuerpo) {
+    const filas = Array.isArray(c.filas) ? (c.filas as FilaImportar[]) : no(422, 'cuerpo_invalido', 'Faltan las filas.')
+    if (filas.length > 2000) no(400, 'demasiadas_filas', 'El máximo es 2000 filas.')
+    const foto = structuredClone({ tramos, reservas, pagos, historial })
+    let importadas = 0
+    const rechazadas: { fila: number; motivo: string }[] = []
+    for (const f of filas) {
+      try {
+        const ya = tramos.some((t) => t.activo && t.habitacion === f.habitacion && t.entrada === f.entrada && t.salida === f.salida && t.reserva_id && sinAcentos(res(t.reserva_id).nombre) === sinAcentos(f.nombre))
+        if (ya) no(409, 'ya_cargada', 'Ya cargada')
+        alta({ ...f }, f.salida < hoy() ? 'finalizada' : undefined)
+        importadas++
+      } catch (e) {
+        if (!(e instanceof Rechazo)) throw e
+        const choque = (e.extra as { choque?: Choque }).choque
+        rechazadas.push({ fila: f.fila, motivo: choque ? `Choca con ${choque.nombre} (${choque.entrada} a ${choque.salida})` : e.message })
+      }
+    }
+    if (c.simular) {
+      tramos = foto.tramos
+      for (const [a, b] of [[reservas, foto.reservas], [pagos, foto.pagos], [historial, foto.historial]] as unknown[][][]) a?.splice(0, a.length, ...(b ?? []))
+    }
+    return { importadas, rechazadas }
+  }
+
+  function rutear(metodo: string, camino: string, q: URLSearchParams, c: Cuerpo, token: string | null): Respuesta {
+    const ok = (cuerpo: unknown, estado = 200): Respuesta => ({ estado, cuerpo })
+    const nada: Respuesta = { estado: 204 }
+    if (camino === '/salud') return ok({ ok: true })
+    if (metodo === 'POST' && camino === '/api/sesion') {
+      comprobarClave(typeof c.clave === 'string' ? c.clave : no(422, 'cuerpo_invalido', 'Falta la contraseña.'))
+      const t = `prueba-${crypto.randomUUID()}`
+      sesiones.add(t)
+      return ok({ token: t, vence_el: `${sumarDias(hoy(), 30)}T12:00:00Z` })
+    }
+    if (!token || !sesiones.has(token)) no(401, 'sin_sesion', 'Hay que ingresar de nuevo.')
+    const p = camino.split('/').slice(2).map(decodeURIComponent)
+    const id = Number(p[1])
+    switch (`${metodo} ${p[0]}${p.length > 1 ? '/x' : ''}${p[2] ? `/${p[2]}` : ''}`) {
+      case 'GET sesion': return ok({ ok: true, hoy: hoy() })
+      case 'DELETE sesion': sesiones.delete(token ?? ''); return nada
+      case 'PUT acceso/x': {
+        const nueva = String(c.nueva)
+        comprobarClave(String(c.actual))
+        if (nueva.length < 8) no(400, 'clave_corta', 'La contraseña nueva tiene que tener al menos 8 caracteres.')
+        claveActual = nueva
+        sesiones.clear()
+        sesiones.add(token ?? '')
+        return nada
+      }
+      case 'GET tablero': return ok(tablero())
+      case 'GET planilla': {
+        const mes = q.get('mes') ?? mesDe(hoy())
+        const [a, b] = [`${mes}-01`, `${sumarMeses(mes, 1)}-01`]
+        return ok({
+          hoy: hoy(), mes, habitaciones: habitaciones.map(({ numero, tipo, activa }) => ({ numero, tipo, activa })),
+          barras: tramos.filter((t) => t.activo && t.entrada < b && t.salida >= a).map((t) => ({
+            tramo_id: t.id, reserva_id: t.reserva_id, habitacion: t.habitacion, entrada: t.entrada, salida: t.salida,
+            nombre: t.motivo ?? res(t.reserva_id ?? 0).nombre, estado: t.reserva_id ? res(t.reserva_id).estado : 'bloqueo',
+          })),
+        })
+      }
+      case 'GET disponibilidad': {
+        const e = q.get('entrada') ?? ''
+        const s = q.get('salida') ?? ''
+        if (!esFecha(e) || !esFecha(s)) no(400, 'fecha_invalida', 'Revisá las fechas.')
+        rango(e, s)
+        const x = Number(q.get('excluir')) || -1
+        return ok({
+          noches: diasEntre(e, s),
+          habitaciones: habitaciones.map((h) => {
+            const choque = h.activa ? buscarChoque(h.numero, e, s, (t) => t.reserva_id === x) : null
+            return { numero: h.numero, tipo: h.tipo, capacidad: h.capacidad, tarifa_base: h.tarifa_base, libre: h.activa && !choque, motivo: !h.activa ? 'fuera_de_servicio' : choque ? (choque.reserva_id === null ? 'bloqueada' : 'ocupada') : null, choque }
+          }),
+        })
+      }
+      case 'GET reservas': {
+        const est = q.get('estado') ?? 'activas'
+        const b = sinAcentos(q.get('q') ?? '').trim()
+        return ok({
+          reservas: reservas.filter((r) => est === 'todas' || (est === 'activas' ? r.estado === 'reservada' || r.estado === 'alojado' : r.estado === est)).map(aReserva)
+            .filter((r) => !b || sinAcentos(`${r.nombre} ${r.telefono} ${r.habitacion} ${r.codigo_externo}`).includes(b)).sort((x, y) => x.entrada.localeCompare(y.entrada) || x.id - y.id),
+        })
+      }
+      case 'POST reservas': return ok(detalle(alta(c)), 201)
+      case 'GET reservas/x': return ok(detalle(res(id)))
+      case 'PATCH reservas/x': editar(res(id), c); return ok(detalle(res(id)))
+      case 'GET reservas/x/historial': res(id); return ok({ cambios: historial.filter((h) => h.reserva_id === id).map(({ reserva_id: _, ...h }) => h).reverse() })
+      case 'POST reservas/x/cambio': cambiarHabitacion(res(id), c); return ok(detalle(res(id)))
+      case 'POST reservas/x/pagos': {
+        const r = res(id)
+        if (r.estado === 'cancelada' || r.estado === 'no_show') no(409, 'estado_no_permite', 'La reserva está cancelada.')
+        agregarPago(r, entero(c, 'importe') ?? 0, c.medio as Medio, false, texto(c, 'fecha'))
+        return ok(detalle(r), 201)
+      }
+      case 'POST pagos/x/anular': {
+        const pago = pagos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese pago no existe.')
+        if (pago.anulado_el) no(409, 'ya_anulado', 'Ese pago ya estaba anulado.')
+        const antes = { ...pago }
+        pago.anulado_el = `${hoy()}T12:00:00Z`
+        anotar(pago.reserva_id, 'pago', antes, pago)
+        return ok(detalle(res(pago.reserva_id)))
+      }
+      case 'GET cobros': {
+        const L = reservas.filter((r) => r.estado !== 'cancelada' && r.estado !== 'no_show').map(aReserva)
+        const con = L.filter((r) => r.saldo > 0).sort((a, b) => a.entrada.localeCompare(b.entrada))
+        return ok({
+          cobrado_mes: pagos.filter((x) => !x.anulado_el && mesDe(x.fecha) === mesDe(hoy())).reduce((s, x) => s + x.importe, 0),
+          saldo_total: con.reduce((s, r) => s + r.saldo, 0), con_saldo: con.length, sin_sena: L.filter((r) => r.estado === 'reservada' && r.sena === 0).length, reservas: con,
+        })
+      }
+      case 'GET limpieza': return ok({ hoy: hoy(), tareas: tareas() })
+      case 'POST limpieza/x/lista': {
+        const h = hab(p[1] ?? '').numero
+        const t = tareas().find((x) => x.habitacion === h)
+        if (t?.estado === 'espera') no(409, 'huesped_adentro', 'El huésped todavía no salió.')
+        limpiezas.push({ habitacion: h, fecha: hoy(), tipo: t?.tipo ?? 'a_fondo', orden: orden++ })
+        return nada
+      }
+      case 'DELETE limpieza/x/lista': {
+        const u = limpiezas.filter((l) => l.habitacion === p[1] && l.fecha === hoy()).at(-1)
+        limpiezas = limpiezas.filter((l) => l !== u)
+        return nada
+      }
+      case 'GET habitaciones': return ok({ habitaciones: habitaciones.map(estadoHab) })
+      case 'PATCH habitaciones/x': {
+        const h = hab(p[1] ?? '')
+        if (c.activa === false && (ocupante(h.numero) || tramos.some((t) => t.activo && t.reserva_id && t.habitacion === h.numero && t.salida > hoy() && res(t.reserva_id).estado === 'reservada'))) no(409, 'con_reservas', `La ${h.numero} tiene reservas o un huésped: no se puede sacar de servicio.`)
+        Object.assign(h, { tipo: texto(c, 'tipo') ?? h.tipo, capacidad: entero(c, 'capacidad') ?? h.capacidad, tarifa_base: entero(c, 'tarifa_base') ?? h.tarifa_base, activa: typeof c.activa === 'boolean' ? c.activa : h.activa })
+        return ok(estadoHab(h))
+      }
+      case 'GET bloqueos': return ok({ bloqueos: tramos.filter((t) => t.activo && t.motivo && t.salida > hoy()).map(aBloqueo) })
+      case 'POST bloqueos': {
+        const [d, h, n] = [fecha(c, 'desde'), fecha(c, 'hasta'), texto(c, 'habitacion') ?? '']
+        const motivo = texto(c, 'motivo') || no(400, 'falta_motivo', 'Falta el motivo.')
+        rango(d, h)
+        exigirLibre(n, d, h)
+        const t: T = { id: serie++, reserva_id: null, habitacion: n, entrada: d, salida: h, motivo, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
+        tramos.push(t)
+        return ok(aBloqueo(t), 201)
+      }
+      case 'DELETE bloqueos/x': {
+        if (!tramos.some((t) => t.id === id && t.motivo)) no(404, 'no_existe', 'Ese bloqueo no existe.')
+        tramos = tramos.filter((t) => t.id !== id)
+        return nada
+      }
+      case 'POST importar': return ok(importar(c))
+      case 'GET exportar': return ok({ reservas: reservas.map(aReserva) })
+    }
+    const accion = metodo === 'POST' && p[0] === 'reservas' ? ACCIONES[p[2] ?? ''] : undefined
+    if (!accion) return no(404, 'no_existe', 'Esa ruta no existe.')
+    accion(res(id))
+    return ok(detalle(res(id)))
+  }
+  const aBloqueo = (t: T): Bloqueo => ({ id: t.id, habitacion: t.habitacion, desde: t.entrada, hasta: t.salida, motivo: t.motivo ?? '' })
+
+  return {
+    get datos() {
+      return { habitaciones, tramos, reservas, pagos }
+    },
+    atender(metodo, ruta, cuerpo, token = null) {
+      const u = new URL(ruta, 'http://simulado')
+      try {
+        return structuredClone(rutear(metodo, u.pathname, u.searchParams, (cuerpo ?? {}) as Cuerpo, token))
+      } catch (e) {
+        if (!(e instanceof Rechazo)) throw e
+        return { estado: e.estado, cuerpo: { error: e.codigo, mensaje: e.message, ...e.extra } }
+      }
+    },
+  }
+}

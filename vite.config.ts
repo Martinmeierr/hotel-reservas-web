@@ -2,19 +2,24 @@ import react from '@vitejs/plugin-react'
 import { loadEnv, type Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 
-/** CSP por <meta>, sólo en el compilado: el servidor de desarrollo necesita scripts en línea. */
+const NONCE = 'desarrollo'
+
+/**
+ * CSP por <meta>. En desarrollo es la misma política más lo mínimo que necesita Vite
+ * (scripts y estilos en línea con nonce, y el websocket de recarga): si algo la rompe, se ve antes de publicar.
+ */
 function csp(api: string): Plugin {
   return {
     name: 'csp',
     transformIndexHtml(html, ctx) {
-      if (ctx.server) return html.replace('<!-- csp -->', '')
+      const nonce = ctx.server ? ` 'nonce-${NONCE}'` : ''
       const politica = [
         "default-src 'none'",
-        "script-src 'self'",
-        "style-src 'self'",
+        `script-src 'self'${nonce}`,
+        `style-src 'self'${nonce}`,
         "font-src 'self'",
         "img-src 'self' data:",
-        `connect-src ${new URL(api).origin}`,
+        `connect-src ${new URL(api).origin}${ctx.server ? " 'self' ws:" : ''}`,
         "base-uri 'none'",
         "form-action 'none'",
       ].join('; ')
@@ -29,6 +34,7 @@ export default defineConfig(({ mode, command }) => {
   if (command === 'build' && !api) throw new Error('Falta VITE_API_URL: la dirección de la API.')
   return {
     base: env.VITE_BASE || '/',
+    ...(command === 'serve' && { html: { cspNonce: NONCE } }),
     plugins: [react(), csp(api || 'http://127.0.0.1:8080')],
     build: { assetsInlineLimit: 0, target: 'es2022', modulePreload: { polyfill: false } },
     test: {

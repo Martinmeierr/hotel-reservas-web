@@ -1,0 +1,48 @@
+import { render } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { crearSimulado } from '../e2e/simulado/simulado.ts'
+import { App } from '../src/App.tsx'
+import { sesion } from '../src/api/cliente.ts'
+
+export const HOY = '2027-01-10'
+
+interface Interceptado { estado: number; cuerpo?: unknown }
+
+/** La aplicación entera contra la API simulada, sin red. */
+export function montar({ ruta = '#/tablero', ingresado = true } = {}) {
+  const reloj = { hoy: HOY, ms: 0 }
+  const api = crearSimulado({ hoy: () => reloj.hoy, ahora: () => reloj.ms })
+  const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = []
+  const control: { interceptar: ((metodo: string, ruta: string) => Interceptado | Promise<Interceptado> | undefined) | undefined } = { interceptar: undefined }
+
+  vi.stubGlobal('fetch', async (url: string, op: RequestInit) => {
+    const metodo = op.method ?? 'GET'
+    const camino = url.replace('http://api.prueba', '')
+    const cuerpo: unknown = typeof op.body === 'string' ? JSON.parse(op.body) : undefined
+    const token = new Headers(op.headers).get('Authorization')?.replace('Bearer ', '') ?? null
+    pedidos.push({ metodo, ruta: camino, cuerpo })
+    const r = (await control.interceptar?.(metodo, camino)) ?? api.atender(metodo, camino, cuerpo, token)
+    return new Response(r.estado === 204 ? null : JSON.stringify(r.cuerpo), { status: r.estado })
+  })
+
+  const { token } = api.atender('POST', '/api/sesion', { clave: '12345' }).cuerpo as { token: string }
+  const llamar = <T,>(metodo: string, camino: string, cuerpo?: unknown): T => {
+    const r = api.atender(metodo, camino, cuerpo, token)
+    if (r.estado >= 400) throw new Error(JSON.stringify(r.cuerpo))
+    return r.cuerpo as T
+  }
+  const reservar = (d: object) => llamar<{ id: number }>('POST', '/api/reservas', { nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-12', habitacion: '4', monto: 50000, ...d })
+
+  return {
+    api, reloj, pedidos, control, llamar, reservar, token,
+    usuario: userEvent.setup(),
+    abrir() {
+      localStorage.clear()
+      sesion.poner(null)
+      if (ingresado) sesion.poner(token)
+      location.hash = ruta
+      return render(<App />)
+    },
+  }
+}

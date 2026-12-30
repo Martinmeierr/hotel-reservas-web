@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { esFecha } from '../lib/fechas.ts'
+import { rangoUtil } from '../lib/fechas.ts'
 import { consulta, ErrorApi, pedir } from './cliente.ts'
 import type {
   AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Medio, Planilla, Reserva, ReservaDetalle,
@@ -55,8 +55,9 @@ export const useDisponibilidad = (entrada: string, salida: string, excluir: numb
   useQuery({
     queryKey: ['disponibilidad', entrada, salida, excluir],
     queryFn: ({ signal }) => pedir<Disponibilidad>('GET', `/api/disponibilidad${consulta({ entrada, salida, excluir })}`, { signal }),
-    enabled: esFecha(entrada) && esFecha(salida) && entrada < salida,
+    enabled: rangoUtil(entrada, salida),
     staleTime: 0,
+    placeholderData: keepPreviousData,
   })
 
 export const useCobros = () => useQuery({ queryKey: ['cobros'], queryFn: ({ signal }) => pedir<Cobros>('GET', '/api/cobros', { signal }) })

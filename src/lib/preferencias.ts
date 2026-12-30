@@ -1,0 +1,54 @@
+import { useSyncExternalStore } from 'react'
+
+/** Tema y menú se recuerdan en este navegador. Si no hay almacenamiento, duran lo que la pestaña. */
+type Tema = 'claro' | 'oscuro'
+
+function leer(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave)
+  } catch {
+    return null
+  }
+}
+function guardar(clave: string, valor: string) {
+  try {
+    localStorage.setItem(clave, valor)
+  } catch {
+    // Sin almacenamiento no se recuerda, pero funciona.
+  }
+}
+
+const oyentes = new Set<() => void>()
+const suscribir = (f: () => void) => {
+  oyentes.add(f)
+  return () => void oyentes.delete(f)
+}
+const sistema = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
+
+const guardado = leer('hotel-tema')
+let elegido: Tema | null = guardado === 'claro' || guardado === 'oscuro' ? guardado : null
+let mini = leer('hotel-menu') === 'mini'
+
+const temaActual = (): Tema => elegido ?? (sistema?.matches ? 'oscuro' : 'claro')
+
+export function aplicarTema() {
+  document.documentElement.classList.toggle('tema-oscuro', temaActual() === 'oscuro')
+}
+function avisar() {
+  aplicarTema()
+  oyentes.forEach((f) => f())
+}
+sistema?.addEventListener('change', avisar)
+
+export const useTema = (): Tema => useSyncExternalStore(suscribir, temaActual)
+export function alternarTema() {
+  elegido = temaActual() === 'oscuro' ? 'claro' : 'oscuro'
+  guardar('hotel-tema', elegido)
+  avisar()
+}
+export const useMenuMini = (): boolean => useSyncExternalStore(suscribir, () => mini)
+export function alternarMenu() {
+  mini = !mini
+  guardar('hotel-menu', mini ? 'mini' : 'full')
+  avisar()
+}

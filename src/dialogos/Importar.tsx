@@ -1,0 +1,188 @@
+import { useMemo, useRef, useState } from 'react'
+import { mensajeDe } from '../api/cliente.ts'
+import { simularImportacion, useImportar } from '../api/consultas.ts'
+import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
+import { avisar } from '../componentes/avisos.ts'
+import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { buscarEncabezado, CAMPOS, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
+import { corta } from '../lib/fechas.ts'
+import { pesos } from '../lib/plata.ts'
+import { plural } from '../lib/texto.ts'
+
+interface Archivo { nombre: string; hoja: Hoja; encabezado: number }
+
+const letra = (i: number): string => (i < 26 ? '' : letra(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
+
+function Rechazadas({ lista }: { lista: Rechazo[] }) {
+  if (!lista.length) return null
+  return (
+    <div className="rechazos" tabIndex={0} role="region" aria-label="Filas rechazadas">
+      <table>
+        <thead><tr><th>Fila del Excel</th><th>Por qué no entra</th></tr></thead>
+        <tbody>{lista.map((r, i) => <tr key={i}><td>{r.fila}</td><td className="wr">{r.motivo}</td></tr>)}</tbody>
+      </table>
+    </div>
+  )
+}
+
+export function Importar({ alCerrar }: { alCerrar: () => void }) {
+  const [archivo, setArchivo] = useState<Archivo | null>(null)
+  const [mapeo, setMapeo] = useState<Mapeo>({})
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState('')
+  const [previa, setPrevia] = useState<ResultadoImportar | null>(null)
+  const [final, setFinal] = useState<ResultadoImportar | null>(null)
+  const pedido = useRef(0)
+  const importar = useImportar()
+
+  const lectura = useMemo(() => (archivo ? leerFilas(archivo.hoja, archivo.encabezado, mapeo) : null), [archivo, mapeo])
+  const faltan = OBLIGATORIOS.filter((c) => mapeo[c] === undefined)
+  const columnas = archivo ? Math.max(0, ...archivo.hoja.map((f) => f.length)) : 0
+  const titulo = (i: number) => {
+    const t = archivo && archivo.encabezado >= 0 ? leerTexto(archivo.hoja[archivo.encabezado]?.[i] ?? null) : ''
+    return `${letra(i)}${t && ` · ${t}`}`
+  }
+
+  /** Junta las filas que no se entienden acá con las que rechaza el servidor. */
+  const juntar = (local: Rechazo[], r: ResultadoImportar): ResultadoImportar => ({ importadas: r.importadas, rechazadas: [...local, ...r.rechazadas].sort((a, b) => a.fila - b.fila) })
+
+  async function simular(a: Archivo, m: Mapeo) {
+    const n = ++pedido.current
+    setPrevia(null)
+    setError('')
+    setOcupado('')
+    if (OBLIGATORIOS.some((c) => m[c] === undefined)) return
+    const l = leerFilas(a.hoja, a.encabezado, m)
+    if (l.filas.length > MAX_FILAS) return setError(`Son ${l.filas.length} filas y el máximo es ${MAX_FILAS}. Partí el archivo en dos.`)
+    if (!l.filas.length) return l.rechazadas.length ? setPrevia({ importadas: 0, rechazadas: l.rechazadas }) : setError('La hoja no tiene filas con datos.')
+    setOcupado('Controlando las filas…')
+    try {
+      const r = await simularImportacion(l.filas)
+      if (n === pedido.current) setPrevia(juntar(l.rechazadas, r))
+    } catch (e) {
+      if (n === pedido.current) setError(mensajeDe(e))
+    } finally {
+      if (n === pedido.current) setOcupado('')
+    }
+  }
+
+  async function elegir(f: File | undefined) {
+    if (!f) return
+    const n = ++pedido.current
+    setArchivo(null)
+    setPrevia(null)
+    setError('')
+    setOcupado('Leyendo el archivo…')
+    try {
+      const { leerArchivo } = await import('../lib/excelArchivo.ts')
+      const hoja = await leerArchivo(f)
+      if (n !== pedido.current) return
+      const encabezado = buscarEncabezado(hoja)
+      const a = { nombre: f.name, hoja, encabezado }
+      const m = encabezado >= 0 ? mapearColumnas(hoja[encabezado] ?? []) : {}
+      setArchivo(a)
+      setMapeo(m)
+      await simular(a, m)
+    } catch (e) {
+      if (n === pedido.current) {
+        setError(mensajeDe(e))
+        setOcupado('')
+      }
+    }
+  }
+
+  function confirmar() {
+    if (!lectura || importar.isPending) return
+    setError('')
+    importar.mutate(lectura.filas, {
+      onSuccess: (r) => {
+        setFinal(juntar(lectura.rechazadas, r))
+        avisar(`Se importaron ${plural(r.importadas, 'reserva')}`)
+      },
+      onError: (e) => setError(`${mensajeDe(e)} Podés volver a importar el mismo archivo: lo que ya entró no se duplica.`),
+    })
+  }
+
+  const muestra = lectura?.filas.slice(0, 5) ?? []
+  return (
+    <Dialogo ancho titulo="Importar desde Excel" alCerrar={alCerrar}>
+      <div className="db">
+        {final ? (
+          <>
+            <div className="msg" role="status"><b>Se importaron {plural(final.importadas, 'reserva')}.</b> {final.rechazadas.length ? `${plural(final.rechazadas.length, 'fila')} no ${final.rechazadas.length === 1 ? 'entró' : 'entraron'}.` : 'No se rechazó ninguna fila.'}</div>
+            <Rechazadas lista={final.rechazadas} />
+          </>
+        ) : (
+          <>
+            <Campo etiqueta="Archivo .xlsx con las reservas" ayuda="Primero se muestra qué va a pasar. No se guarda nada hasta que confirmes.">
+              {(id) => (
+                <input
+                  id={id} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={importar.isPending}
+                  onChange={(e) => {
+                    void elegir(e.target.files?.[0])
+                    // Permite volver a elegir el mismo archivo después de corregirlo.
+                    e.target.value = ''
+                  }}
+                />
+              )}
+            </Campo>
+            {archivo && (
+              <>
+                <h3>Columnas de «{archivo.nombre}»</h3>
+                {archivo.encabezado < 0 && <div className="msg info"><b>No encontré los títulos de las columnas.</b> Indicá cuál es cada una.</div>}
+                <div className="fg">
+                  {(Object.keys(CAMPOS) as CampoExcel[]).filter((c) => c !== 'apellido' || mapeo.apellido !== undefined || archivo.encabezado < 0).map((c) => (
+                    <Campo key={c} etiqueta={CAMPOS[c] + (OBLIGATORIOS.includes(c) ? ' *' : '')}>
+                      {(id) => (
+                        <select
+                          id={id} value={mapeo[c] ?? ''} disabled={importar.isPending}
+                          onChange={(e) => {
+                            const m = { ...mapeo }
+                            if (e.target.value === '') delete m[c]
+                            else m[c] = Number(e.target.value)
+                            setMapeo(m)
+                            void simular(archivo, m)
+                          }}
+                        >
+                          <option value="">No está</option>
+                          {Array.from({ length: columnas }, (_, i) => <option key={i} value={i}>{titulo(i)}</option>)}
+                        </select>
+                      )}
+                    </Campo>
+                  ))}
+                </div>
+                {faltan.length > 0 && <div className="msg bad" role="status"><b>Falta indicar columnas:</b> {faltan.map((c) => CAMPOS[c]).join(', ')}.</div>}
+                {faltan.length === 0 && muestra.length > 0 && (
+                  <div className="tw">
+                    <table aria-label="Vista previa">
+                      <thead><tr><th>Hab.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th className="n">Monto</th><th className="n">Seña</th></tr></thead>
+                      <tbody>{muestra.map((f) => <tr key={f.fila}><td>{f.habitacion}</td><td className="wr">{f.nombre}</td><td>{corta(f.entrada)}</td><td>{corta(f.salida)}</td><td className="n">{pesos(f.monto ?? 0)}</td><td className="n">{pesos(f.sena ?? 0)}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+            <div role="status">
+              {(ocupado || importar.isPending) && <div className="msg info"><b>{importar.isPending ? 'Importando…' : ocupado}</b></div>}
+              {previa && !importar.isPending && (
+                <div className={previa.importadas ? 'msg' : 'msg bad'}><b>{previa.importadas ? `Van a entrar ${plural(previa.importadas, 'reserva')}.` : 'No entra ninguna fila.'}</b> {previa.rechazadas.length > 0 && `${plural(previa.rechazadas.length, 'fila')} con problemas:`}</div>
+              )}
+            </div>
+            {previa && <Rechazadas lista={previa.rechazadas} />}
+            {error && <div className="msg bad" role="alert"><b>No se pudo.</b> {error}</div>}
+          </>
+        )}
+      </div>
+      <div className="df">
+        {final ? (
+          <button type="button" className="cta" onClick={alCerrar}>Listo</button>
+        ) : (
+          <>
+            <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+            <button type="button" className="cta" disabled={!previa?.importadas || importar.isPending} onClick={confirmar}>{previa?.importadas ? `Importar ${plural(previa.importadas, 'reserva')}` : 'Importar'}</button>
+          </>
+        )}
+      </div>
+    </Dialogo>
+  )
+}

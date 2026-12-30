@@ -36,7 +36,7 @@ let token = leerGuardado()
 
 export const sesion = {
   token: () => token,
-  poner(t: string | null) {
+  poner: (t: string | null) => {
     if (t === token) return
     token = t
     try {
@@ -47,7 +47,7 @@ export const sesion = {
     }
     avisar()
   },
-  suscribir(f: () => void) {
+  suscribir: (f: () => void) => {
     oyentes.add(f)
     return () => void oyentes.delete(f)
   },
