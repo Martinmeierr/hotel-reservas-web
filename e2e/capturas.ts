@@ -1,5 +1,5 @@
 /** Pantallazos de todas las pantallas con datos inventados. Uso: node e2e/capturas.ts <url> <carpeta> */
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 const [url = 'http://127.0.0.1:5173', carpeta = 'capturas'] = process.argv.slice(2)
 const navegador = await chromium.launch()
@@ -19,7 +19,8 @@ for (const tema of ['claro', 'oscuro'] as const) {
     await p.getByRole('heading', { name: 'Llegadas de hoy' }).waitFor()
     for (const [i, s] of ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones'].entries()) {
       await p.goto(`${url}/#/${s}`)
-    await p.waitForTimeout(900)
+      await expect(p.getByText('Cargando…')).toHaveCount(0)
+      await p.waitForTimeout(500)
       await foto(`${i + 1}-${s}`)
     }
     await p.getByRole('button', { name: 'Nueva reserva' }).click()

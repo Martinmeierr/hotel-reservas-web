@@ -53,6 +53,7 @@ test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero
 test('Escape cierra el diálogo y el foco vuelve a donde estaba', async ({ page }) => {
   await page.goto('/#/reservas')
   const boton = page.getByRole('button', { name: 'Nueva reserva' })
+  await expect(boton).toBeEnabled()
   await boton.focus()
   await page.keyboard.press('Enter')
   await expect(dialogo(page)).toBeVisible()

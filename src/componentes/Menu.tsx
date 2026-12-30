@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { sesion } from '../api/cliente.ts'
 import { salir, useTablero } from '../api/consultas.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
@@ -17,6 +18,20 @@ export function Menu({ pantalla, hoy }: { pantalla: Pantalla; hoy: string | unde
   const mini = useMenuMini()
   const tema = useTema()
   const urgentes = useTablero().data?.recambios.length ?? 0
+  // En el celular el menú se desplaza a lo ancho: la pantalla actual tiene que quedar a la vista.
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let vigente = true
+    const centrar = () => {
+      const n = nav.current
+      const actual = n?.querySelector<HTMLElement>('[aria-current]')
+      if (vigente && n && actual) n.scrollLeft += actual.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - actual.offsetWidth) / 2
+    }
+    centrar()
+    // Cuando termina de cargar la tipografía cambian los anchos. (jsdom no tiene `fonts`.)
+    void (document.fonts as FontFaceSet | undefined)?.ready.then(centrar)
+    return () => { vigente = false }
+  }, [pantalla])
   const textoMenu = mini ? 'Agrandar el menú' : 'Achicar el menú'
   return (
     <aside className="sb">
@@ -28,7 +43,7 @@ export function Menu({ pantalla, hoy }: { pantalla: Pantalla; hoy: string | unde
         </div>
         <div><b>Hotel</b><span className="d">{hoy && media(hoy)}</span></div>
       </div>
-      <nav aria-label="Módulos">
+      <nav ref={nav} aria-label="Módulos">
         {PANTALLAS.map((p) => (
           <a key={p} href={`#/${p}`} title={mayus(p)} aria-label={mayus(p)} aria-current={p === pantalla ? 'page' : undefined}><Icono de={p} /><span className="t">{mayus(p)}</span></a>
         ))}
