@@ -1,0 +1,107 @@
+import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { esFecha } from '../lib/fechas.ts'
+import { consulta, ErrorApi, pedir } from './cliente.ts'
+import type {
+  AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Medio, Planilla, Reserva, ReservaDetalle,
+  ResultadoImportar, Tablero, Tarea,
+} from './tipos.ts'
+
+const MEDIO_MINUTO = 30_000
+/** Importar 2000 filas o exportar todo puede tardar. */
+const LARGO = 120_000
+
+export function crearCliente(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 5_000,
+        // Un «no» del servidor no cambia por insistir; una red caída, sí.
+        retry: (n, e) => n < 2 && (!(e instanceof ErrorApi) || e.estado === 0 || e.estado >= 500),
+        // La red del navegador a veces miente: que el error lo diga el pedido.
+        networkMode: 'always',
+      },
+      mutations: { retry: false, networkMode: 'always' },
+    },
+  })
+}
+
+/* ---------- Lecturas ---------- */
+export const useSesion = () =>
+  useQuery({ queryKey: ['sesion'], queryFn: ({ signal }) => pedir<{ ok: true; hoy: string }>('GET', '/api/sesion', { signal }), refetchInterval: 60_000 })
+
+export const useTablero = () =>
+  useQuery({ queryKey: ['tablero'], queryFn: ({ signal }) => pedir<Tablero>('GET', '/api/tablero', { signal }), refetchInterval: MEDIO_MINUTO })
+
+export const useLimpieza = () =>
+  useQuery({ queryKey: ['limpieza'], queryFn: ({ signal }) => pedir<{ hoy: string; tareas: Tarea[] }>('GET', '/api/limpieza', { signal }), refetchInterval: MEDIO_MINUTO })
+
+export const usePlanilla = (mes: string) =>
+  useQuery({ queryKey: ['planilla', mes], queryFn: ({ signal }) => pedir<Planilla>('GET', `/api/planilla${consulta({ mes })}`, { signal }), placeholderData: keepPreviousData })
+
+export const useReservas = (q: string, estado: string) =>
+  useQuery({
+    queryKey: ['reservas', q, estado],
+    queryFn: ({ signal }) => pedir<{ reservas: Reserva[] }>('GET', `/api/reservas${consulta({ q, estado })}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+
+export const useReserva = (id: number) =>
+  useQuery({ queryKey: ['reserva', id], queryFn: ({ signal }) => pedir<ReservaDetalle>('GET', `/api/reservas/${id}`, { signal }) })
+
+export const useHistorial = (id: number, abierto: boolean) =>
+  useQuery({ queryKey: ['historial', id], queryFn: ({ signal }) => pedir<{ cambios: Cambio[] }>('GET', `/api/reservas/${id}/historial`, { signal }), enabled: abierto })
+
+export const useDisponibilidad = (entrada: string, salida: string, excluir: number | null) =>
+  useQuery({
+    queryKey: ['disponibilidad', entrada, salida, excluir],
+    queryFn: ({ signal }) => pedir<Disponibilidad>('GET', `/api/disponibilidad${consulta({ entrada, salida, excluir })}`, { signal }),
+    enabled: esFecha(entrada) && esFecha(salida) && entrada < salida,
+    staleTime: 0,
+  })
+
+export const useCobros = () => useQuery({ queryKey: ['cobros'], queryFn: ({ signal }) => pedir<Cobros>('GET', '/api/cobros', { signal }) })
+export const useHabitaciones = () =>
+  useQuery({ queryKey: ['habitaciones'], queryFn: ({ signal }) => pedir<{ habitaciones: Habitacion[] }>('GET', '/api/habitaciones', { signal }) })
+export const useBloqueos = () => useQuery({ queryKey: ['bloqueos'], queryFn: ({ signal }) => pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos', { signal }) })
+
+export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/exportar', { limite: LARGO })
+
+/* ---------- Cambios ---------- */
+/** Cualquier cambio puede mover tablero, planilla, limpieza y cobros a la vez: se refresca todo. */
+function useCambio<V, R>(hacer: (v: V) => Promise<R>) {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: hacer,
+    onSuccess: (r) => {
+      if (typeof r === 'object' && r !== null && 'tramos' in r && 'id' in r) cliente.setQueryData(['reserva', r.id], r)
+    },
+    // También si falló: un 409 quiere decir que lo que se veía estaba viejo.
+    onSettled: () => {
+      void cliente.invalidateQueries()
+    },
+  })
+}
+
+export const useAlta = () => useCambio((d: AltaReserva) => pedir<ReservaDetalle>('POST', '/api/reservas', { cuerpo: d }))
+export const useEdicion = (id: number) => useCambio((d: EdicionReserva) => pedir<ReservaDetalle>('PATCH', `/api/reservas/${id}`, { cuerpo: d }))
+export type Accion = 'checkin' | 'checkout' | 'cancelar' | 'noshow' | 'mudar'
+export const useAccion = (id: number) => useCambio((a: Accion) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`))
+export const useCambioHabitacion = (id: number) =>
+  useCambio((d: { habitacion: string; desde: string }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/cambio`, { cuerpo: d }))
+export const usePago = (id: number) => useCambio((d: { importe: number; medio: Medio }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/pagos`, { cuerpo: d }))
+export const useAnularPago = () => useCambio((id: number) => pedir<ReservaDetalle>('POST', `/api/pagos/${id}/anular`))
+export const useMarcarLimpieza = () =>
+  useCambio((d: { habitacion: string; lista: boolean }) => pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`))
+export type EdicionHabitacion = { tipo?: string; capacidad?: number; tarifa_base?: number; activa?: boolean }
+export const useEdicionHabitacion = () =>
+  useCambio(({ numero, ...d }: EdicionHabitacion & { numero: string }) => pedir<Habitacion>('PATCH', `/api/habitaciones/${encodeURIComponent(numero)}`, { cuerpo: d }))
+export const useNuevoBloqueo = () => useCambio((d: Omit<Bloqueo, 'id'>) => pedir<Bloqueo>('POST', '/api/bloqueos', { cuerpo: d }))
+export const useQuitarBloqueo = () => useCambio((id: number) => pedir<void>('DELETE', `/api/bloqueos/${id}`))
+
+export const simularImportacion = (filas: FilaImportar[]) => pedir<ResultadoImportar>('POST', '/api/importar', { cuerpo: { filas, simular: true }, limite: LARGO })
+export const useImportar = () => useCambio((filas: FilaImportar[]) => pedir<ResultadoImportar>('POST', '/api/importar', { cuerpo: { filas, simular: false }, limite: LARGO }))
+
+export const ingresar = (clave: string) =>
+  pedir<{ token: string; vence_el: string }>('POST', '/api/sesion', { cuerpo: { clave, dispositivo: navigator.userAgent.slice(0, 200) }, sinCerrar: true })
+export const salir = () => pedir<void>('DELETE', '/api/sesion', { sinCerrar: true })
+export const cambiarClave = (d: { actual: string; nueva: string }) => pedir<void>('PUT', '/api/acceso/clave', { cuerpo: d, sinCerrar: true })
