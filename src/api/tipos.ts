@@ -1,0 +1,138 @@
+export type Estado = 'reservada' | 'alojado' | 'finalizada' | 'cancelada' | 'no_show'
+export type Medio = 'efectivo' | 'transferencia' | 'tarjeta' | 'mercado_pago' | 'otro'
+export type Origen = 'telefono' | 'whatsapp' | 'mostrador' | 'plataforma' | 'otro'
+
+export interface Tramo { id: number; habitacion: string; entrada: string; salida: string; ocupada: boolean; liberada: boolean }
+
+export interface Reserva {
+  id: number
+  habitacion: string
+  nombre: string
+  telefono: string
+  documento: string
+  entrada: string
+  salida: string
+  noches: number
+  monto: number
+  sena: number
+  pagado: number
+  saldo: number
+  estado: Estado
+  origen: Origen | null
+  codigo_externo: string
+  notas: string
+  atrasada: boolean
+}
+
+export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean }
+
+export interface ReservaDetalle extends Reserva {
+  tramos: Tramo[]
+  pagos: Pago[]
+  puede_checkin: boolean
+  motivo_no_checkin: string | null
+  mudanza_pendiente: { habitacion: string; desde: string } | null
+}
+
+export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
+
+export interface Habitacion {
+  numero: string
+  tipo: string
+  capacidad: number | null
+  tarifa_base: number | null
+  activa: boolean
+  estado: EstadoHab
+  detalle: string | null
+}
+
+export interface Choque { habitacion: string; nombre: string; entrada: string; salida: string; reserva_id: number | null }
+
+export interface HabDisponible {
+  numero: string
+  tipo: string
+  capacidad: number | null
+  tarifa_base: number | null
+  libre: boolean
+  motivo: null | 'ocupada' | 'bloqueada' | 'fuera_de_servicio'
+  choque: Choque | null
+}
+export interface Disponibilidad { noches: number; habitaciones: HabDisponible[] }
+
+export interface Barra {
+  tramo_id: number
+  reserva_id: number | null
+  habitacion: string
+  entrada: string
+  salida: string
+  nombre: string
+  estado: Estado | 'bloqueo'
+}
+export interface Planilla { hoy: string; mes: string; habitaciones: { numero: string; tipo: string; activa: boolean }[]; barras: Barra[] }
+
+export interface Tablero {
+  fecha: string
+  hoy: string
+  llegadas: Reserva[]
+  salidas: Reserva[]
+  avance: {
+    ocupadas: number
+    llegadas_hechas: number
+    llegadas: number
+    salidas_hechas: number
+    salidas: number
+    limpieza_hecha: number
+    limpieza: number
+    libres_esta_noche: number
+    habitaciones: number
+  }
+  recambios: { habitacion: string; sale: string; entra: string; salio: boolean }[]
+  sin_sena: Reserva[]
+  mudanzas: { reserva_id: number; nombre: string; desde_habitacion: string; a_habitacion: string }[]
+  ocupacion: { fecha: string; ocupadas: number; disponibles: number }[]
+}
+
+export interface Tarea {
+  habitacion: string
+  tipo_habitacion: string
+  tipo: 'a_fondo' | 'repaso'
+  estado: 'limpiar' | 'espera' | 'lista'
+  urgente: boolean
+  sale: string | null
+  entra: string | null
+  sigue: string | null
+}
+
+export interface Cobros { cobrado_mes: number; saldo_total: number; con_saldo: number; sin_sena: number; reservas: Reserva[] }
+export interface Bloqueo { id: number; habitacion: string; desde: string; hasta: string; motivo: string }
+export interface Cambio { fecha: string; entidad: string; accion: string; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null }
+
+export interface AltaReserva {
+  habitacion: string
+  nombre: string
+  telefono?: string
+  documento?: string
+  entrada: string
+  salida: string
+  monto: number
+  sena?: number
+  medio_sena?: Medio
+  origen?: Origen
+  codigo_externo?: string
+  notas?: string
+}
+export type EdicionReserva = Partial<Omit<AltaReserva, 'sena' | 'medio_sena'>>
+
+export interface FilaImportar {
+  fila: number
+  habitacion: string
+  nombre: string
+  telefono?: string
+  entrada: string
+  salida: string
+  monto?: number
+  sena?: number
+  notas?: string
+}
+export interface Rechazo { fila: number; motivo: string }
+export interface ResultadoImportar { importadas: number; rechazadas: Rechazo[] }

@@ -1,0 +1,12 @@
+node_modules
+dist
+*.local
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+test-results
+playwright-report
+e2e/.sesion
+.DS_Store
+coverage

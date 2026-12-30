@@ -1,0 +1,40 @@
+import type { Barra, Choque, Estado, EstadoHab, Medio, Origen } from '../api/tipos.ts'
+import { corta } from './fechas.ts'
+
+export type Tono = 'arr' | 'dep' | 'dirty' | 'ok' | 'acc' | 'block' | 'muted'
+
+export const ESTADOS: Record<Estado | 'bloqueo', [texto: string, tono: Tono]> = {
+  reservada: ['Reservada', 'arr'],
+  alojado: ['Alojado', 'acc'],
+  finalizada: ['Finalizada', 'muted'],
+  cancelada: ['Cancelada', 'dirty'],
+  no_show: ['No se presentó', 'dep'],
+  bloqueo: ['Bloqueo', 'block'],
+}
+
+export const ESTADOS_HAB: Record<EstadoHab, [texto: string, tono: Tono]> = {
+  fuera_de_servicio: ['Fuera de servicio', 'block'],
+  bloqueada: ['Bloqueada', 'block'],
+  sale_hoy: ['Sale hoy', 'dep'],
+  recambio: ['Recambio hoy', 'dep'],
+  para_limpiar: ['Para limpiar', 'dirty'],
+  entra_hoy: ['Entra hoy', 'arr'],
+  ocupada: ['Ocupada', 'acc'],
+  libre: ['Libre', 'ok'],
+}
+
+export const MEDIOS: [Medio, string][] = [
+  ['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['mercado_pago', 'Mercado Pago'], ['otro', 'Otro'],
+]
+export const ORIGENES: [Origen, string][] = [
+  ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['mostrador', 'Mostrador'], ['plataforma', 'Plataforma'], ['otro', 'Otro'],
+]
+export const nombreMedio = (m: Medio): string => MEDIOS.find(([v]) => v === m)?.[1] ?? m
+export const nombreOrigen = (o: Origen): string => ORIGENES.find(([v]) => v === o)?.[1] ?? o
+
+export function textoChoque(c: Choque): string {
+  return `La ${c.habitacion} ya está ${c.reserva_id === null ? 'bloqueada' : 'tomada'} del ${corta(c.entrada)} al ${corta(c.salida)} (${c.nombre}).`
+}
+
+export const tituloBarra = (b: Barra): string =>
+  `${b.nombre}, ${ESTADOS[b.estado][0].toLowerCase()}, habitación ${b.habitacion}, ${corta(b.entrada)} a ${corta(b.salida)}`
