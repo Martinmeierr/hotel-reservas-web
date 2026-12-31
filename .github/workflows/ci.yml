@@ -31,4 +31,6 @@ jobs:
       - run: npm audit --audit-level=high
       # El repo de la API es privado: acá los e2e corren contra el servidor simulado.
       - run: npx playwright install --with-deps chromium
+      # Con poppler se comprueban los PDF del comprobante.
+      - run: sudo apt-get install -y poppler-utils
       - run: npm run e2e:simulado
