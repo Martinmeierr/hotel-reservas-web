@@ -30,7 +30,12 @@ export function contar(lineas: Linea[], tipos: Pick<TipoHabitacion, 'nombre' | '
  * El Pax del formulario y quién lo puso: la cuenta (`solo`) o la persona (`mano`).
  * `guardado` es el que ya traía la reserva, sin saber quién lo puso: es de la cuenta si coincide con ella.
  */
-export interface Pax { texto: string; modo: 'solo' | 'mano' | 'guardado' }
+export interface Pax {
+  texto: string
+  modo: 'solo' | 'mano' | 'guardado'
+  /** El escrito que tapó la cuenta: vuelve si la persona se arrepiente y no queda ninguna designada. */
+  previo?: Pax | undefined
+}
 
 export const escribirPax = (texto: string): Pax => ({ texto, modo: 'mano' })
 const comoTexto = (n: number | null | undefined) => String(n ?? '')
@@ -47,11 +52,13 @@ export const paxGuardado = (r: Pick<Reserva, 'pax' | 'pax_calculado'>): Pax => (
  * o cambiar de habitación sólo mueve el que había puesto la cuenta.
  */
 export function completarPax(p: Pax, antes: Cuenta, despues: Cuenta, designo: boolean): Pax {
-  if (designo && despues.total !== null) return { texto: comoTexto(despues.total), modo: 'solo' }
+  const solo = p.modo === 'solo' || (p.modo === 'guardado' && p.texto === comoTexto(antes.total))
+  const previo = solo ? p.previo : p
+  if (designo && despues.total !== null) return { texto: comoTexto(despues.total), modo: 'solo', previo }
   // Las personas de un tipo pudieron cambiar después de guardar: si este cambio no mueve la cuenta, tampoco mueve el Pax.
   if (!designo && antes.total === despues.total && antes.designadas === despues.designadas) return p
-  const solo = p.modo === 'solo' || (p.modo === 'guardado' && p.texto === comoTexto(antes.total))
-  return solo ? { texto: comoTexto(despues.total), modo: 'solo' } : { texto: p.texto, modo: 'mano' }
+  if (!solo) return { texto: p.texto, modo: 'mano' }
+  return !despues.designadas && previo ? previo : { texto: comoTexto(despues.total), modo: 'solo', previo }
 }
 
 export const AYUDA_PAX = 'Cuántas personas se alojan. Sale en el comprobante.'

@@ -307,12 +307,12 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c), ...deComprobante(c), designacion,
       ...(c.pax === null && { pax: null }),
     })
-    if (redesigna) {
+    if (redesigna || r.pax !== antes.pax) {
       const nuevo = cuenta()
       if (!('pax' in c) && (calculados.has(r.comprobante) || r.pax === null || (designacion !== null && nuevo !== null))) r.pax = nuevo
       if (r.pax !== null && r.pax === nuevo) calculados.add(r.comprobante)
       else if ('pax' in c || r.pax === null) calculados.delete(r.comprobante)
-    } else if (r.pax !== antes.pax) calculados.delete(r.comprobante)
+    }
     // El Pax es uno por comprobante: queda igual en todo el grupo.
     for (const x of redesigna || r.pax !== antes.pax ? grupo : []) {
       if (x === r || x.pax === r.pax) continue

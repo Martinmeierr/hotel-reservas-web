@@ -122,6 +122,8 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
 }) {
   const [texto, setTexto] = useState<string | null>(null)
   const [personas, setPersonas] = useState('')
+  /** Como estaban al abrir: si otro las cambia mientras tanto, guardar el nombre no las pisa. */
+  const [abiertas, setAbiertas] = useState('')
   const [mal, setMal] = useState(false)
   const cuantas = useRef<HTMLInputElement>(null)
   const conPersonas = t.personas !== undefined
@@ -157,7 +159,7 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
       return setMal(true)
     }
     if (document.activeElement !== cuantas.current) campo.current?.focus()
-    const cambios: Partial<DatosTipo> = { ...(limpio(texto) !== t.nombre && { nombre: limpio(texto) }), ...(conPersonas && n !== t.personas && { personas: n }) }
+    const cambios: Partial<DatosTipo> = { ...(limpio(texto) !== t.nombre && { nombre: limpio(texto) }), ...(conPersonas && personas.trim() !== abiertas && { personas: n }) }
     if (!Object.keys(cambios).length || await editar(cambios)) terminar()
   }
   const alTeclear = (e: KeyboardEvent) => teclas(() => void guardar(), () => !ocupado && terminar())(e)
@@ -209,7 +211,7 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
             </div>
             {!t.fijo && (
               <div className="botones">
-                <button ref={boton} type="button" className="btn sm" disabled={ocupado} onClick={() => { setPersonas(String(t.personas ?? '')); setTexto(t.nombre) }}>Editar <span className="sr">{t.nombre}</span></button>
+                <button ref={boton} type="button" className="btn sm" disabled={ocupado} onClick={() => { setPersonas(String(t.personas ?? '')); setAbiertas(String(t.personas ?? '')); setTexto(t.nombre) }}>Editar <span className="sr">{t.nombre}</span></button>
                 <BotonConfirmar className="btn sm warn" descripcion={uso} disabled={ocupado || t.habitaciones.length > 0} alConfirmar={borrar}>Borrar <span className="sr">{t.nombre}</span></BotonConfirmar>
               </div>
             )}

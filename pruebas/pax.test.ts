@@ -35,13 +35,22 @@ describe('cuándo se completa y cuándo se respeta', () => {
   const sinPersonas = cuenta(['23', 'Sin Personas'])
   it('designar completa, y también pisa uno escrito antes: vale lo último', () => {
     expect(completarPax(solo(''), NADA, doble, true)).toEqual(solo('2'))
-    expect(completarPax(escribirPax('4'), NADA, doble, true)).toEqual(solo('2'))
-    expect(completarPax(guardado('4'), NADA, doble, true)).toEqual(solo('2'))
+    expect(completarPax(escribirPax('4'), NADA, doble, true)).toMatchObject(solo('2'))
+    expect(completarPax(guardado('4'), NADA, doble, true)).toMatchObject(solo('2'))
     expect(completarPax(solo('2'), doble, triple, true)).toEqual(solo('3'))
   })
   it('quitar vacía el que puso la cuenta y no toca el escrito a mano', () => {
     expect(completarPax(solo('2'), doble, NADA, false).texto).toBe('')
     expect(completarPax(escribirPax('3'), doble, NADA, false).texto).toBe('3')
+  })
+  it('designar y arrepentirse devuelve el que había, aunque se pase por varios tipos', () => {
+    for (const p of [escribirPax('4'), guardado('4')]) {
+      const paso = completarPax(completarPax(completarPax(p, NADA, doble, true), doble, sinPersonas, true), sinPersonas, triple, true)
+      expect(paso).toMatchObject(solo('3'))
+      expect(completarPax(paso, triple, NADA, false)).toEqual(p)
+      // Lo que se escribe en el medio es lo último que hizo la persona.
+      expect(completarPax(escribirPax('7'), triple, NADA, false).texto).toBe('7')
+    }
   })
   it('escrito a mano, vale aunque sea el mismo número', () => {
     expect(completarPax(escribirPax('2'), doble, NADA, false).texto).toBe('2')
@@ -131,7 +140,7 @@ describe('propiedades', () => {
     fc.assert(fc.property(inicio, pasos, fc.constantFrom('solo', 'mano', 'guardado'), fc.constantFrom('', '1', '9'), (l, ps, modo, texto) => {
       correr(l, { texto, modo }, ps, (_, p, ls, x) => {
         const { total } = contar(ls, TIPOS, HABITACIONES)
-        if (x.que === 'designar' && x.a && total !== null) expect(p).toEqual(solo(String(total)))
+        if (x.que === 'designar' && x.a && total !== null) expect(p).toMatchObject(solo(String(total)))
       })
     }), { numRuns: 1000 }))
   it('una guardada sin designación y con Pax lo conserva mientras nadie designe ni escriba', () =>

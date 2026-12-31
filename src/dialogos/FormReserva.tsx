@@ -224,14 +224,16 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     if (!r) return {}
     const designacion = d.designaciones[0] || null
     const redesignada = designacion !== (r.designacion ?? null)
+    const laCuenta = d.pax.modo === 'solo' && (r.pax_calculado || r.pax === null || (designacion !== null && cuenta.total !== null))
     const nuevo = {
       nombre: d.nombre.trim(), apellido: d.apellido.trim(), patente: d.patente.trim().toUpperCase(), telefono: d.telefono.trim(), documento: d.documento.trim(), codigo_externo: d.codigo_externo.trim(), notas: d.notas.trim(),
       entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }), ...opcionales,
     }
     return {
       ...Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle])),
-      // Con la designación va siempre el Pax que se ve, aunque sea el que ya estaba: si no viaja, la API lo calcula y pisa el corregido.
-      ...((redesignada || pax !== r.pax) && { pax }),
+      // Al designar, el escrito va siempre, aunque sea el que ya estaba: si no, la API lo pisa con la cuenta. El de la cuenta no va:
+      // lo calcula ella, que sabe cómo están las otras del grupo aunque hayan cambiado desde que se abrió esto.
+      ...((redesignada ? !laCuenta : pax !== r.pax) && { pax }),
       ...(redesignada && { designacion }),
     }
   }
