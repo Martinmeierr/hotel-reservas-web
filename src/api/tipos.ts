@@ -42,6 +42,9 @@ export interface ReservaDetalle extends Reserva {
 
 export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
 
+/** `fijo`: «Sin definir», que no se edita ni se borra. */
+export interface TipoHabitacion { id: number; nombre: string; habitaciones: string[]; fijo: boolean }
+
 export interface Habitacion {
   numero: string
   tipo: string

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { expect, test as base, type Page } from '@playwright/test'
-import type { Bloqueo, Reserva, ReservaDetalle } from '../src/api/tipos.ts'
+import type { Bloqueo, Reserva, ReservaDetalle, TipoHabitacion } from '../src/api/tipos.ts'
 import { readFileSync } from 'node:fs'
 import { sumarDias } from '../src/lib/fechas.ts'
 
@@ -44,6 +44,9 @@ export class Api {
   }
   reservar = (d: { habitacion: string; nombre: string; entrada?: string; salida?: string; monto?: number } & Record<string, unknown>) =>
     this.pedir<ReservaDetalle>('POST', '/api/reservas', { entrada: this.hoy, salida: this.dia(2), monto: 100_000, ...d })
+  tipos = async () => (await this.pedir<{ tipos: TipoHabitacion[] }>('GET', '/api/tipos')).tipos
+  crearTipo = (nombre: string) => this.pedir<TipoHabitacion>('POST', '/api/tipos', { nombre })
+  ponerTipo = (habitacion: string, tipo: string) => this.pedir('PATCH', `/api/habitaciones/${habitacion}`, { tipo })
   accion = (id: number, a: string) => this.pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`)
   ver = (id: number) => this.pedir<ReservaDetalle>('GET', `/api/reservas/${id}`)
 
@@ -68,11 +71,24 @@ export class Api {
 /** Sufijo para que los nombres no se repitan entre corridas. */
 export const unico = (nombre: string) => `${nombre} ${Math.random().toString(36).slice(2, 7)}`
 
-export const test = base.extend<{ api: Api; permitidos: RegExp[]; vigia: void }>({
+export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => string; permitidos: RegExp[]; vigia: void }>({
   api: async ({}, usar) => {
     const api = new Api(readFileSync(ARCHIVO_TOKEN, 'utf8'))
     api.hoy = (await api.pedir<{ hoy: string }>('GET', '/api/sesion')).hoy
     await usar(api)
+  },
+  /** Nombres de tipo que no se repiten entre corridas. Al terminar, aun si falló, se borran los que hayan quedado. */
+  tipoUnico: async ({ api }, usar) => {
+    const usados: string[] = []
+    await usar((nombre) => {
+      const n = unico(nombre)
+      usados.push(n)
+      return n
+    })
+    for (const t of (await api.tipos()).filter((x) => usados.includes(x.nombre))) {
+      for (const h of t.habitaciones) await api.ponerTipo(h, 'Sin definir')
+      await api.pedir('DELETE', `/api/tipos/${t.id}`)
+    }
   },
   /** Errores de consola que la prueba provoca a propósito. */
   permitidos: async ({}, usar) => usar([]),

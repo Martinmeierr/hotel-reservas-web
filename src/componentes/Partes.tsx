@@ -83,11 +83,13 @@ export function Campo({ etiqueta, ancho, children, ayuda }: { etiqueta: string; 
 const PAUSA = 600
 
 /** Acción de riesgo: el primer toque pide confirmación, el segundo la hace. */
-export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, className = 'btn warn' }: {
+export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, descripcion, className = 'btn warn' }: {
   children: ReactNode
   confirmar?: string
   alConfirmar: () => void
   disabled?: boolean
+  /** id del texto que explica el botón. */
+  descripcion?: string
   className?: string
 }) {
   const [paso, setPaso] = useState<'quieto' | 'pausa' | 'listo'>('quieto')
@@ -101,6 +103,7 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
       type="button"
       className={className}
       disabled={disabled}
+      aria-describedby={descripcion}
       aria-disabled={paso === 'pausa' || undefined}
       onBlur={() => setPaso('quieto')}
       onClick={() => {

@@ -55,7 +55,7 @@ export function Habitaciones() {
   const bloqueos = useBloqueos()
   return (
     <>
-      <Titulo titulo="Habitaciones" botones={<button type="button" className="btn" onClick={() => abrir({ tipo: 'bloqueo' })}>Bloquear por fechas</button>}>
+      <Titulo titulo="Habitaciones" botones={<><button type="button" className="btn" onClick={() => abrir({ tipo: 'tipos' })}>Tipos de habitación</button><button type="button" className="btn" onClick={() => abrir({ tipo: 'bloqueo' })}>Bloquear por fechas</button></>}>
         El listado base y cómo está cada una hoy. Una habitación fuera de servicio no se puede reservar.
       </Titulo>
       <Datos de={habitaciones}>{(d) => <div className="hgrid">{d.habitaciones.map((h) => <Tarjeta key={h.numero} h={h} />)}</div>}</Datos>

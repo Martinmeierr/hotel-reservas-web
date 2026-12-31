@@ -73,7 +73,8 @@ test('sin conexión: avisa y se recupera al reintentar', async ({ page, permitid
 })
 
 for (const tema of ['light', 'dark'] as const) {
-  test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api }) => {
+  test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api, tipoUnico }) => {
+    const { nombre: tipo } = await api.crearTipo(tipoUnico('Tipo'))
     const habitacion = tema === 'light' ? '39' : '40'
     await api.vaciar(habitacion)
     const nombre = unico('Para Mirar')
@@ -107,5 +108,15 @@ for (const tema of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
     await revisar('contraseña')
+    await page.keyboard.press('Escape')
+    await page.goto('/#/habitaciones')
+    await page.getByRole('button', { name: 'Tipos de habitación' }).click()
+    await dialogo(page).getByRole('button', { name: 'Agregar' }).click()
+    await dialogo(page).getByRole('listitem', { name: tipo, exact: true }).getByRole('button', { name: 'Renombrar' }).click()
+    await revisar('tipos')
+    await page.reload()
+    await page.getByRole('button', { name: `Editar la ${habitacion}`, exact: true }).click()
+    await dialogo(page).getByRole('button', { name: 'Crear un tipo' }).click()
+    await revisar('editar habitación')
   })
 }

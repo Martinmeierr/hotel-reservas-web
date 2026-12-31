@@ -11,6 +11,7 @@ import { DetalleReserva } from './dialogos/DetalleReserva.tsx'
 import { EditarHabitacion } from './dialogos/EditarHabitacion.tsx'
 import { FormReserva } from './dialogos/FormReserva.tsx'
 import { Importar } from './dialogos/Importar.tsx'
+import { Tipos } from './dialogos/Tipos.tsx'
 import { useMenuMini } from './lib/preferencias.ts'
 import { useRuta, type Pantalla } from './lib/rutas.ts'
 import { Cobros } from './pantallas/Cobros.tsx'
@@ -30,6 +31,7 @@ function Dialogos({ d, hoy, seguir }: { d: Abierto; hoy: string; seguir: (siguie
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo hoy={hoy} alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />
+    case 'tipos': return <Tipos alCerrar={cerrar} />
     case 'importar': return <Importar alCerrar={cerrar} />
     case 'clave': return <CambiarClave alCerrar={cerrar} />
   }

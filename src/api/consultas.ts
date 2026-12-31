@@ -4,7 +4,7 @@ import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
   AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
-  ResultadoImportar, Tablero, Tarea,
+  ResultadoImportar, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
 
 const MEDIO_MINUTO = 30_000
@@ -64,17 +64,19 @@ export const useDisponibilidad = (entrada: string, salida: string, excluir: numb
 export const useCobros = () => useQuery({ queryKey: ['cobros'], queryFn: ({ signal }) => pedir<Cobros>('GET', '/api/cobros', { signal }) })
 export const useHabitaciones = () =>
   useQuery({ queryKey: ['habitaciones'], queryFn: ({ signal }) => pedir<{ habitaciones: Habitacion[] }>('GET', '/api/habitaciones', { signal }) })
+export const useTipos = () => useQuery({ queryKey: ['tipos'], queryFn: ({ signal }) => pedir<{ tipos: TipoHabitacion[] }>('GET', '/api/tipos', { signal }) })
 export const useBloqueos = () => useQuery({ queryKey: ['bloqueos'], queryFn: ({ signal }) => pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos', { signal }) })
 
 export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/exportar', { limite: LARGO })
 
 /* ---------- Cambios ---------- */
 /** Cualquier cambio puede mover tablero, planilla, limpieza y cobros a la vez: se refresca todo. */
-function useCambio<V, R>(hacer: (v: V) => Promise<R>) {
+function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryClient, r: R, v: V) => void) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: hacer,
-    onSuccess: (r) => {
+    onSuccess: (r, v) => {
+      anotar?.(cliente, r, v)
       if (typeof r === 'object' && r !== null && 'tramos' in r && 'id' in r) cliente.setQueryData(['reserva', r.id], r)
     },
     // También si falló: un 409 quiere decir que lo que se veía estaba viejo.
@@ -114,6 +116,19 @@ export const useMarcarLimpieza = () =>
 export type EdicionHabitacion = { tipo?: string; capacidad?: number; tarifa_base?: number; activa?: boolean }
 export const useEdicionHabitacion = () =>
   useCambio(({ numero, ...d }: EdicionHabitacion & { numero: string }) => pedir<Habitacion>('PATCH', `/api/habitaciones/${encodeURIComponent(numero)}`, { cuerpo: d }))
+
+/** La lista se corrige en el acto: si no, hasta que llega el refresco se ve el nombre anterior. */
+const enTipos = (cliente: QueryClient, cambiar: (t: TipoHabitacion[]) => TipoHabitacion[]) =>
+  cliente.setQueryData<{ tipos: TipoHabitacion[] }>(['tipos'], (d) => d && { tipos: cambiar(d.tipos) })
+export const useNuevoTipo = () =>
+  useCambio((nombre: string) => pedir<TipoHabitacion>('POST', '/api/tipos', { cuerpo: { nombre } }), (c, t) => enTipos(c, (l) => [...l.filter((x) => x.id !== t.id), t]))
+export const useRenombrarTipo = () =>
+  useCambio(
+    ({ id, nombre }: { id: number; nombre: string }) => pedir<TipoHabitacion>('PATCH', `/api/tipos/${id}`, { cuerpo: { nombre } }),
+    (c, t) => enTipos(c, (l) => l.map((x) => (x.id === t.id ? t : x))),
+  )
+export const useBorrarTipo = () => useCambio((id: number) => pedir<void>('DELETE', `/api/tipos/${id}`), (c, _, id) => enTipos(c, (l) => l.filter((x) => x.id !== id)))
+
 export const useNuevoBloqueo = () => useCambio((d: Omit<Bloqueo, 'id'>) => pedir<Bloqueo>('POST', '/api/bloqueos', { cuerpo: d }))
 export const useQuitarBloqueo = () => useCambio((id: number) => pedir<void>('DELETE', `/api/bloqueos/${id}`))
 

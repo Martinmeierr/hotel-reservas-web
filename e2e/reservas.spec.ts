@@ -2,7 +2,7 @@ import { abrirReserva, aviso, dialogo, expect, habitacionAlta, test, unico } fro
 
 test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', async ({ page, api }) => {
   await api.vaciar('1')
-  await api.pedir('PATCH', '/api/habitaciones/1', { tarifa_base: 48_000, tipo: 'Doble', capacidad: 2 })
+  await api.pedir('PATCH', '/api/habitaciones/1', { tarifa_base: 48_000, capacidad: 2 })
   const nombre = unico('Lucía Álvarez')
   await page.goto('/#/reservas')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()

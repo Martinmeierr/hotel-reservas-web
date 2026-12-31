@@ -19,6 +19,7 @@ export function sembrar(s: Simulado, hoy: string, token: string) {
   const api = (m: string, r: string, c?: unknown) => s.atender(m, r, c, token).cuerpo as { id: number } | undefined
   api('POST', '/api/bloqueos', { habitacion: '13', desde: sumarDias(hoy, -1), hasta: sumarDias(hoy, 3), motivo: 'Pintura' })
   api('POST', '/api/bloqueos', { habitacion: '136', desde: sumarDias(hoy, 5), hasta: sumarDias(hoy, 9), motivo: 'Arreglo del aire' })
+  for (const nombre of new Set(TIPOS.map(([t]) => t))) api('POST', '/api/tipos', { nombre })
   s.datos.habitaciones.forEach((h, i) => {
     const [tipo, capacidad, tarifa] = TIPOS[i % 5] ?? ['Doble', 2, 48000]
     Object.assign(h, { tipo, capacidad, tarifa_base: tarifa })

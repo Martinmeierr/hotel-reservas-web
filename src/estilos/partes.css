@@ -57,6 +57,8 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .tile i { display: block; width: 34px; height: 4px; border-radius: 2px; background: var(--c); margin-bottom: 14px; }
 
 .hint { font-size: 13px; color: var(--muted); margin: 0; }
+.hint.saldo { color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
+.pay + .hint, .fila-tipo + .hint { margin-top: 6px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; }
 .filters input, .filters select, .f input, .f select { background: var(--side); border: 1.5px solid transparent; border-radius: 10px; padding: 8px 12px; min-height: 40px; width: 100%; }
 .filters input:focus, .filters select:focus, .f input:focus, .f select:focus { border-color: var(--accent); outline: 0; }
@@ -103,7 +105,9 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .df { padding: 8px 28px 26px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .fg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
 .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.f.w { grid-column: 1 / -1; }
+.f.w, .fg > .w { grid-column: 1 / -1; }
+.con-boton { display: flex; flex-wrap: wrap; gap: 10px; }
+.con-boton select { flex: 1 1 180px; width: auto; min-width: 0; }
 .f label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .msg { border-radius: 14px; padding: 12px 14px; font-size: 13.5px; --c: var(--ok); background: color-mix(in srgb, var(--c) 13%, var(--panel)); overflow-wrap: anywhere; }
 .msg b { color: color-mix(in srgb, var(--c) 75%, var(--ink)); font-weight: 600; }
@@ -120,6 +124,14 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .hist time { color: var(--muted); font-size: 12.5px; padding-top: 1px; }
 .hist b { font-weight: 500; }
 .hist span { display: block; color: var(--muted); overflow-wrap: anywhere; }
+
+.tipos { list-style: none; margin: 0; padding: 0; outline: 0; }
+.tipos li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tipos li:last-child { border-bottom: 0; }
+.tipos b { font-weight: 500; overflow-wrap: anywhere; }
+.tipos small { display: block; font-size: 12.5px; color: var(--muted); }
+.fila-tipo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fila-tipo > div:first-child { flex: 1 1 200px; min-width: 0; }
 
 .rechazos { position: relative; max-height: 220px; overflow: auto; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 6px; }
 .enlace { background: none; border: 0; padding: 6px 0; font-weight: 500; color: color-mix(in srgb, var(--accent) 85%, var(--ink)); align-self: flex-start; }

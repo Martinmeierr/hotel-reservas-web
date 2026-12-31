@@ -8,6 +8,7 @@ export type Abierto =
   | { tipo: 'verBloqueo'; barra: Barra }
   | { tipo: 'bloqueo'; habitacion?: string }
   | { tipo: 'habitacion'; habitacion: Habitacion }
+  | { tipo: 'tipos' }
   | { tipo: 'importar' }
   | { tipo: 'clave' }
 

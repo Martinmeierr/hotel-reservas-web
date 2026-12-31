@@ -96,6 +96,7 @@ describe('alta de reserva', () => {
 
   it('usa el hoy de la API y sugiere el monto por tarifa hasta que se lo toca', async () => {
     const t = montar()
+    t.llamar('POST', '/api/tipos', { nombre: 'Doble' })
     t.llamar('PATCH', '/api/habitaciones/7', { tarifa_base: 48000, tipo: 'Doble' })
     await abrirAlta(t)
     const d = dialogo()

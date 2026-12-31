@@ -56,3 +56,18 @@ test('la pantalla actual queda a la vista en el menú y los pagos entran en el d
   await expect(pagos.getByRole('button', { name: /Tocá de nuevo/ })).toBeVisible()
   expect(await entra()).toBe(true)
 })
+
+test('tipos de habitación desde el celular: entra en la pantalla y se maneja a un toque', async ({ page, api, tipoUnico }) => {
+  const { nombre } = await api.crearTipo(tipoUnico('Cuádruple Superior Con Vista Al Patio'))
+  await page.goto('/#/habitaciones')
+  await page.getByRole('button', { name: 'Tipos de habitación' }).tap()
+  const d = dialogo(page)
+  const fila = d.getByRole('listitem', { name: nombre, exact: true })
+  await fila.getByRole('button', { name: 'Renombrar' }).tap()
+  await expect(d.getByLabel(`Nombre nuevo de ${nombre}`)).toBeFocused()
+  expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await fila.getByRole('button', { name: 'Cancelar' }).tap()
+  await fila.getByRole('button', { name: 'Borrar' }).tap()
+  await d.getByRole('button', { name: 'Tocá de nuevo para confirmar' }).tap()
+  await expect(fila).toHaveCount(0)
+})

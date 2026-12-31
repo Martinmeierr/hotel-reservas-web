@@ -3,7 +3,7 @@
  * Sólo para pruebas y desarrollo sin base: no entra al paquete de producción.
  */
 import type {
-  Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea,
+  Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea, TipoHabitacion,
 } from '../../src/api/tipos.ts'
 import { diasEntre, esFecha, mesDe, sumarDias, sumarMeses } from '../../src/lib/fechas.ts'
 
@@ -58,6 +58,23 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
   let serie = 1
   let orden = 1
 
+  const tipos: { id: number; nombre: string }[] = [{ id: 0, nombre: 'Sin definir' }]
+  const claveTipo = (s: string) => sinAcentos(s).replace(/\s+/g, '')
+  const buscarTipo = (n: string) => tipos.find((t) => claveTipo(t.nombre) === claveTipo(n))
+  const usan = (nombre: string) => habitaciones.filter((h) => h.tipo === nombre).map((h) => h.numero)
+  const aTipo = (t: { id: number; nombre: string }): TipoHabitacion => ({ ...t, habitaciones: usan(t.nombre), fijo: t.id === 0 })
+  const tipoEditable = (id: number) => {
+    const t = tipos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese tipo no existe.')
+    if (t.id === 0) no(409, 'tipo_fijo', '«Sin definir» no se edita ni se borra.')
+    return t
+  }
+  const nombreTipo = (c: Cuerpo, propio?: number): string => {
+    const n = (texto(c, 'nombre') ?? '').replace(/\s+/g, ' ')
+    if (!n || n.length > 60) no(400, 'nombre_invalido', 'El nombre tiene que tener entre 1 y 60 caracteres.')
+    const otro = buscarTipo(n)
+    if (otro && otro.id !== propio) no(409, 'tipo_repetido', `Ya existe el tipo «${otro.nombre}».`)
+    return n
+  }
   const hab = (n: string): Hab => habitaciones.find((h) => h.numero === n) ?? no(404, 'no_existe', `La habitación ${n} no existe.`)
   const res = (id: number): R => reservas.find((r) => r.id === id) ?? no(404, 'no_existe', 'Esa reserva no existe.')
   const deReserva = (id: number) => tramos.filter((t) => t.reserva_id === id && (t.activo || !['alojado', 'reservada', 'finalizada'].includes(res(id).estado))).sort((a, b) => a.entrada.localeCompare(b.entrada))
@@ -487,9 +504,30 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       case 'GET habitaciones': return ok({ habitaciones: habitaciones.map(estadoHab) })
       case 'PATCH habitaciones/x': {
         const h = hab(p[1] ?? '')
+        const pedido = texto(c, 'tipo')
+        const tipo = pedido === undefined ? h.tipo : (buscarTipo(pedido) ?? no(400, 'tipo_no_existe', `El tipo «${pedido}» no existe.`)).nombre
         if (c.activa === false && (ocupante(h.numero) || tramos.some((t) => t.activo && t.reserva_id && t.habitacion === h.numero && t.salida > hoy() && res(t.reserva_id).estado === 'reservada'))) no(409, 'con_reservas', `La ${h.numero} tiene reservas o un huésped: no se puede sacar de servicio.`)
-        Object.assign(h, { tipo: texto(c, 'tipo') ?? h.tipo, capacidad: entero(c, 'capacidad') ?? h.capacidad, tarifa_base: entero(c, 'tarifa_base') ?? h.tarifa_base, activa: typeof c.activa === 'boolean' ? c.activa : h.activa })
+        Object.assign(h, { tipo, capacidad: entero(c, 'capacidad') ?? h.capacidad, tarifa_base: entero(c, 'tarifa_base') ?? h.tarifa_base, activa: typeof c.activa === 'boolean' ? c.activa : h.activa })
         return ok(estadoHab(h))
+      }
+      case 'GET tipos': return ok({ tipos: [...tipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(aTipo) })
+      case 'POST tipos': {
+        const t = { id: serie++, nombre: nombreTipo(c) }
+        tipos.push(t)
+        return ok(aTipo(t), 201)
+      }
+      case 'PATCH tipos/x': {
+        const t = tipoEditable(id)
+        const nombre = nombreTipo(c, t.id)
+        for (const h of habitaciones) if (h.tipo === t.nombre) h.tipo = nombre
+        t.nombre = nombre
+        return ok(aTipo(t))
+      }
+      case 'DELETE tipos/x': {
+        const t = tipoEditable(id)
+        if (usan(t.nombre).length) no(409, 'tipo_en_uso', `Lo usan estas habitaciones: ${usan(t.nombre).join(', ')}.`)
+        tipos.splice(tipos.indexOf(t), 1)
+        return nada
       }
       case 'GET bloqueos': return ok({ bloqueos: tramos.filter((t) => t.activo && t.motivo && t.salida > hoy()).map(aBloqueo) })
       case 'POST bloqueos': {
