@@ -6,7 +6,8 @@ import { avisar } from '../componentes/avisos.ts'
 import { CampoFecha } from '../componentes/CampoFecha.tsx'
 import { Datos, Titulo, variables } from '../componentes/Partes.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
-import { diaSemana, diasEntre, letraDia, numerica, sumarDias } from '../lib/fechas.ts'
+import { corta, diaSemana, diasEntre, letraDia, numerica, sumarDias } from '../lib/fechas.ts'
+import { feriadosEntre, sinPuentes } from '../lib/feriados.ts'
 import { atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, entraEn, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
 import { irA, leerRuta } from '../lib/rutas.ts'
 import { plural } from '../lib/texto.ts'
@@ -40,7 +41,8 @@ function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: num
   const meses = mesesDe(desde, dias)
   const cortes = meses.slice(1).map((m) => m.inicio)
   const columnas = Array.from({ length: dias }, (_, i) => sumarDias(desde, i))
-  const clase = (d: string, i: number, base: string) => [base, d === p.hoy && 'hoy', cortes.includes(i) && 'corte'].filter(Boolean).join(' ')
+  const feriados = new Map(feriadosEntre(desde, sumarDias(desde, dias - 1)).map((f) => [f.fecha, f.nombre]))
+  const clase = (d: string, i: number, base: string) => [base, d === p.hoy && 'hoy', feriados.has(d) && 'fer', cortes.includes(i) && 'corte'].filter(Boolean).join(' ')
   return (
     <div className="pl" style={variables({ '--dias': dias })}>
       <div className="pl-head">
@@ -50,12 +52,15 @@ function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: num
             {meses.map((m, i) => <div key={m.mes} className={i ? 'm corte' : 'm'} style={variables({ '--n': m.dias })}>{m.nombre && <span>{m.nombre}</span>}</div>)}
           </div>
           <div className="pl-dias">
-            {columnas.map((d, i) => <div key={d} className={clase(d, i, 'c')}>{Number(d.slice(8))}<small>{letraDia(d)}</small></div>)}
+            {columnas.map((d, i) => <div key={d} className={clase(d, i, 'c')} title={feriados.get(d)}>{Number(d.slice(8))}<small>{letraDia(d)}</small></div>)}
           </div>
         </div>
       </div>
       <div className="pl-cols" aria-hidden="true">
-        {columnas.map((d, i) => (d === p.hoy || diaSemana(d) % 6 === 0) && <i key={d} className={d === p.hoy ? 'hoy' : 'we'} style={variables({ '--i': i })} />)}
+        {columnas.map((d, i) => {
+          const tipo = d === p.hoy ? 'hoy' : feriados.has(d) ? 'fer' : diaSemana(d) % 6 === 0 && 'we'
+          return tipo && <i key={d} className={tipo} style={variables({ '--i': i })} />
+        })}
         {cortes.map((i) => <i key={i} className="mb" style={variables({ '--i': i })} />)}
       </div>
       {p.habitaciones.map((h) => (
@@ -105,9 +110,21 @@ function useImprimiendo(): boolean {
 
 const Leyenda = () => (
   <div className="legend">
-    {(['Reservada', 'Entradas', 'Alojado', 'Finalizada', 'Bloqueo'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
+    {(['Reservada', 'Entradas', 'Alojado', 'Finalizada', 'Bloqueo', 'Feriado'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
   </div>
 )
+
+/** El color solo no alcanza: acá dice qué se festeja. */
+function Feriados({ desde, hasta }: { desde: string; hasta: string }) {
+  const lista = feriadosEntre(desde, hasta)
+  const faltan = sinPuentes(desde, hasta)
+  return (
+    <p className="hint feriados">
+      <b>Feriados:</b> {lista.length ? lista.map((f) => `${corta(f.fecha)} ${f.nombre}`).join(' · ') : 'ninguno en estos días'}.
+      {faltan.length > 0 && <span className="no-imprimir"> Faltan los días puente de {faltan.join(' y ')}: el Gobierno todavía no los publicó.</span>}
+    </p>
+  )
+}
 
 /** Ancho útil de la hoja menos la columna de habitaciones y los bordes, en milímetros. */
 const UTIL = 269
@@ -124,6 +141,7 @@ function Impresa({ p }: { p: DatosPlanilla }) {
         <Leyenda />
       </div>
       <Grilla p={p} desde={h.desde} dias={h.dias} />
+      <Feriados desde={h.desde} hasta={sumarDias(h.desde, h.dias - 1)} />
     </div>
   ))
 }
@@ -182,6 +200,7 @@ export function Planilla({ params, hoy }: { params: URLSearchParams; hoy: string
             <div className={consulta.isPlaceholderData ? 'pl-wrap viejo' : 'pl-wrap'} ref={marco} tabIndex={0} role="region" aria-label={`Planilla del ${describirRango(p)}`}>
               <Grilla p={p} desde={p.desde} dias={largo(p)} />
             </div>
+            <div className="no-imprimir"><Feriados desde={p.desde} hasta={p.hasta} /></div>
             {imprimiendo && <Impresa p={p} />}
           </>
         )}
