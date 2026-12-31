@@ -4,6 +4,7 @@ import { useCambioHabitacion, useDisponibilidad } from '../api/consultas.ts'
 import type { ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { corta, fechaUtil, sumarDias } from '../lib/fechas.ts'
 import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion } from './validarReserva.ts'
@@ -47,10 +48,10 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
           </Campo>
           <Campo etiqueta="Pasa a la habitación">
             {(id) => (
-              <select id={id} value={habitacion} onChange={(e) => { setHabitacion(e.target.value); cambio.reset() }}>
-                <option value="">Elegir habitación…</option>
-                {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre}>{opcionHabitacion(h)}</option>)}
-              </select>
+              <Selector
+                id={id} valor={habitacion} vacio="Elegir habitación…" invalido={opciones.some((h) => h.numero === habitacion && !h.libre)}
+                alCambiar={(n) => { setHabitacion(n); cambio.reset() }} opciones={opciones.map((h) => opcionHabitacion(h))}
+              />
             )}
           </Campo>
         </div>

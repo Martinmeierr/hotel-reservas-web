@@ -1,4 +1,4 @@
-import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { aviso, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('editar tipo, capacidad y tarifa', async ({ page, api, tipoUnico }) => {
   await api.vaciar('22')
@@ -6,7 +6,7 @@ test('editar tipo, capacidad y tarifa', async ({ page, api, tipoUnico }) => {
   await page.goto('/#/habitaciones')
   await page.getByRole('button', { name: 'Editar la 22', exact: true }).click()
   const d = dialogo(page)
-  await d.getByLabel('Tipo').selectOption(tipo)
+  await elegir(d.getByLabel('Tipo'), tipo)
   await d.getByLabel('Capacidad (personas)').fill('0')
   await d.getByLabel('Tarifa por noche ($)').fill('64.000')
   await d.getByRole('button', { name: 'Guardar' }).click()
@@ -26,9 +26,11 @@ test('fuera de servicio: no se puede reservar hasta habilitarla', async ({ page,
   await tarjeta.getByRole('button', { name: 'Sacar de servicio' }).click()
   await expect(tarjeta).toContainText('Fuera de servicio')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
-  const opcion = habitacionAlta(page).locator('option[value="23"]')
-  await expect(opcion).toHaveText(/fuera de servicio/)
-  await expect(opcion).toBeDisabled()
+  await conLaLista(habitacionAlta(page), async (lista) => {
+    const opcion = lista.getByRole('option', { name: hab('23') })
+    await expect(opcion).toContainText('Fuera de servicio')
+    await expect(opcion).toBeDisabled()
+  })
   await page.keyboard.press('Escape')
   await page.goto('/#/planilla')
   await page.locator('[data-habitacion="23"] .pl-track').click({ position: { x: 900, y: 16 } })
@@ -56,7 +58,7 @@ test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page,
   const d = dialogo(page)
   await d.getByLabel('Desde').fill(api.dia(1))
   await d.getByLabel('Vuelve a estar libre el').fill(api.dia(4))
-  await d.getByLabel('Habitación').selectOption('25')
+  await elegir(d.getByLabel('Habitación'), hab('25'))
   await d.getByRole('button', { name: 'Bloquear', exact: true }).click()
   await expect(d.getByRole('alert')).toContainText('Falta el motivo')
   const motivo = unico('Pintura')
@@ -68,7 +70,7 @@ test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page,
 
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(2))
-  await expect(habitacionAlta(page).locator('option[value="25"]')).toHaveText(new RegExp(`bloqueada: ${motivo}`))
+  await conLaLista(habitacionAlta(page), (lista) => expect(lista.getByRole('option', { name: hab('25') })).toContainText(`Bloqueada: ${motivo}`))
   await page.keyboard.press('Escape')
 
   await page.goto('/#/planilla')
@@ -110,11 +112,11 @@ test('tipos: crear, renombrar y que se vea en la habitación, y borrar', async (
   const tarjeta = page.getByRole('article', { name: 'Habitación 136', exact: true })
   await expect(tarjeta).toContainText(nuevo)
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
-  await expect(habitacionAlta(page).locator('option[value="136"]')).toHaveText(new RegExp(nuevo))
+  await conLaLista(habitacionAlta(page), (lista) => expect(lista.getByRole('option', { name: hab('136') })).toContainText(nuevo))
   await page.keyboard.press('Escape')
 
   await tarjeta.getByRole('button', { name: 'Editar' }).click()
-  await d.getByLabel('Tipo').selectOption('Sin definir')
+  await elegir(d.getByLabel('Tipo'), 'Sin definir')
   await d.getByRole('button', { name: 'Guardar' }).click()
   await expect(tarjeta).toContainText('Sin definir')
   await page.getByRole('button', { name: 'Tipos de habitación' }).click()
@@ -170,7 +172,7 @@ test('tipos: crear uno desde Editar habitación sin perder lo cargado', async ({
   await d.getByRole('button', { name: 'Crear un tipo' }).click()
   await d.getByLabel('Tipo nuevo').fill(nombre)
   await d.getByLabel('Tipo nuevo').press('Enter')
-  await expect(d.getByLabel('Tipo', { exact: true })).toHaveValue(nombre)
+  await expect(d.getByLabel('Tipo', { exact: true })).toHaveText(nombre)
   await expect(d.getByLabel('Capacidad (personas)')).toHaveValue('6')
   await d.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByRole('article', { name: 'Habitación 138', exact: true })).toContainText(`${nombre} · 6 personas`)

@@ -24,7 +24,8 @@ for (const tema of ['claro', 'oscuro'] as const) {
       await foto(`${i + 1}-${s}`)
     }
     await p.getByRole('button', { name: 'Nueva reserva' }).click()
-    await p.getByLabel('Habitación (solo').selectOption({ index: 5 }, { timeout: 1500 }).catch(() => undefined)
+    await p.getByLabel('Habitación', { exact: true }).click()
+    await p.getByRole('option').nth(5).click({ timeout: 1500 }).catch(() => undefined)
     await p.waitForTimeout(500)
     await foto('7-alta')
     await p.keyboard.press('Escape')

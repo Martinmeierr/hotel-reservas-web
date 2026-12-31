@@ -33,7 +33,16 @@ describe('revisión antes de guardar', () => {
     expect(`${r.fuerte} ${r.resto}`).toMatch(texto)
   })
   it('la lista dice por qué no se puede elegir', () => {
-    expect([libre, tomada, pintura, fuera].map(opcionHabitacion)).toEqual(['4 · Doble', '5 · Doble (ocupada: Ana)', '6 · Doble (bloqueada: Pintura)', '7 · Doble (fuera de servicio)'])
+    expect([libre, tomada, pintura, fuera].map((h) => opcionHabitacion(h))).toEqual([
+      { valor: '4', texto: '4 · Doble', motivo: undefined, deshabilitada: false },
+      { valor: '5', texto: '5 · Doble', motivo: 'Ocupada: Ana', deshabilitada: true },
+      { valor: '6', texto: '6 · Doble', motivo: 'Bloqueada: Pintura', deshabilitada: true },
+      { valor: '7', texto: '7 · Doble', motivo: 'Fuera de servicio', deshabilitada: true },
+    ])
+  })
+  it('la libre que ya está en otra línea lo dice; la ocupada conserva su motivo', () => {
+    expect(opcionHabitacion(libre, true)).toMatchObject({ motivo: 'Ya elegida en esta reserva', deshabilitada: true })
+    expect(opcionHabitacion(tomada, true)).toMatchObject({ motivo: 'Ocupada: Ana' })
   })
 })
 

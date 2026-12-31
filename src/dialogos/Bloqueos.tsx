@@ -4,6 +4,7 @@ import { useDisponibilidad, useNuevoBloqueo, useQuitarBloqueo } from '../api/con
 import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { BotonConfirmar, Campo, Dialogo, PastillaEstado } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { corta, diasEntre, fechaUtil, sumarDias } from '../lib/fechas.ts'
 import { plural } from '../lib/texto.ts'
 import { textoChoque } from '../lib/textos.ts'
@@ -54,10 +55,10 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
             <Campo etiqueta="Vuelve a estar libre el">{(id) => <input id={id} type="date" value={d.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
             <Campo ancho etiqueta="Habitación">
               {(id) => (
-                <select id={id} value={d.habitacion} onChange={(e) => poner({ habitacion: e.target.value })}>
-                  <option value="">Elegir habitación…</option>
-                  {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre}>{opcionHabitacion(h)}</option>)}
-                </select>
+                <Selector
+                  id={id} valor={d.habitacion} vacio="Elegir habitación…" invalido={opciones.some((h) => h.numero === d.habitacion && !h.libre)}
+                  alCambiar={(habitacion) => poner({ habitacion })} opciones={opciones.map((h) => opcionHabitacion(h))}
+                />
               )}
             </Campo>
             <Campo ancho etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>

@@ -6,6 +6,7 @@ import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { BotonConfirmar, Campo, Datos, Dialogo, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
@@ -103,7 +104,7 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
       <div className="pay">
         <CampoPesos etiqueta="Registrar pago ($)" valor={texto} alCambiar={(v) => { setTexto(v); alCambiar() }} />
         <Campo etiqueta="Medio">
-          {(id) => <select id={id} value={medio} onChange={(e) => setMedio(e.target.value as Medio)}>{MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
+          {(id) => <Selector id={id} valor={medio} alCambiar={(v) => setMedio(v as Medio)} opciones={MEDIOS.map(([valor, texto]) => ({ valor, texto }))} />}
         </Campo>
         <button className="btn" disabled={problema !== '' || ocupado}>Registrar pago</button>
       </div>

@@ -6,7 +6,7 @@ import { cargar } from '../src/lib/cargar.ts'
 import { comprobantes as armar, letraHabitacion } from '../src/lib/comprobante.ts'
 import { legible } from '../src/lib/historial.ts'
 import { nombreCompleto } from '../src/lib/textos.ts'
-import { cerrarComprobante, HOY, montar } from './ayuda.tsx'
+import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 /** «$ 65.000» lleva un espacio que no corta: acá molesta. */
@@ -231,7 +231,7 @@ async function abrirAlta(t: T) {
   await screen.findByText('Entradas de hoy')
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
-  await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
+  await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana')
   await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
 }
@@ -261,7 +261,7 @@ describe('campos nuevos', () => {
     for (const [campo, v] of [['Apellido', 'Gómez'], ['Fecha de nacimiento', '1978-03-14'], ['Documento', '12345678'], ['Patente', 'ab123cd'], ['Pax', '3']] as const) await t.usuario.type(dialogo().getByLabelText(campo), v)
     await t.usuario.clear(dialogo().getByLabelText('Hora de entrada'))
     await t.usuario.type(dialogo().getByLabelText('Hora de entrada'), '16:30')
-    await t.usuario.selectOptions(dialogo().getByLabelText('Desayuno'), 'Sí')
+    await elegir(t.usuario, dialogo().getByLabelText('Desayuno'), 'Sí')
     await t.usuario.type(dialogo().getByLabelText('Desayuno para cuántos'), '2')
     await guardar(t)
     await vista()
@@ -314,7 +314,7 @@ describe('campos nuevos', () => {
     t.reservar({ desayuno: true, desayuno_personas: 2 })
     await abrirDetalle(t)
     await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
-    await t.usuario.selectOptions(await screen.findByLabelText('Desayuno'), 'No')
+    await elegir(t.usuario, await screen.findByLabelText('Desayuno'), 'No')
     await guardar(t)
     await screen.findByText('Huésped')
     expect(cambio(t)).toEqual({ desayuno: false })
@@ -337,7 +337,7 @@ describe('vista previa', () => {
     const pasos: Record<string, string[]> = { alojado: ['checkin'], finalizada: ['checkin', 'checkout'], cancelada: ['cancelar'], no_show: ['noshow'] }
     for (const p of pasos[estado] ?? []) t.llamar('POST', `/api/reservas/${id}/${p}`)
     t.abrir()
-    await t.usuario.selectOptions(await screen.findByLabelText('Filtrar por estado'), 'todas')
+    await elegir(t.usuario, await screen.findByLabelText('Filtrar por estado'), 'Todas')
     await t.usuario.click(await screen.findByRole('button', { name: /Abrir la reserva de Ana Prueba/ }))
     await t.usuario.click(await screen.findByRole('button', { name: 'Ver comprobante' }))
     const h = await hoja()
@@ -403,7 +403,7 @@ describe('vista previa', () => {
     await abrirDetalle(t)
     await t.usuario.click(dialogo().getByRole('button', { name: 'Ver comprobante' }))
     await vista()
-    await t.usuario.selectOptions(dialogo().getByLabelText('Papel'), 'Hoja A4 (sale arriba, para cortar)')
+    await elegir(t.usuario, dialogo().getByLabelText('Papel'), 'Hoja A4 (sale arriba, para cortar)')
     await waitFor(() => expect(dialogo().getByRole('button', { name: 'Imprimir' })).toBeEnabled())
     await t.usuario.click(dialogo().getByRole('button', { name: 'Imprimir' }))
     expect(dialogo().getByText(/Encabezados y pies de página/)).toBeVisible()
@@ -413,7 +413,7 @@ describe('vista previa', () => {
     await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
     await t.usuario.click(await screen.findByRole('button', { name: 'Ver comprobante' }))
     await vista()
-    expect(dialogo().getByLabelText('Papel')).toHaveDisplayValue('Hoja A4 (sale arriba, para cortar)')
+    expect(dialogo().getByLabelText('Papel')).toHaveTextContent('Hoja A4 (sale arriba, para cortar)')
     await waitFor(() => expect(dialogo().getByRole('button', { name: 'Imprimir' })).toBeEnabled())
     await t.usuario.click(dialogo().getByRole('button', { name: 'Imprimir' }))
     await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(2))
@@ -430,7 +430,7 @@ describe('varias habitaciones', () => {
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
-    await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación \(/), '4')
+    await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   }
   it('sugiere la suma de las tarifas, sin repetir, y manda el total', async () => {
     const t = montar()
@@ -440,8 +440,8 @@ describe('varias habitaciones', () => {
     expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('40.000')
     await agregar(t)
     expect(dialogo().getByText(/Elegí la otra habitación/)).toBeVisible()
-    expect(within(otra(2)).getByRole('option', { name: /^4 ·/ })).toBeDisabled()
-    await t.usuario.selectOptions(otra(2), '5')
+    await conLaLista(t.usuario, otra(2), (o) => expect(o[3]).toHaveAttribute('aria-disabled', 'true'))
+    await elegir(t.usuario, otra(2), hab('5'))
     expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('100.001')
     expect(dialogo().getByText('El monto y la seña son el total de las 2 habitaciones.')).toBeVisible()
     expect(dialogo().getByText('Habitaciones 4 y 5 libres.')).toBeVisible()
@@ -459,7 +459,7 @@ describe('varias habitaciones', () => {
     t.llamar('PATCH', '/api/habitaciones/4', { tarifa_base: 40_000 })
     await abrirVacia(t)
     await agregar(t)
-    await t.usuario.selectOptions(otra(2), '5')
+    await elegir(t.usuario, otra(2), hab('5'))
     expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Quitar la habitación 2' }))
     expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('40.000')
@@ -472,14 +472,14 @@ describe('varias habitaciones', () => {
     const t = montar()
     await abrirVacia(t)
     await agregar(t)
-    await t.usuario.selectOptions(otra(2), '5')
+    await elegir(t.usuario, otra(2), hab('5'))
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1001')
     t.reservar({ habitacion: '5', nombre: 'Se Adelantó' })
     await guardar(t)
     expect(await dialogo().findByText(/La 5 ya está tomada.*Se Adelantó/)).toBeVisible()
     expect(dialogo().getByLabelText('Nombre')).toHaveValue('Ana Prueba')
     expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('1.001')
-    expect(otra(2)).toHaveValue('5')
+    expect(otra(2)).toHaveTextContent(hab('5'))
     expect(t.llamar<{ reservas: unknown[] }>('GET', '/api/reservas').reservas).toHaveLength(1)
   })
   it('al cambiar las fechas avisa cuál dejó de estar libre', async () => {
@@ -487,7 +487,7 @@ describe('varias habitaciones', () => {
     t.reservar({ habitacion: '5', nombre: 'Viene Después', entrada: '2027-01-11', salida: '2027-01-13' })
     await abrirVacia(t)
     await agregar(t)
-    await t.usuario.selectOptions(otra(2), '5')
+    await elegir(t.usuario, otra(2), hab('5'))
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
     await t.usuario.clear(dialogo().getByLabelText('Salida'))
     await t.usuario.type(dialogo().getByLabelText('Salida'), '2027-01-12')

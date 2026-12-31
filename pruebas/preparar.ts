@@ -10,6 +10,15 @@ HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
   this.removeAttribute('open')
 }
 window.scrollTo = () => undefined
+// Sin la capa superior, jsdom dejaría escondida para siempre la lista de los selectores.
+HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+  if (this.classList.contains('selector-lista')) this.removeAttribute('popover')
+}
+// Tampoco trae lo que la lista de los selectores usa para medirse y para seguir el puntero.
+Element.prototype.scrollIntoView = () => undefined
+Element.prototype.hasPointerCapture = () => false
+Element.prototype.releasePointerCapture = () => undefined
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 
 afterEach(() => {
   cleanup()

@@ -63,11 +63,41 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .hint.saldo { color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
 .pay + .hint, .fila-tipo + .hint { margin-top: 6px; }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; }
-.filters input, .filters select, .f input, .f select { background: var(--side); border: 1.5px solid transparent; border-radius: 10px; padding: 8px 12px; min-height: 40px; width: 100%; }
-.filters input:focus, .filters select:focus, .f input:focus, .f select:focus { border-color: var(--accent); outline: 0; }
-.f input:disabled, .f select:disabled { opacity: 0.6; cursor: not-allowed; }
+/* ---------- Campos y selectores ---------- */
+.filters input, .f input, .rf input { background: var(--side); border: 1.5px solid var(--field-line); border-radius: 10px; padding: 8px 12px 8px 14px; min-height: 44px; }
+.filters input, .f input { width: 100%; height: 44px; }
 .filters input { flex: 1 1 200px; width: auto; }
-.filters select { width: auto; }
+.selector { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; height: 44px; padding: 0 12px 0 14px; border-radius: 10px; background: var(--side); border: 1.5px solid var(--field-line); font: 500 14px/1 var(--f); color: var(--ink); text-align: left; }
+.selector-valor { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.selector[data-vacio] { color: var(--muted); font-weight: 400; }
+.selector svg, .selector-nativo svg, .selector-opcion svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.filters input:hover:where(:not(:disabled)), .f input:hover:where(:not(:disabled)), .rf input:hover:where(:not(:disabled)), .selector:hover:where(:not(:disabled)) { border-color: var(--ink); }
+.f input[aria-invalid='true'], .rf input[aria-invalid='true'], .selector[aria-invalid='true'] { border-color: var(--dirty); }
+.filters input:focus, .f input:focus, .rf input:focus, .selector:focus-visible, .selector[data-open] { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.selector:focus-visible svg, .selector[data-open] svg, .selector-nativo:focus-within svg { color: var(--accent); }
+.selector[data-open] svg { transform: rotate(180deg); }
+.f input:disabled, .rf input:disabled, .selector:disabled { opacity: 0.5; border-style: dashed; cursor: not-allowed; }
+.selector-caja { display: contents; }
+.selector-error { margin: 0; font-size: 11.5px; color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
+.filters .selector, .filters .selector-nativo { width: 232px; }
+.selector-nativo { position: relative; display: block; min-width: 0; }
+.selector-nativo select { appearance: none; padding-right: 38px; text-overflow: ellipsis; }
+.selector-nativo svg { position: absolute; right: 13.5px; top: 13px; pointer-events: none; }
+
+/* La lista va en la capa superior; la posición la pone la biblioteca. */
+.selector-lista { position: absolute; inset: auto; margin: 0; display: flex; flex-direction: column; gap: 2px; width: var(--button-width); --anchor-max-height: 262px; max-height: 262px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--pop); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px var(--sombra); font: 400 14px/1.4 var(--f); }
+.selector-lista:focus-visible { outline: 0; }
+.selector-opcion { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
+.selector-opcion[data-focus] { background: var(--side); }
+.selector-opcion[data-selected] { font-weight: 600; }
+.selector-opcion[data-selected] svg { color: var(--accent); }
+.selector-opcion[data-disabled] { color: var(--muted); opacity: 0.65; cursor: default; }
+.selector-texto { flex: 1 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.selector-opcion small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 400; color: var(--muted); }
+@media (pointer: coarse) {
+  /* iOS agranda la pantalla al enfocar un campo con letra de menos de 16 px. */
+  select.selector { font-size: 16px; }
+}
 .tw { overflow-x: auto; position: relative; }
 .tw.viejo { opacity: 0.6; }
 table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
@@ -120,7 +150,8 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .grupo small { font-size: 13px; }
 .grupo .hint { margin-top: 8px; }
 .con-boton { display: flex; flex-wrap: wrap; gap: 10px; }
-.con-boton select { flex: 1 1 180px; width: auto; min-width: 0; }
+.con-boton .selector, .con-boton .selector-nativo { flex: 1 1 180px; width: auto; }
+.con-boton .selector-nativo select { width: 100%; }
 .f label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .msg { border-radius: 14px; padding: 12px 14px; font-size: 13.5px; --c: var(--ok); background: color-mix(in srgb, var(--c) 13%, var(--panel)); overflow-wrap: anywhere; }
 .msg b { color: color-mix(in srgb, var(--c) 75%, var(--ink)); font-weight: 600; }
@@ -167,7 +198,7 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
   .df { padding: 8px 18px 20px; }
   .hist li { grid-template-columns: 1fr; gap: 0; }
   /* iOS agranda la pantalla al enfocar un campo con letra de menos de 16 px. */
-  .f input, .f select, .filters input, .filters select { font-size: 16px; min-height: 44px; }
+  .f input, .filters input { font-size: 16px; }
 }
 @media (max-width: 940px) {
   .lgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }

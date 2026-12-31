@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { userInfo } from 'node:os'
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import type { Bloqueo, Reserva, ReservaDetalle, TipoHabitacion } from '../src/api/tipos.ts'
 import { readFileSync } from 'node:fs'
 import { sumarDias } from '../src/lib/fechas.ts'
@@ -118,7 +118,32 @@ export { expect }
 
 export const dialogo = (p: Page) => p.getByRole('dialog')
 export const aviso = (p: Page, texto: string | RegExp) => expect(p.locator('.toast').getByText(texto)).toBeVisible()
-export const habitacionAlta = (p: Page) => dialogo(p).getByLabel('Habitación (solo se pueden elegir')
+export const habitacionAlta = (p: Page) => dialogo(p).getByLabel('Habitación', { exact: true })
+
+/** La habitación por su número, en la lista de opciones. */
+export const hab = (n: string) => new RegExp(`^${n} · `)
+
+/** Abre el selector y elige por el texto que se lee. Con pantalla táctil es el desplegable del teléfono. */
+export async function elegir(campo: Locator, texto: string | RegExp) {
+  if (await campo.evaluate((e) => e.tagName === 'SELECT')) {
+    const opcion = campo.locator('option').filter({ hasText: typeof texto === 'string' ? new RegExp(`^${texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : texto })
+    await campo.selectOption({ index: await opcion.evaluate((o: HTMLOptionElement) => o.index) })
+    return
+  }
+  await campo.click()
+  const lista = campo.page().getByRole('listbox')
+  await lista.getByRole('option', { name: texto, exact: true }).click()
+  await expect(lista).toHaveCount(0)
+}
+
+/** Con la lista abierta: lo que se compruebe de ella, y se cierra con Escape, sin elegir. */
+export async function conLaLista(campo: Locator, mirar: (lista: Locator) => Promise<void>) {
+  await campo.click()
+  const lista = campo.page().getByRole('listbox')
+  await mirar(lista)
+  await campo.page().keyboard.press('Escape')
+  await expect(lista).toHaveCount(0)
+}
 
 /** Al guardar un alta se abre su comprobante. */
 export const comprobante = (p: Page) => p.getByRole('dialog', { name: /^Comprobante/ })
@@ -129,7 +154,7 @@ export async function cerrarComprobante(p: Page) {
 
 export async function abrirReserva(p: Page, nombre: string, estado?: string) {
   await p.goto('/#/reservas')
-  if (estado) await p.getByLabel('Filtrar por estado').selectOption(estado)
+  if (estado) await elegir(p.getByLabel('Filtrar por estado'), estado)
   await p.getByLabel('Buscar reservas').fill(nombre)
   await p.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
   await expect(dialogo(p).getByText('Huésped', { exact: true })).toBeVisible()

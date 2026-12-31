@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { montar } from './ayuda.tsx'
+import { montar, elegir } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -35,7 +35,9 @@ async function abrirTipos(t: T) {
 async function abrirEdicion(t: T, n: string) {
   t.abrir()
   await t.usuario.click(await screen.findByRole('button', { name: `Editar la ${n}` }))
-  await waitFor(() => expect(within(dialogo().getByLabelText('Tipo')).getAllByRole('option').length).toBeGreaterThan(1))
+  await t.usuario.click(dialogo().getByLabelText('Tipo'))
+  await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(1))
+  await t.usuario.keyboard('{Escape}')
 }
 const RUTA = { ruta: '#/habitaciones' }
 
@@ -197,8 +199,8 @@ describe('tipo en Editar habitación', () => {
     crear(t, 'Doble Prueba')
     await abrirEdicion(t, '4')
     const tipo = dialogo().getByLabelText('Tipo')
-    expect(tipo).toHaveValue('Sin definir')
-    await t.usuario.selectOptions(tipo, 'Doble Prueba')
+    expect(tipo).toHaveTextContent('Sin definir')
+    await elegir(t.usuario, tipo, 'Doble Prueba')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(t.pedidos.find((p) => p.metodo === 'PATCH')?.cuerpo).toEqual({ tipo: 'Doble Prueba' })
@@ -223,7 +225,7 @@ describe('tipo en Editar habitación', () => {
     expect(campo).toHaveValue('Doble prueba')
     await t.usuario.clear(campo)
     await t.usuario.type(campo, 'Dpto Prueba{Enter}')
-    await waitFor(() => expect(dialogo().getByLabelText('Tipo')).toHaveValue('Dpto Prueba'))
+    await waitFor(() => expect(dialogo().getByLabelText('Tipo')).toHaveTextContent('Dpto Prueba'))
     expect(dialogo().getByLabelText('Tipo')).toHaveFocus()
     expect(dialogo().getByLabelText('Capacidad (personas)')).toHaveValue('6')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar' }))
@@ -237,9 +239,10 @@ describe('tipo en Editar habitación', () => {
     t.abrir()
     await t.usuario.click(await screen.findByRole('button', { name: 'Editar la 4' }))
     expect(await dialogo().findByText(/No se pudo cargar la lista de tipos/)).toBeVisible()
-    expect(dialogo().getByLabelText('Tipo')).toHaveValue('Sin definir')
+    expect(dialogo().getByLabelText('Tipo')).toHaveTextContent('Sin definir')
     t.control.interceptar = undefined
     await t.usuario.click(dialogo().getByRole('button', { name: 'Reintentar' }))
+    await t.usuario.click(dialogo().getByLabelText('Tipo'))
     expect(await dialogo().findByRole('option', { name: 'Doble Prueba' })).toBeInTheDocument()
   })
 })

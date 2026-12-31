@@ -1,4 +1,5 @@
 import type { HabDisponible } from '../api/tipos.ts'
+import type { Opcion } from '../componentes/Selector.tsx'
 import { corta, diasEntre, rangoUtil } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
 import { enumerar, plural } from '../lib/texto.ts'
@@ -61,10 +62,11 @@ export function revisar(s: Situacion): Resultado {
   }
 }
 
-export function opcionHabitacion(h: HabDisponible): string {
-  const base = `${h.numero} · ${h.tipo}`
-  if (h.libre) return base
-  if (h.motivo === 'fuera_de_servicio') return `${base} (fuera de servicio)`
+/** La que no se puede elegir queda en la lista, con el motivo. `repetida`: ya está en otra línea de la misma reserva. */
+export function opcionHabitacion(h: HabDisponible, repetida = false): Opcion {
   const quien = h.choque ? `: ${h.choque.nombre}` : ''
-  return `${base} (${h.motivo === 'bloqueada' ? 'bloqueada' : 'ocupada'}${quien})`
+  const motivo = h.libre
+    ? repetida ? 'Ya elegida en esta reserva' : undefined
+    : h.motivo === 'fuera_de_servicio' ? 'Fuera de servicio' : `${h.motivo === 'bloqueada' ? 'Bloqueada' : 'Ocupada'}${quien}`
+  return { valor: h.numero, texto: `${h.numero} · ${h.tipo}`, motivo, deshabilitada: motivo !== undefined }
 }

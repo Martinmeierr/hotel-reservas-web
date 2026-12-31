@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { montar } from './ayuda.tsx'
+import { montar, elegir } from './ayuda.tsx'
+import type { Medio } from '../src/api/tipos.ts'
+import { nombreMedio } from '../src/lib/textos.ts'
 
 const dialogo = () => within(screen.getByRole('dialog'))
 interface Cuerpo { operacion: string; importe: number; medio: string }
@@ -23,7 +25,7 @@ async function escena() {
       const campo = await dialogo().findByLabelText('Registrar pago ($)')
       await t.usuario.clear(campo)
       await t.usuario.type(campo, importe)
-      await t.usuario.selectOptions(dialogo().getByLabelText('Medio'), medio)
+      await elegir(t.usuario, dialogo().getByLabelText('Medio'), nombreMedio(medio as Medio))
       await t.usuario.click(dialogo().getByRole('button', { name: 'Registrar pago' }))
     },
     /** El próximo cobro falla así; `entra` dice si igual quedó guardado. */

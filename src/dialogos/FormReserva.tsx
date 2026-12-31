@@ -5,6 +5,7 @@ import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, Reser
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { vigentes } from '../lib/comprobante.ts'
 import { corta, diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
 import { AYUDA_PAX, ayudaPax, completarPax, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../lib/pax.ts'
@@ -144,8 +145,10 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const disponibilidad = useDisponibilidad(controla ? d.entrada : '', d.salida, r?.id ?? null)
   const habitaciones = !disponibilidad.isPlaceholderData ? disponibilidad.data?.habitaciones : undefined
   const opciones = disponibilidad.data?.habitaciones ?? []
-  const elegida = opciones.find((h) => h.numero === d.habitacion)
   const todas = [d.habitacion, ...d.otras]
+  /** La elegida que no vino en la consulta se sigue viendo como elegida. */
+  const suelta = (n: string) => (n && !opciones.some((h) => h.numero === n) ? [{ valor: n, texto: n }] : [])
+  const noLibre = (n: string) => controla && habitaciones?.some((h) => h.numero === n && !h.libre)
   const tarifas = todas.map((n) => opciones.find((h) => h.numero === n)?.tarifa_base ?? null)
   const noches = rangoUtil(d.entrada, d.salida) ? diasEntre(d.entrada, d.salida) : 0
   const sugerido = noches > 0 && tarifas.every((t) => t !== null) ? tarifas.reduce((s, t) => s + t, 0) * noches : null
@@ -185,14 +188,15 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     return (
       <Campo ancho etiqueta={i ? `Designar la habitación ${i + 1} como` : 'Designar como'}>
         {(id) => (
-          <select
-            id={id} disabled={!n || preparando} value={valor}
-            onChange={(e) => ponerHabitaciones({ designaciones: d.designaciones.map((x, j) => (j === i ? e.target.value : x)) }, e.target.value !== '')}
-          >
-            <option value="">Lo que es{tipo && ` (${tipo})`}</option>
-            {valor && !otros.some((t) => t.nombre === valor) && <option value={valor}>{valor}</option>}
-            {otros.map((t) => <option key={t.id} value={t.nombre}>{t.nombre} · {t.personas ? plural(t.personas, 'persona') : 'sin personas cargadas'}</option>)}
-          </select>
+          <Selector
+            id={id} disabled={!n || preparando} valor={valor}
+            alCambiar={(v) => ponerHabitaciones({ designaciones: d.designaciones.map((x, j) => (j === i ? v : x)) }, v !== '')}
+            opciones={[
+              { valor: '', texto: `Lo que es${tipo ? ` (${tipo})` : ''}` },
+              ...(valor && !otros.some((t) => t.nombre === valor) ? [{ valor, texto: valor }] : []),
+              ...otros.map((t) => ({ valor: t.nombre, texto: `${t.nombre} · ${t.personas ? plural(t.personas, 'persona') : 'sin personas cargadas'}` })),
+            ]}
+          />
         )}
       </Campo>
     )
@@ -307,15 +311,15 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             </Campo>
             <Campo
               ancho
-              etiqueta="Habitación (solo se pueden elegir las libres en esas fechas)"
+              etiqueta="Habitación"
               ayuda={alojado || (variosTramos && !cerrada) ? 'Para pasarlo a otra, usá «Cambiar de habitación» en la reserva.' : undefined}
             >
               {(id) => (
-                <select id={id} disabled={alojado || cerrada || variosTramos} value={d.habitacion} onChange={(e) => ponerHabitaciones({ habitacion: e.target.value })}>
-                  <option value="">Elegir habitación…</option>
-                  {d.habitacion && !elegida && <option value={d.habitacion}>{d.habitacion}</option>}
-                  {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre || d.otras.includes(h.numero)}>{opcionHabitacion(h)}</option>)}
-                </select>
+                <Selector
+                  id={id} disabled={alojado || cerrada || variosTramos} valor={d.habitacion} vacio="Elegir habitación…" invalido={noLibre(d.habitacion)}
+                  alCambiar={(habitacion) => ponerHabitaciones({ habitacion })}
+                  opciones={[...suelta(d.habitacion), ...opciones.map((h) => opcionHabitacion(h, d.otras.includes(h.numero)))]}
+                />
               )}
             </Campo>
             {designar(0)}
@@ -324,11 +328,11 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 <Campo ancho etiqueta={`Habitación ${i + 2}`}>
                   {(id) => (
                     <div className="con-boton">
-                      <select id={id} value={n} onChange={(e) => ponerHabitaciones({ otras: d.otras.map((x, j) => (j === i ? e.target.value : x)) })}>
-                        <option value="">Elegir habitación…</option>
-                        {n && !opciones.some((h) => h.numero === n) && <option value={n}>{n}</option>}
-                        {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre || (h.numero !== n && todas.includes(h.numero))}>{opcionHabitacion(h)}</option>)}
-                      </select>
+                      <Selector
+                        id={id} valor={n} vacio="Elegir habitación…" invalido={noLibre(n)}
+                        alCambiar={(v) => ponerHabitaciones({ otras: d.otras.map((x, j) => (j === i ? v : x)) })}
+                        opciones={[...suelta(n), ...opciones.map((h) => opcionHabitacion(h, h.numero !== n && todas.includes(h.numero)))]}
+                      />
                       <button type="button" className="btn" aria-label={`Quitar la habitación ${i + 2}`} onClick={() => ponerHabitaciones({ otras: d.otras.filter((_, j) => j !== i), designaciones: d.designaciones.filter((_, j) => j !== i + 1) })}>Quitar</button>
                     </div>
                   )}
@@ -356,20 +360,17 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             {!r && (
               <Campo etiqueta="Medio de la seña">
                 {(id) => (
-                  <select id={id} disabled={!importe(d.sena)} value={d.medio} onChange={(e) => poner({ medio: e.target.value as Medio })}>
-                    {MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                  </select>
+                  <Selector id={id} disabled={!importe(d.sena)} valor={d.medio} alCambiar={(v) => poner({ medio: v as Medio })} opciones={MEDIOS.map(([valor, texto]) => ({ valor, texto }))} />
                 )}
               </Campo>
             )}
             {d.otras.length > 0 && <p className="hint w">El monto y la seña son el total de las {todas.length} habitaciones.</p>}
             <Campo etiqueta="Desayuno">
               {(id) => (
-                <select id={id} value={d.desayuno} onChange={(e) => poner({ desayuno: e.target.value as Borrador['desayuno'] })}>
-                  {r?.desayuno == null && <option value="">{SIN_CARGAR}</option>}
-                  <option value="si">Sí</option>
-                  <option value="no">No</option>
-                </select>
+                <Selector
+                  id={id} valor={d.desayuno} alCambiar={(v) => poner({ desayuno: v as Borrador['desayuno'] })}
+                  opciones={[...(r?.desayuno == null ? [{ valor: '', texto: SIN_CARGAR }] : []), { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]}
+                />
               )}
             </Campo>
             {d.desayuno === 'si' && (
@@ -379,18 +380,18 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             )}
             <Campo etiqueta="Estacionamiento">
               {(id) => (
-                <select id={id} value={d.estacionamiento} onChange={(e) => poner({ estacionamiento: e.target.value as Borrador['estacionamiento'] })}>
-                  {r?.estacionamiento == null && <option value="">{SIN_CARGAR}</option>}
-                  {ESTACIONAMIENTOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                </select>
+                <Selector
+                  id={id} valor={d.estacionamiento} alCambiar={(v) => poner({ estacionamiento: v as Borrador['estacionamiento'] })}
+                  opciones={[...(r?.estacionamiento == null ? [{ valor: '', texto: SIN_CARGAR }] : []), ...ESTACIONAMIENTOS.map(([valor, texto]) => ({ valor, texto }))]}
+                />
               )}
             </Campo>
             <Campo etiqueta="Por dónde llegó">
               {(id) => (
-                <select id={id} disabled={alojado || cerrada} value={d.origen} onChange={(e) => poner({ origen: e.target.value as Origen })}>
-                  {!r?.origen && <option value="">Sin indicar</option>}
-                  {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                </select>
+                <Selector
+                  id={id} disabled={alojado || cerrada} valor={d.origen} alCambiar={(v) => poner({ origen: v as Origen })}
+                  opciones={[...(r?.origen ? [] : [{ valor: '', texto: 'Sin indicar' }]), ...ORIGENES.map(([valor, texto]) => ({ valor, texto }))]}
+                />
               )}
             </Campo>
             <Campo etiqueta="Código externo">

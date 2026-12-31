@@ -2,11 +2,10 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Reserva } from '../src/api/tipos.ts'
 import { legible } from '../src/lib/historial.ts'
-import { cerrarComprobante, montar } from './ayuda.tsx'
+import { cerrarComprobante, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
-const opciones = (e: HTMLElement) => within(e).getAllByRole('option').map((o) => o.textContent)
 const dato = (titulo: string) => dialogo().getByText(titulo, { selector: 'dt' }).nextElementSibling
 const cambio = (t: T) => t.pedidos.filter((p) => p.metodo === 'PATCH').at(-1)?.cuerpo
 
@@ -22,6 +21,8 @@ async function editar(t: T) {
 }
 const guardar = (t: T) => t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
 
+const opciones = (t: { usuario: Parameters<typeof conLaLista>[0] }, campo: HTMLElement) => conLaLista(t.usuario, campo, (o) => o.map((x) => x.textContent))
+
 describe('desayuno y estacionamiento', () => {
   it.each([[true], [false]])('en el alta arrancan sin cargar y sólo viajan si se eligen (%s)', async (elige) => {
     const t = montar()
@@ -29,16 +30,16 @@ describe('desayuno y estacionamiento', () => {
     await screen.findByText('Entradas de hoy')
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
-    await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
+    await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
     const [d, e] = [dialogo().getByLabelText('Desayuno'), dialogo().getByLabelText('Estacionamiento')]
-    expect([d, e].map((x) => (x as HTMLSelectElement).selectedOptions[0]?.textContent)).toEqual(['Sin cargar', 'Sin cargar'])
-    expect(opciones(d)).toEqual(['Sin cargar', 'Sí', 'No'])
-    expect(opciones(e)).toEqual(['Sin cargar', 'No', 'Sí', 'Auto', 'Moto', 'Camioneta'])
+    for (const x of [d, e]) expect(x).toHaveTextContent('Sin cargar')
+    expect(await opciones(t, d)).toEqual(['Sin cargar', 'Sí', 'No'])
+    expect(await opciones(t, e)).toEqual(['Sin cargar', 'No', 'Sí', 'Auto', 'Moto', 'Camioneta'])
     if (elige) {
-      await t.usuario.selectOptions(d, 'No')
-      await t.usuario.selectOptions(e, 'Moto')
+      await elegir(t.usuario, d, 'No')
+      await elegir(t.usuario, e, 'Moto')
     }
     await guardar(t)
     await cerrarComprobante(t)
@@ -55,9 +56,9 @@ describe('desayuno y estacionamiento', () => {
     expect(dato('Estacionamiento')).toHaveTextContent('Sin cargar')
     await editar(t)
     // Con un valor ya cargado no se puede volver a «Sin cargar»: la API no lo admite.
-    expect(opciones(dialogo().getByLabelText('Desayuno'))).toEqual(['Sí', 'No'])
-    expect(opciones(dialogo().getByLabelText('Estacionamiento'))[0]).toBe('Sin cargar')
-    await t.usuario.selectOptions(dialogo().getByLabelText('Desayuno'), 'No')
+    expect(await opciones(t, dialogo().getByLabelText('Desayuno'))).toEqual(['Sí', 'No'])
+    expect((await opciones(t, dialogo().getByLabelText('Estacionamiento')))[0]).toBe('Sin cargar')
+    await elegir(t.usuario, dialogo().getByLabelText('Desayuno'), 'No')
     await guardar(t)
     await dialogo().findByText('Huésped')
     expect(cambio(t)).toEqual({ desayuno: false })
@@ -71,8 +72,8 @@ describe('desayuno y estacionamiento', () => {
     if (estado === 'finalizada') t.llamar('POST', `/api/reservas/${id}/checkout`)
     await abrirDetalle(t)
     await editar(t)
-    await t.usuario.selectOptions(dialogo().getByLabelText('Desayuno'), 'Sí')
-    await t.usuario.selectOptions(dialogo().getByLabelText('Estacionamiento'), 'Camioneta')
+    await elegir(t.usuario, dialogo().getByLabelText('Desayuno'), 'Sí')
+    await elegir(t.usuario, dialogo().getByLabelText('Estacionamiento'), 'Camioneta')
     await guardar(t)
     await dialogo().findByText('Huésped')
     expect(cambio(t)).toEqual({ desayuno: true, estacionamiento: 'camioneta' })

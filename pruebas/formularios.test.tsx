@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import escribir from 'write-excel-file/universal-single-thread'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cerrarComprobante, HOY, montar } from './ayuda.tsx'
+import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -21,7 +21,7 @@ async function abrirAlta(t: T) {
   await screen.findByText('Entradas de hoy')
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
-  await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
+  await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
 }
 async function abrirDetalle(t: T) {
@@ -100,7 +100,8 @@ describe('alta con resultado incierto', () => {
     const t = montar()
     await abrirAlta(t)
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
-    const h = dialogo().getByLabelText<HTMLSelectElement>(/^Habitación/).value
+    const h = dialogo().getByLabelText('Habitación').textContent.split(' · ')[0]
+    expect(h).toBe('4')
     t.reservar({ habitacion: h, nombre: 'Se Adelantó' })
     await t.usuario.click(guardar())
     expect(await dialogo().findByText(/ya está tomada/)).not.toHaveTextContent(/Puede ser la reserva/)
@@ -240,10 +241,10 @@ describe('importar', () => {
       { nombre: 'Febrero', filas: [[...TITULOS, 'Monto'], fila(5, 'De Febrero', 200), fila(6, 'Otro Más', 300)] },
     ]))
     const hoja = await dialogo().findByLabelText('Hoja')
-    expect(within(hoja).getAllByRole('option').map((o) => o.textContent)).toEqual(['Enero', 'Febrero'])
+    expect(await conLaLista(t.usuario, hoja, (o) => o.map((x) => x.textContent))).toEqual(['Enero', 'Febrero'])
     expect(dialogo().getByText(/Febrero no entra/)).toBeVisible()
     expect(await dialogo().findByText('Van a entrar 1 reserva.')).toBeVisible()
-    await t.usuario.selectOptions(hoja, 'Febrero')
+    await elegir(t.usuario, hoja, 'Febrero')
     expect(await dialogo().findByText('Van a entrar 2 reservas.')).toBeVisible()
     expect(dialogo().getByText(/Enero no entra/)).toBeVisible()
   })
@@ -252,7 +253,7 @@ describe('importar', () => {
     const t = montar()
     await subir(t, await libro([{ nombre: 'Hoja1', filas: [[...TITULOS, 'Total noches', 'Precio por noche'], fila(4, 'Ana Prueba', 3, 50000)] }]))
     expect(await dialogo().findByText(/«Precio por noche»/)).toBeVisible()
-    expect(dialogo().getByLabelText('Monto')).toHaveValue('')
+    expect(dialogo().getByLabelText('Monto')).toHaveTextContent('No está')
     expect(dialogo().getByRole('button', { name: 'Importar' })).toBeDisabled()
     await t.usuario.click(dialogo().getByRole('button', { name: 'Multiplicar por las noches' }))
     expect(await dialogo().findByRole('button', { name: 'Importar 1 reserva' })).toBeEnabled()
@@ -260,7 +261,7 @@ describe('importar', () => {
     await t.usuario.click(dialogo().getByRole('button', { name: 'Ignorar esa columna' }))
     await waitFor(() => expect(importadas(t).filas[0]).not.toHaveProperty('monto'))
     // Indicar el monto a mano también resuelve la duda.
-    await t.usuario.selectOptions(dialogo().getByLabelText('Monto'), '4')
+    await elegir(t.usuario, dialogo().getByLabelText('Monto'), /Total noches/)
     await waitFor(() => expect(importadas(t).filas[0]).toMatchObject({ monto: 3 }))
     expect(dialogo().queryByRole('button', { name: 'Ignorar esa columna' })).toBeNull()
   })

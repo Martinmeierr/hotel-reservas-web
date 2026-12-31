@@ -82,7 +82,7 @@ test('un recambio se toca; tocar una barra abre la reserva y un vacío abre el a
     await pista.click({ position: { x: n * 34 + 17, y: 30 } })
     await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(dia)
     await expect(dialogo(page).getByLabel('Salida', { exact: true })).toHaveValue(sumarDias(dia, 1))
-    await expect(habitacionAlta(page)).toHaveValue('19')
+    await expect(habitacionAlta(page)).toHaveText(/^19 · /)
     await page.keyboard.press('Escape')
   }
 })

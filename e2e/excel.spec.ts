@@ -3,7 +3,7 @@ import escribir from 'write-excel-file/node'
 import { leerFecha } from '../src/lib/excel.ts'
 import { numerica, sumarDias } from '../src/lib/fechas.ts'
 import type { Reserva } from '../src/api/tipos.ts'
-import { dialogo, expect, test, unico } from './apoyo.ts'
+import { dialogo, expect, test, unico, elegir } from './apoyo.ts'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const fecha = (s: string) => ({ type: Date, value: new Date(`${s}T00:00:00Z`), format: 'dd/mm/yyyy' })
@@ -27,7 +27,7 @@ test('importar: vista previa sin guardar, rechazos explicados, y repetir no dupl
   const d = dialogo(page)
   await d.getByLabel('Archivo .xlsx con las reservas').setInputFiles(archivo)
   await expect(d.getByText('Van a entrar 3 reservas.')).toBeVisible()
-  await expect(d.getByLabel('Habitación *')).toHaveValue('0')
+  await expect(d.getByLabel('Habitación *')).toHaveText(/^A · /)
   const rechazos = d.getByRole('region', { name: 'Filas rechazadas' })
   await expect(rechazos.getByRole('row').filter({ hasText: /^5/ })).toBeVisible()
   await expect(rechazos.getByRole('row').filter({ hasText: /^6/ })).toContainText('31/02/2027')
@@ -61,10 +61,10 @@ test('importar: columnas sin título se indican a mano, y un archivo cualquiera 
   await expect(d.getByRole('alert')).toContainText('No se pudo leer el archivo')
   await campo.setInputFiles({ name: 'sin-titulos.xlsx', mimeType: XLSX, buffer })
   await expect(d.getByText('No encontré los títulos de las columnas.')).toBeVisible()
-  await d.getByLabel('Nombre y apellido *').selectOption('0')
-  await d.getByLabel('Habitación *').selectOption('1')
-  await d.getByLabel('Entrada *').selectOption('2')
-  await d.getByLabel('Salida *').selectOption('3')
+  await elegir(d.getByLabel('Nombre y apellido *'), 'A')
+  await elegir(d.getByLabel('Habitación *'), 'B')
+  await elegir(d.getByLabel('Entrada *'), 'C')
+  await elegir(d.getByLabel('Salida *'), 'D')
   await expect(d.getByText('Van a entrar 1 reserva.')).toBeVisible()
 })
 

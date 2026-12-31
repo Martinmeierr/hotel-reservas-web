@@ -4,6 +4,7 @@ import { mensajeDe } from '../api/cliente.ts'
 import { useComprobante } from '../api/consultas.ts'
 import { ANCHO, HojaComprobante } from '../componentes/HojaComprobante.tsx'
 import { Campo, Datos, Dialogo, variables } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { cargar } from '../lib/cargar.ts'
 import { comprobantes, numeroComprobante, type Comprobante } from '../lib/comprobante.ts'
 import { descargar } from '../lib/descargar.ts'
@@ -113,7 +114,7 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
       </div>
       <div className="df cmp-acciones">
         <Campo etiqueta="Papel">
-          {(campo) => <select id={campo} value={papel} onChange={(e) => elegirPapel(e.target.value as Papel)}>{PAPELES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
+          {(campo) => <Selector id={campo} valor={papel} alCambiar={(v) => elegirPapel(v as Papel)} opciones={PAPELES.map(([valor, texto]) => ({ valor, texto }))} />}
         </Campo>
         <button type="button" className="btn pri" disabled={!listo} onClick={imprimir}>{avisando ? 'Entendido, imprimir' : 'Imprimir'}</button>
         <button type="button" className="btn" disabled={!listo} onClick={() => void bajar()}>{ocupado === 'pdf' ? 'Armando el PDF…' : 'Descargar PDF'}</button>

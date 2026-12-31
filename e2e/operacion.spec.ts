@@ -1,4 +1,4 @@
-import { abrirReserva, aviso, dialogo, expect, test, unico } from './apoyo.ts'
+import { abrirReserva, aviso, dialogo, expect, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('recambio en el día: check-in rechazado → pago → check-out → limpiar → check-in', async ({ page, api }) => {
   await api.vaciar('6')
@@ -26,7 +26,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await page.getByRole('region', { name: 'Salidas de hoy' }).getByRole('button', { name: new RegExp(sale) }).click()
   await expect(d.getByText('Tiene saldo pendiente.')).toBeVisible()
   await expect(d.getByLabel('Registrar pago ($)')).toHaveValue('60.000')
-  await d.getByLabel('Medio').selectOption('mercado_pago')
+  await elegir(d.getByLabel('Medio'), 'Mercado Pago')
   await d.getByRole('button', { name: 'Registrar pago' }).click()
   await aviso(page, /Pago registrado: \$\s60\.000/)
   await expect(d.getByRole('table', { name: 'Pagos' })).toContainText('Mercado Pago')
@@ -109,7 +109,7 @@ test('cobros: pago parcial, tope y anulación', async ({ page, api }) => {
   await expect(d.getByText(/no puede superar el saldo/)).toBeVisible()
   await expect(d.getByRole('button', { name: 'Registrar pago' })).toBeDisabled()
   await d.getByLabel('Registrar pago ($)').fill('30000')
-  await d.getByLabel('Medio').selectOption('tarjeta')
+  await elegir(d.getByLabel('Medio'), 'Tarjeta')
   await d.getByRole('button', { name: 'Registrar pago' }).click()
   await expect(d.getByLabel('Registrar pago ($)')).toHaveValue('70.000')
   await d.getByRole('button', { name: 'Anular' }).click()
@@ -130,8 +130,11 @@ test('cambio de habitación de una reserva futura: parte la estadía', async ({ 
   await d.getByLabel('Desde qué día').fill(api.dia(10))
   await expect(d.getByText('Revisá el día.')).toBeVisible()
   await d.getByLabel('Desde qué día').fill(api.dia(8))
-  await expect(d.getByLabel('Pasa a la habitación').locator('option[value="13"]')).toHaveCount(0)
-  await d.getByLabel('Pasa a la habitación').selectOption('15')
+  await conLaLista(d.getByLabel('Pasa a la habitación'), async (lista) => {
+    await expect(lista.getByRole('option', { name: hab('15') })).toBeVisible()
+    await expect(lista.getByRole('option', { name: hab('13') })).toHaveCount(0)
+  })
+  await elegir(d.getByLabel('Pasa a la habitación'), hab('15'))
   await d.getByRole('button', { name: 'Cambiar habitación' }).click()
   await expect(d.getByText('Habitaciones', { exact: true })).toBeVisible()
   await expect(d.getByText(/^15: /)).toBeVisible()
@@ -150,7 +153,7 @@ test('cambio de habitación de un alojado, hoy: exige la nueva limpia y ensucia 
   const d = dialogo(page)
   await d.getByRole('button', { name: 'Cambiar de habitación' }).click()
   await expect(d.getByLabel('Desde qué día')).toHaveValue(api.hoy)
-  await d.getByLabel('Pasa a la habitación').selectOption('18')
+  await elegir(d.getByLabel('Pasa a la habitación'), hab('18'))
   await d.getByRole('button', { name: 'Cambiar habitación' }).click()
   await expect(d.getByRole('alert')).toContainText('No se pudo cambiar.')
   await api.pedir('POST', '/api/limpieza/18/lista')
@@ -170,7 +173,7 @@ test('mudanza planificada: se avisa ese día y se hace desde la reserva', async 
   const d = dialogo(page)
   await d.getByRole('button', { name: 'Cambiar de habitación' }).click()
   await d.getByLabel('Desde qué día').fill(api.dia(1))
-  await d.getByLabel('Pasa a la habitación').selectOption('36')
+  await elegir(d.getByLabel('Pasa a la habitación'), hab('36'))
   await expect(d.getByText(/sigue en la 35/)).toBeVisible()
   await d.getByRole('button', { name: 'Cambiar habitación' }).click()
   await expect(d.getByText('Cambio de habitación previsto.')).toBeVisible()
@@ -202,7 +205,7 @@ test('cobro con la respuesta perdida: queda en duda, y verificarlo no lo duplica
     await ruta.abort()
   })
   await d.getByLabel('Registrar pago ($)').fill('40000')
-  await d.getByLabel('Medio').selectOption('tarjeta')
+  await elegir(d.getByLabel('Medio'), 'Tarjeta')
   await d.getByRole('button', { name: 'Registrar pago' }).click()
   const duda = /No sabemos si el pago de \$\s40\.000 por .+ se registró/
   await expect(d.getByText(duda)).toBeVisible()

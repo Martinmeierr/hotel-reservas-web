@@ -4,6 +4,7 @@ import { simularImportacion, useImportar } from '../api/consultas.ts'
 import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { buscarEncabezado, CAMPOS, columnaPorNoche, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
 import { cargar } from '../lib/cargar.ts'
 import { corta } from '../lib/fechas.ts'
@@ -151,9 +152,10 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
               <>
                 <Campo etiqueta="Hoja">
                   {(id) => (
-                    <select id={id} value={archivo.elegida} disabled={importar.isPending} onChange={(e) => void elegirHoja(archivo.nombre, archivo.hojas, Number(e.target.value))}>
-                      {archivo.hojas.map((h, i) => <option key={i} value={i}>{h.nombre}</option>)}
-                    </select>
+                    <Selector
+                      id={id} valor={String(archivo.elegida)} disabled={importar.isPending}
+                      alCambiar={(i) => void elegirHoja(archivo.nombre, archivo.hojas, Number(i))} opciones={archivo.hojas.map((h, i) => ({ valor: String(i), texto: h.nombre }))}
+                    />
                   )}
                 </Campo>
                 <div className="msg info"><b>Se importa una hoja por vez.</b> {otras.join(', ')} no {otras.length === 1 ? 'entra' : 'entran'} ahora: para cargarlas, repetí la importación.</div>
@@ -167,19 +169,17 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                   {(Object.keys(CAMPOS) as CampoExcel[]).filter((c) => c !== 'apellido' || mapeo.apellido !== undefined || archivo.encabezado < 0).map((c) => (
                     <Campo key={c} etiqueta={CAMPOS[c] + (OBLIGATORIOS.includes(c) ? ' *' : '')}>
                       {(id) => (
-                        <select
-                          id={id} value={mapeo[c] ?? ''} disabled={importar.isPending}
-                          onChange={(e) => {
+                        <Selector
+                          id={id} valor={String(mapeo[c] ?? '')} disabled={importar.isPending} error={faltan.includes(c) ? 'Elegí la columna' : undefined}
+                          opciones={[{ valor: '', texto: 'No está' }, ...Array.from({ length: columnas }, (_, i) => ({ valor: String(i), texto: titulo(i) }))]}
+                          alCambiar={(v) => {
                             const m = { ...mapeo }
-                            if (e.target.value === '') delete m[c]
-                            else m[c] = Number(e.target.value)
+                            if (v === '') delete m[c]
+                            else m[c] = Number(v)
                             setMapeo(m)
                             void simular(archivo, m, porNoche)
                           }}
-                        >
-                          <option value="">No está</option>
-                          {Array.from({ length: columnas }, (_, i) => <option key={i} value={i}>{titulo(i)}</option>)}
-                        </select>
+                        />
                       )}
                     </Campo>
                   ))}

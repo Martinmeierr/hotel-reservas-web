@@ -5,6 +5,7 @@ import type { Habitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { leerPesos, miles } from '../lib/plata.ts'
 import { CrearTipo } from './Tipos.tsx'
 
@@ -20,7 +21,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
   const [nuevo, setNuevo] = useState<string | null>(null)
   const [creando, setCreando] = useState(false)
   const campoNuevo = useRef<HTMLInputElement>(null)
-  const selector = useRef<HTMLSelectElement>(null)
+  const selector = useRef<HTMLElement>(null)
   const abierto = nuevo !== null
   const antes = useRef(abierto)
   useEffect(() => {
@@ -65,10 +66,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
             <Campo ancho etiqueta="Tipo">
               {(id) => (
                 <div className="con-boton">
-                  <select ref={selector} id={id} value={tipo} onChange={(e) => setTipo(e.target.value)}>
-                    {!nombres.includes(tipo) && <option value={tipo}>{tipo}</option>}
-                    {nombres.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
+                  <Selector ref={selector} id={id} valor={tipo} alCambiar={(t) => { setTipo(t); setAviso('') }} opciones={[...(nombres.includes(tipo) ? [] : [tipo]), ...nombres].map((t) => ({ valor: t, texto: t }))} />
                   {!abierto && <button type="button" className="btn" onClick={() => setNuevo('')}>Crear un tipo</button>}
                 </div>
               )}

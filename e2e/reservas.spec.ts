@@ -1,4 +1,4 @@
-import { abrirReserva, aviso, cerrarComprobante, comprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { abrirReserva, aviso, cerrarComprobante, comprobante, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', async ({ page, api }) => {
   await api.vaciar('1')
@@ -12,7 +12,7 @@ test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', as
   // La salida se acomoda sola a la noche siguiente.
   await expect(d.getByLabel('Salida', { exact: true })).toHaveValue(api.dia(21))
   await d.getByLabel('Salida', { exact: true }).fill(api.dia(23))
-  await habitacionAlta(page).selectOption('1')
+  await elegir(habitacionAlta(page), hab('1'))
   await expect(d.getByLabel('Monto total ($)')).toHaveValue('144.000')
   await d.getByLabel('Nombre', { exact: true }).fill(nombre)
   await d.getByLabel('Teléfono').fill('+54 11 5555-0142')
@@ -20,12 +20,12 @@ test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', as
   await expect(d.getByText('La seña no puede ser mayor que el monto total.')).toBeVisible()
   await expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()
   await d.getByLabel('Seña recibida ($)').fill('40000')
-  await d.getByLabel('Medio de la seña').selectOption('transferencia')
-  await d.getByLabel('Por dónde llegó').selectOption('plataforma')
+  await elegir(d.getByLabel('Medio de la seña'), 'Transferencia')
+  await elegir(d.getByLabel('Por dónde llegó'), 'Plataforma')
   await d.getByLabel('Código externo').fill('9613')
   await d.getByLabel('Notas').fill('Llega de noche')
-  await d.getByLabel('Desayuno', { exact: true }).selectOption('Sí')
-  await d.getByLabel('Estacionamiento').selectOption('Auto')
+  await elegir(d.getByLabel('Desayuno', { exact: true }), 'Sí')
+  await elegir(d.getByLabel('Estacionamiento'), 'Auto')
   await expect(d.getByRole('status')).toContainText(/Habitación 1 libre\. 3 noches.*Saldo a cobrar: \$\s104\.000/)
   await d.getByRole('button', { name: 'Guardar reserva' }).click()
   await aviso(page, 'Reserva guardada: habitación 1, 3 noches')
@@ -44,8 +44,8 @@ test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', as
   await d.getByLabel('Salida', { exact: true }).fill(api.dia(22))
   await d.getByLabel('Monto total ($)').fill('96.000')
   await d.getByLabel('Notas').fill('')
-  await d.getByLabel('Desayuno', { exact: true }).selectOption('No')
-  await d.getByLabel('Estacionamiento').selectOption('Camioneta')
+  await elegir(d.getByLabel('Desayuno', { exact: true }), 'No')
+  await elegir(d.getByLabel('Estacionamiento'), 'Camioneta')
   await d.getByRole('button', { name: 'Guardar reserva' }).click()
   await expect(d.getByText('2 noches')).toBeVisible()
   await expect(d.getByText('Llega de noche')).toHaveCount(0)
@@ -63,7 +63,7 @@ test('alta completa con tarifa sugerida, edición, búsqueda y cancelación', as
   await page.keyboard.press('Escape')
   await expect(d).toHaveCount(0)
   await expect(page.getByText('No hay reservas con ese filtro.')).toBeVisible()
-  await page.getByLabel('Filtrar por estado').selectOption('cancelada')
+  await elegir(page.getByLabel('Filtrar por estado'), 'Canceladas')
   await expect(page.getByRole('row').filter({ hasText: nombre })).toContainText('Cancelada')
 })
 
@@ -74,12 +74,14 @@ test('una habitación ocupada no se puede elegir y dice por quién', async ({ pa
   await page.goto('/')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(32))
-  const opcion = habitacionAlta(page).locator('option[value="2"]')
-  await expect(opcion).toHaveText(new RegExp(`ocupada: ${nombre}`))
-  await expect(opcion).toBeDisabled()
+  await conLaLista(habitacionAlta(page), async (lista) => {
+    const opcion = lista.getByRole('option', { name: hab('2') })
+    await expect(opcion).toContainText(`Ocupada: ${nombre}`)
+    await expect(opcion).toBeDisabled()
+  })
   // El día que el otro se va ya se puede entrar (R2).
   await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(33))
-  await expect(opcion).toBeEnabled()
+  await conLaLista(habitacionAlta(page), (lista) => expect(lista.getByRole('option', { name: hab('2') })).toBeEnabled())
 })
 
 test('dos personas a la vez: la segunda ve el choque y no pierde lo cargado', async ({ page, api, permitidos }) => {
@@ -91,7 +93,7 @@ test('dos personas a la vez: la segunda ve el choque y no pierde lo cargado', as
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   const d = dialogo(page)
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(10))
-  await habitacionAlta(page).selectOption('3')
+  await elegir(habitacionAlta(page), hab('3'))
   await d.getByLabel('Nombre', { exact: true }).fill(segunda)
   await d.getByLabel('Monto total ($)').fill('70.000')
   await expect(d.getByRole('status')).toContainText('Habitación 3 libre.')
@@ -117,7 +119,7 @@ test('doble toque en guardar carga una sola reserva', async ({ page, api }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(15))
-  await habitacionAlta(page).selectOption('4')
+  await elegir(habitacionAlta(page), hab('4'))
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill(nombre)
   await dialogo(page).getByLabel('Monto total ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).dblclick()
@@ -149,7 +151,7 @@ test('mientras guarda, ni insistir con Escape cierra el diálogo', async ({ page
   await page.goto('/')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   const d = dialogo(page)
-  await habitacionAlta(page).selectOption('32')
+  await elegir(habitacionAlta(page), hab('32'))
   await d.getByLabel('Nombre', { exact: true }).fill(nombre)
   await d.getByLabel('Monto total ($)').fill('1000')
   await d.getByRole('button', { name: 'Guardar reserva' }).click()

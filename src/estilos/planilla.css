@@ -1,8 +1,7 @@
 .hoja { display: contents; }
 .pl-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .rf { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
-.rf input { background: var(--side); border: 1.5px solid transparent; border-radius: 10px; padding: 5px 10px; min-height: 36px; font-size: 14px; color: var(--ink); }
-.rf input:focus { border-color: var(--accent); outline: 0; }
+.rf input { padding-block: 5px; min-height: 36px; font-size: 14px; color: var(--ink); }
 .rinfo { font-size: 13px; color: var(--muted); }
 .rinfo b { color: var(--ink); font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-left: auto; }

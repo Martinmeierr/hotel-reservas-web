@@ -1,4 +1,4 @@
-import { aviso, cerrarComprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { aviso, cerrarComprobante, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
 test('ninguna pantalla desborda a lo ancho', async ({ page, api }) => {
   await api.vaciar('135')
@@ -28,7 +28,7 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   const nombre = unico('Desde El Celular')
   await page.goto('/')
   await page.getByRole('button', { name: 'Nueva reserva' }).tap()
-  await habitacionAlta(page).selectOption('34')
+  await elegir(habitacionAlta(page), hab('34'))
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill(nombre)
   await dialogo(page).getByLabel('Monto total ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
@@ -87,11 +87,11 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   const muestra = async (n: string) => { if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-${n}.png` }) }
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(130))
   await d.getByLabel('Salida', { exact: true }).fill(api.dia(132))
-  await habitacionAlta(page).selectOption('33')
+  await elegir(habitacionAlta(page), hab('33'))
   await d.getByRole('button', { name: 'Agregar otra habitación' }).click()
-  await d.getByLabel('Habitación 2', { exact: true }).selectOption('34')
-  await d.getByLabel('Designar como', { exact: true }).selectOption(doble.nombre)
-  await d.getByLabel('Designar la habitación 2 como').selectOption(triple.nombre)
+  await elegir(d.getByLabel('Habitación 2', { exact: true }), hab('34'))
+  await elegir(d.getByLabel('Designar como', { exact: true }), new RegExp(`^${doble.nombre} · `))
+  await elegir(d.getByLabel('Designar la habitación 2 como'), new RegExp(`^${triple.nombre} · `))
   await expect(d.getByLabel('Pax', { exact: true })).toHaveValue('5')
   await entra()
   await muestra('alta')
@@ -131,4 +131,22 @@ test('la planilla en el celular: los controles entran y la grilla se desplaza so
     }
     if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-${colorScheme}.png`, fullPage: true })
   }
+})
+
+test('celular: los selectores abren el desplegable del teléfono, con el campo cerrado igual al del sistema', async ({ page, api }) => {
+  await api.vaciar('35')
+  await api.reservar({ habitacion: '35', nombre: 'Laura Núñez', entrada: api.dia(410), salida: api.dia(413) }).catch(() => undefined)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Nueva reserva' }).tap()
+  await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(410))
+  const campo = habitacionAlta(page)
+  await expect(campo.locator('option', { hasText: '(ocupada: Laura Núñez)' })).toBeDisabled()
+  expect(await campo.evaluate((e) => e.tagName)).toBe('SELECT')
+  await expect(campo).toHaveCSS('height', '44px')
+  await expect(campo).toHaveCSS('font-size', '16px')
+  await expect(campo).toHaveCSS('padding-left', '14px')
+  await expect(campo).toHaveCSS('appearance', 'none')
+  await expect(campo).toHaveCSS('border-top-style', 'solid')
+  await expect(campo).toHaveText(/Elegir habitación…/)
+  if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-selectores.png` })
 })

@@ -10,6 +10,8 @@
   --f: 'Poppins', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   /* Cuánto del color queda en un fondo con texto blanco encima. */
   --lleno: 90%;
+  /* Contorno de campos y selectores (3 a 1 contra el panel) y fondo de las listas flotantes. */
+  --field-line: #858ca0; --pop: #fff; --sombra: rgb(0 0 0 / 0.16);
   color-scheme: light;
 }
 :root.tema-oscuro {
@@ -20,6 +22,7 @@
   --accent: #4d8dff; --accent-soft: #243656; --teal: #2fd3ae; --btn: #fff; --btn-ink: #111;
   --dep: #ff9d2e; --dirty: #f2625c; --ok: #5cc467; --block: #c873d9;
   --res: #8f97f0; --res-tinte: 24%;
+  --field-line: #6e7486; --pop: #272a33; --sombra: rgb(0 0 0 / 0.5);
 }
 * { box-sizing: border-box; }
 html, body, #raiz { margin: 0; height: 100%; }

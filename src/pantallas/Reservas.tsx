@@ -3,6 +3,7 @@ import { mensajeDe } from '../api/cliente.ts'
 import { exportar, useReservas } from '../api/consultas.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Circulo, Datos, Pastilla, PastillaEstado, Titulo } from '../componentes/Partes.tsx'
+import { Selector } from '../componentes/Selector.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { cargar } from '../lib/cargar.ts'
 import { descargar } from '../lib/descargar.ts'
@@ -56,9 +57,7 @@ export function Reservas({ hoy }: { hoy: string }) {
       </Titulo>
       <div className="filters">
         <input type="search" placeholder="Buscar por nombre, teléfono o habitación" aria-label="Buscar reservas" value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <select aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
-          {FILTROS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-        </select>
+        <Selector aria-label="Filtrar por estado" valor={estado} alCambiar={setEstado} opciones={FILTROS.map(([valor, texto]) => ({ valor, texto }))} />
       </div>
       <Datos de={consulta}>
         {({ reservas }) => (

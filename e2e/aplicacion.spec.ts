@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { larga } from '../src/lib/fechas.ts'
-import { dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
 const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']
 
@@ -94,8 +94,8 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Nueva reserva' }).click()
     await revisar('alta')
     await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(220))
-    await habitacionAlta(page).selectOption(habitacion)
-    await dialogo(page).getByLabel('Designar como', { exact: true }).selectOption(tipo)
+    await elegir(habitacionAlta(page), hab(habitacion))
+    await elegir(dialogo(page).getByLabel('Designar como', { exact: true }), new RegExp(`^${tipo} · `))
     await dialogo(page).getByRole('button', { name: 'Agregar otra habitación' }).click()
     await revisar('alta con designación')
     if (process.env.MUESTRAS) await dialogo(page).screenshot({ path: `${process.env.MUESTRAS}/alta-${tema}.png` })

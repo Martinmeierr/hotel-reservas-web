@@ -15,6 +15,28 @@ export async function cerrarComprobante(t: { usuario: ReturnType<typeof userEven
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 }
 
+type Usuario = ReturnType<typeof userEvent.setup>
+
+/** Abre el selector y elige por el texto que se lee. */
+export async function elegir(usuario: Usuario, campo: HTMLElement, texto: string | RegExp) {
+  await usuario.click(campo)
+  await usuario.click(within(await screen.findByRole('listbox')).getByRole('option', { name: texto }))
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+}
+
+/** Con la lista abierta: lo que se compruebe de las opciones, y se cierra sin elegir. */
+export async function conLaLista<T>(usuario: Usuario, campo: HTMLElement, mirar: (opciones: HTMLElement[]) => T): Promise<T> {
+  await usuario.click(campo)
+  const lista = await screen.findByRole('listbox')
+  const r = mirar(within(lista).getAllByRole('option'))
+  await usuario.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+  return r
+}
+
+/** La habitación por su número, en la lista de opciones. */
+export const hab = (n: string) => new RegExp(`^${n} · `)
+
 interface Interceptado { estado: number; cuerpo?: unknown }
 
 /** La aplicación entera contra la API simulada, sin red. */
