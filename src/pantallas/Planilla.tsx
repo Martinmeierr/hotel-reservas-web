@@ -1,19 +1,22 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { usePlanilla } from '../api/consultas.ts'
 import type { Barra, Planilla as DatosPlanilla } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { CampoFecha } from '../componentes/CampoFecha.tsx'
 import { Datos, Titulo, variables } from '../componentes/Partes.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
-import { diaSemana, diasDelMes, esMes, letraDia, mesDe, nombreMes, sumarDias, sumarMeses } from '../lib/fechas.ts'
-import { columnaDe, posicionBarra } from '../lib/planilla.ts'
-import { irA } from '../lib/rutas.ts'
+import { diaSemana, diasEntre, letraDia, numerica, sumarDias } from '../lib/fechas.ts'
+import { atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
+import { irA, leerRuta } from '../lib/rutas.ts'
+import { plural } from '../lib/texto.ts'
 import { tituloBarra } from '../lib/textos.ts'
 
 const ANCHO_DIA = 34
 
-function BarraEstadia({ b, mes }: { b: Barra; mes: string }) {
+function BarraEstadia({ b, desde, dias }: { b: Barra; desde: string; dias: number }) {
   const { abrir } = useDialogos()
-  const p = posicionBarra(mes, b.entrada, b.salida)
+  const p = posicionBarra(desde, dias, b.entrada, b.salida)
   if (!p) return null
   const id = b.reserva_id
   return (
@@ -30,77 +33,159 @@ function BarraEstadia({ b, mes }: { b: Barra; mes: string }) {
   )
 }
 
-function Grilla({ p, viejo }: { p: DatosPlanilla; viejo: boolean }) {
+/** Los `dias` seguidos desde `desde`. La de la pantalla los lleva todos; impresa, una por hoja. */
+function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: number }) {
   const { abrir } = useDialogos()
-  const marco = useRef<HTMLDivElement>(null)
-  const { mes, hoy } = p
-  const dias = Array.from({ length: diasDelMes(mes) }, (_, i) => sumarDias(`${mes}-01`, i))
-  const columnaHoy = mesDe(hoy) === mes ? Number(hoy.slice(8)) - 1 : -1
-
-  // Al abrir un mes, deja hoy a la vista con un par de días antes.
-  useEffect(() => {
-    if (marco.current) marco.current.scrollLeft = Math.max(0, (columnaHoy - 2) * ANCHO_DIA)
-  }, [mes, columnaHoy])
-
+  const meses = mesesDe(desde, dias)
+  const cortes = meses.slice(1).map((m) => m.inicio)
+  const columnas = Array.from({ length: dias }, (_, i) => sumarDias(desde, i))
+  const clase = (d: string, i: number, base: string) => [base, d === p.hoy && 'hoy', cortes.includes(i) && 'corte'].filter(Boolean).join(' ')
   return (
-    <div className={viejo ? 'pl-wrap viejo' : 'pl-wrap'} ref={marco} tabIndex={0} role="region" aria-label={`Planilla de ${nombreMes(mes)}`}>
-      <div className="pl" style={variables({ '--dias': dias.length })}>
-        <div className="pl-head">
-          <div className="pl-lab">Hab.</div>
-          {dias.map((d, i) => <div key={d} className={i === columnaHoy ? 'c hoy' : 'c'}>{i + 1}<small>{letraDia(d)}</small></div>)}
-        </div>
-        <div className="pl-cols" aria-hidden="true">
-          {dias.map((d, i) => {
-            const finde = diaSemana(d) % 6 === 0
-            return (i === columnaHoy || finde) && <i key={d} className={i === columnaHoy ? 'hoy' : 'we'} style={variables({ '--i': i })} />
-          })}
-        </div>
-        {p.habitaciones.map((h) => (
-          <div key={h.numero} className={h.activa ? 'pl-row' : 'pl-row fuera'} data-habitacion={h.numero}>
-            <div className="pl-lab" title={h.activa ? h.tipo : `${h.tipo}, fuera de servicio`}>{h.numero}</div>
-            {/* Atajo con el mouse: con teclado se llega por «Nueva reserva». */}
-            <div
-              className="pl-track"
-              onClick={(e) => {
-                if (e.target !== e.currentTarget) return
-                if (!h.activa) {
-                  avisar(`La ${h.numero} está fuera de servicio`)
-                  return
-                }
-                const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-                abrir({ tipo: 'alta', habitacion: h.numero, entrada: sumarDias(`${mes}-01`, columnaDe(x, ANCHO_DIA, mes)) })
-              }}
-            >
-              {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} mes={mes} />)}
-            </div>
+    <div className="pl" style={variables({ '--dias': dias })}>
+      <div className="pl-head">
+        <div className="pl-lab">Hab.</div>
+        <div>
+          <div className="pl-meses">
+            {meses.map((m, i) => <div key={m.mes} className={i ? 'm corte' : 'm'} style={variables({ '--n': m.dias })}>{m.nombre && <span>{m.nombre}</span>}</div>)}
           </div>
-        ))}
+          <div className="pl-dias">
+            {columnas.map((d, i) => <div key={d} className={clase(d, i, 'c')}>{Number(d.slice(8))}<small>{letraDia(d)}</small></div>)}
+          </div>
+        </div>
       </div>
+      <div className="pl-cols" aria-hidden="true">
+        {columnas.map((d, i) => (d === p.hoy || diaSemana(d) % 6 === 0) && <i key={d} className={d === p.hoy ? 'hoy' : 'we'} style={variables({ '--i': i })} />)}
+        {cortes.map((i) => <i key={i} className="mb" style={variables({ '--i': i })} />)}
+      </div>
+      {p.habitaciones.map((h) => (
+        <div key={h.numero} className={h.activa ? 'pl-row' : 'pl-row fuera'} data-habitacion={h.numero}>
+          <div className="pl-lab" title={h.activa ? h.tipo : `${h.tipo}, fuera de servicio`}>{h.numero}</div>
+          {/* Atajo con el mouse: con teclado se llega por «Nueva reserva». */}
+          <div
+            className="pl-track"
+            onClick={(e) => {
+              if (e.target !== e.currentTarget) return
+              if (!h.activa) {
+                avisar(`La ${h.numero} está fuera de servicio`)
+                return
+              }
+              const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+              abrir({ tipo: 'alta', habitacion: h.numero, entrada: sumarDias(desde, columnaDe(x, ANCHO_DIA, dias)) })
+            }}
+          >
+            {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} desde={desde} dias={dias} />)}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
 
+/** Verdadero sólo mientras se arma la impresión, también con Ctrl+P: así la grilla en hojas no existe el resto del tiempo. */
+function useImprimiendo(): boolean {
+  const [imprimiendo, setImprimiendo] = useState(false)
+  useEffect(() => {
+    // El navegador toma la página apenas vuelve del evento: no puede esperar al próximo dibujo.
+    const poner = (v: boolean) => flushSync(() => setImprimiendo(v))
+    const [antes, despues] = [() => poner(true), () => poner(false)]
+    const medio = typeof matchMedia === 'function' ? matchMedia('print') : null
+    const cambio = (e: MediaQueryListEvent) => poner(e.matches)
+    addEventListener('beforeprint', antes)
+    addEventListener('afterprint', despues)
+    medio?.addEventListener('change', cambio)
+    return () => {
+      removeEventListener('beforeprint', antes)
+      removeEventListener('afterprint', despues)
+      medio?.removeEventListener('change', cambio)
+    }
+  }, [])
+  return imprimiendo
+}
+
+const Leyenda = () => (
+  <div className="legend">
+    {(['Reservada', 'Alojado', 'Finalizada', 'Bloqueo'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
+  </div>
+)
+
+/** Ancho útil de la hoja menos la columna de habitaciones y los bordes, en milímetros. */
+const UTIL = 269
+const ANCHO_MAX = 12
+
+function Impresa({ p }: { p: DatosPlanilla }) {
+  const hojas = hojasDeImpresion(p)
+  const ancho = Math.min(ANCHO_MAX, Math.floor((UTIL * 100) / Math.max(...hojas.map((h) => h.dias))) / 100)
+  return hojas.map((h, i) => (
+    <div key={h.desde} className="pl-hoja" style={variables({ '--w-hoja': `${ancho}mm` })}>
+      <div className="pl-titulo">
+        <b>Planilla del {numerica(p.desde)} al {numerica(p.hasta)}</b>
+        {hojas.length > 1 && <span>Hoja {i + 1} de {hojas.length}</span>}
+        <Leyenda />
+      </div>
+      <Grilla p={p} desde={h.desde} dias={h.dias} />
+    </div>
+  ))
+}
+
 export function Planilla({ params, hoy }: { params: URLSearchParams; hoy: string }) {
-  const pedido = params.get('mes') ?? ''
-  const mes = esMes(pedido) && pedido >= '2000-01' && pedido < '2100-01' ? pedido : mesDe(hoy)
-  const consulta = usePlanilla(mes)
-  const ir = (m: string) => irA(`planilla?mes=${m}`)
+  const rango = leerRango(params, hoy)
+  const consulta = usePlanilla(rango.desde, rango.hasta)
+  const imprimiendo = useImprimiendo()
+  const marco = useRef<HTMLDivElement>(null)
+  /** El último rango dibujado: el desplazamiento se mueve sólo cuando cambia, no con cada refresco. */
+  const visto = useRef('')
+  const dibujada = consulta.data
+  useLayoutEffect(() => {
+    if (!dibujada || !marco.current) return
+    const { desde, hasta, hoy: dia } = dibujada
+    const clave = `${desde}/${hasta}`
+    if (visto.current === clave) return
+    // Al abrir, hoy a la vista con un par de días antes. Al cambiar de rango, desde el principio.
+    const antesDeHoy = dia <= hasta ? Math.max(0, diasEntre(desde, dia) - 2) : 0
+    marco.current.scrollLeft = visto.current ? 0 : antesDeHoy * ANCHO_DIA
+    visto.current = clave
+  }, [dibujada])
+
+  /** El de la dirección en este momento: al tocar un botón, el campo que se deja pudo haberlo cambiado recién. */
+  const actual = () => leerRango(leerRuta(location.hash).params, hoy)
+  function ir(r: Rango) {
+    const antes = actual()
+    irA(`planilla?desde=${r.desde}&hasta=${r.hasta}`)
+    if (r.desde === antes.desde && r.hasta === antes.hasta) marco.current?.scrollTo({ left: 0 })
+  }
+  function cambiar({ rango: r, aviso }: ReturnType<typeof cambiarDesde>) {
+    ir(r)
+    if (aviso) avisar(aviso)
+  }
+  const puede = (dias: number) => correr(rango, dias).desde !== rango.desde
+
   return (
     <div className="hoja">
-      <Titulo titulo="Planilla" botones={<button type="button" className="btn" onClick={() => window.print()}>Imprimir el mes</button>}>
-        La misma grilla del papel: una fila por habitación, una columna por día. Cada barra va del mediodía de entrada al mediodía de salida, por eso un recambio en el día se ve como dos barras que se tocan.
+      <Titulo titulo="Planilla" botones={<button type="button" className="btn" disabled={!consulta.data || consulta.isPlaceholderData} onClick={() => window.print()}>Imprimir el rango</button>}>
+        Elegí desde y hasta. La grilla es continua: una estadía que empieza en un mes y termina en el siguiente se ve entera, sin cortes.
       </Titulo>
-      <div className="pl-bar">
-        <button type="button" className="btn sm no-imprimir" aria-label="Mes anterior" onClick={() => ir(sumarMeses(mes, -1))}>‹ Anterior</button>
-        <h2 aria-live="polite">{nombreMes(mes)}</h2>
-        <button type="button" className="btn sm no-imprimir" aria-label="Mes siguiente" onClick={() => ir(sumarMeses(mes, 1))}>Siguiente ›</button>
-        <button type="button" className="btn sm no-imprimir" onClick={() => ir(mesDe(hoy))}>Hoy</button>
-        <div className="legend">
-          {(['Reservada', 'Alojado', 'Finalizada', 'Bloqueo'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
-        </div>
+      <div className="pl-bar no-imprimir">
+        <button type="button" className="btn sm" aria-label="Retroceder 7 días" disabled={!puede(-7)} onClick={() => ir(correr(actual(), -7))}>‹ 7 días</button>
+        <CampoFecha etiqueta="Desde" valor={rango.desde} alCambiar={(f) => cambiar(cambiarDesde(actual(), f))} />
+        <CampoFecha etiqueta="Hasta" valor={rango.hasta} alCambiar={(f) => cambiar(cambiarHasta(actual(), f))} />
+        <button type="button" className="btn sm" aria-label="Avanzar 7 días" disabled={!puede(7)} onClick={() => ir(correr(actual(), 7))}>7 días ›</button>
+        <span className="rinfo" aria-live="polite"><b>{plural(largo(rango), 'día')}</b> · {describirRango(rango)}</span>
       </div>
-      <Datos de={consulta}>{(p) => <Grilla p={p} viejo={consulta.isPlaceholderData} />}</Datos>
-      <p className="hint no-imprimir">Tocá un casillero vacío para cargar una reserva en esa habitación y ese día. Tocá una barra para ver la reserva.</p>
+      <div className="pl-bar no-imprimir">
+        {atajos(hoy).map((a) => <button key={a.nombre} type="button" className="btn sm" onClick={() => ir(a.rango)}>{a.nombre}</button>)}
+        <Leyenda />
+      </div>
+      <Datos de={consulta}>
+        {(p) => (
+          <>
+            <div className={consulta.isPlaceholderData ? 'pl-wrap viejo' : 'pl-wrap'} ref={marco} tabIndex={0} role="region" aria-label={`Planilla del ${describirRango(p)}`}>
+              <Grilla p={p} desde={p.desde} dias={largo(p)} />
+            </div>
+            {imprimiendo && <Impresa p={p} />}
+          </>
+        )}
+      </Datos>
+      <p className="hint no-imprimir">Tocá un casillero vacío para cargar una reserva en esa habitación y ese día. Tocá una barra para ver la reserva. La línea vertical marca el cambio de mes.</p>
     </div>
   )
 }

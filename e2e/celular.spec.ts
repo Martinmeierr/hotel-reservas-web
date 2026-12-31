@@ -109,3 +109,21 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   await d.getByText('Reservadas juntas').scrollIntoViewIfNeeded()
   await muestra('detalle-grupo')
 })
+
+test('la planilla en el celular: los controles entran y la grilla se desplaza sola', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.goto('/#/planilla?desde=2027-01-20&hasta=2027-03-20')
+    await expect(page.locator('.pl-row')).toHaveCount(45)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    const m = page.getByRole('region', { name: /^Planilla del/ })
+    expect(await m.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
+    // iOS agranda la pantalla al enfocar un campo con letra de menos de 16 px.
+    for (const c of ['Desde', 'Hasta']) {
+      const campo = page.getByLabel(c, { exact: true })
+      expect(await campo.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
+      expect((await campo.boundingBox())?.height).toBeGreaterThanOrEqual(40)
+    }
+    if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-${colorScheme}.png`, fullPage: true })
+  }
+})

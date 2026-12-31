@@ -1,4 +1,3 @@
-import { mesDe } from '../src/lib/fechas.ts'
 import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
 test('editar tipo, capacidad y tarifa', async ({ page, api, tipoUnico }) => {
@@ -72,7 +71,7 @@ test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page,
   await expect(habitacionAlta(page).locator('option[value="25"]')).toHaveText(new RegExp(`bloqueada: ${motivo}`))
   await page.keyboard.press('Escape')
 
-  await page.goto(`/#/planilla?mes=${mesDe(api.dia(1))}`)
+  await page.goto('/#/planilla')
   await page.getByRole('button', { name: new RegExp(`^${motivo}`) }).click()
   await expect(d.getByText(motivo)).toBeVisible()
   await d.getByRole('button', { name: 'Quitar bloqueo' }).click()

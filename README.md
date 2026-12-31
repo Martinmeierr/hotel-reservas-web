@@ -1,6 +1,6 @@
 # Hotel · Reservas (web)
 
-Interfaz del sistema interno de reservas: tablero del día, planilla mensual, reservas, limpieza, cobros y habitaciones. React + TypeScript + Vite, sin servidor propio: habla con la API por HTTP.
+Interfaz del sistema interno de reservas: tablero del día, planilla continua por rango de fechas, reservas, limpieza, cobros y habitaciones. React + TypeScript + Vite, sin servidor propio: habla con la API por HTTP.
 
 ## Correrlo
 
@@ -28,7 +28,7 @@ npm run simulado -- --semilla
 | `npm run e2e:simulado` | Los mismos flujos contra el servidor simulado |
 | `node e2e/capturas.ts <url> <carpeta>` | Pantallazos de todas las pantallas |
 
-La primera vez: `npx playwright install chromium`. Los e2e del comprobante leen los PDF con poppler (`brew install poppler`); con `MUESTRAS=carpeta` dejan ahí las capturas y los PDF.
+La primera vez: `npx playwright install chromium webkit`. Los e2e del comprobante leen los PDF con poppler (`brew install poppler`); con `MUESTRAS=carpeta` dejan ahí las capturas y los PDF.
 
 ## Publicarlo
 

@@ -36,6 +36,8 @@ export default defineConfig({
     { name: 'preparar', testMatch: 'preparar.setup.ts' },
     { name: 'escritorio', testIgnore: ['celular.spec.ts', 'acceso.spec.ts'], use: { ...pagina, ...conSesion }, dependencies: ['preparar'] },
     { name: 'celular', testMatch: 'celular.spec.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...conSesion }, dependencies: ['preparar'] },
+    // Cómo se escribe una fecha depende del navegador. Sólo en Mac: el WebKit de Linux no trae el mismo campo que Safari.
+    ...(process.platform === 'darwin' ? [{ name: 'webkit', testMatch: 'planilla.spec.ts', grep: /@webkit/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 }, ...conSesion }, dependencies: ['preparar'] }] : []),
     // Cambia la contraseña y bloquea el ingreso: va al final para no molestar al resto.
     { name: 'acceso', testMatch: 'acceso.spec.ts', use: { ...pagina, ...conSesion }, dependencies: ['escritorio', 'celular'] },
   ],

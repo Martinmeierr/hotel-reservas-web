@@ -37,8 +37,12 @@ export const useTablero = () =>
 export const useLimpieza = () =>
   useQuery({ queryKey: ['limpieza'], queryFn: ({ signal }) => pedir<{ hoy: string; tareas: Tarea[] }>('GET', '/api/limpieza', { signal }), refetchInterval: MEDIO_MINUTO })
 
-export const usePlanilla = (mes: string) =>
-  useQuery({ queryKey: ['planilla', mes], queryFn: ({ signal }) => pedir<Planilla>('GET', `/api/planilla${consulta({ mes })}`, { signal }), placeholderData: keepPreviousData })
+export const usePlanilla = (desde: string, hasta: string) =>
+  useQuery({
+    queryKey: ['planilla', desde, hasta],
+    queryFn: ({ signal }) => pedir<Planilla>('GET', `/api/planilla${consulta({ desde, hasta })}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
 
 export const useReservas = (q: string, estado: string) =>
   useQuery({

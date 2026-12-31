@@ -93,7 +93,8 @@ export interface Barra {
   nombre: string
   estado: Estado | 'bloqueo'
 }
-export interface Planilla { hoy: string; mes: string; habitaciones: { numero: string; tipo: string; activa: boolean }[]; barras: Barra[] }
+/** `hasta` es el último día que se ve. */
+export interface Planilla { hoy: string; desde: string; hasta: string; habitaciones: { numero: string; tipo: string; activa: boolean }[]; barras: Barra[] }
 
 export interface Tablero {
   fecha: string

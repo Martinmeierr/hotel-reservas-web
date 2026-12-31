@@ -5,7 +5,7 @@
 import type {
   Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea, TipoHabitacion,
 } from '../../src/api/tipos.ts'
-import { diasEntre, esFecha, mesDe, sumarDias, sumarMeses } from '../../src/lib/fechas.ts'
+import { diasDelMes, diasEntre, esFecha, esMes, mesDe, sumarDias } from '../../src/lib/fechas.ts'
 
 const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
 
@@ -457,11 +457,18 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       }
       case 'GET tablero': return ok(tablero())
       case 'GET planilla': {
-        const mes = q.get('mes') ?? mesDe(hoy())
-        const [a, b] = [`${mes}-01`, `${sumarMeses(mes, 1)}-01`]
+        const [mes, d, h] = ['mes', 'desde', 'hasta'].map((k) => q.get(k) || null) as [string | null, string | null, string | null]
+        const mal = (m: string) => no(400, 'dato_invalido', m)
+        if (mes !== null && (d !== null || h !== null)) mal('Pedí la planilla por mes o por desde y hasta, no las dos cosas.')
+        if (mes !== null && !esMes(mes)) mal('El mes tiene que ser AAAA-MM.')
+        if ((d === null) !== (h === null)) mal('Faltan las dos fechas: desde y hasta.')
+        const [a, b] = mes !== null ? [`${mes}-01`, `${mes}-${diasDelMes(mes)}`] : [d ?? sumarDias(hoy(), -3), h ?? sumarDias(hoy(), 38)]
+        if (![a, b].every((x) => esFecha(x) && x >= '2000-01-01' && x <= '2100-01-01')) mal('Revisá las fechas.')
+        if (b < a) mal('Hasta no puede ser anterior a desde.')
+        if (diasEntre(a, b) >= 120) mal('La planilla muestra hasta 120 días.')
         return ok({
-          hoy: hoy(), mes, habitaciones: habitaciones.map(({ numero, tipo, activa }) => ({ numero, tipo, activa })),
-          barras: tramos.filter((t) => t.activo && t.entrada < b && t.salida >= a).map((t) => ({
+          hoy: hoy(), desde: a, hasta: b, ...(mes !== null && { mes }), habitaciones: habitaciones.map(({ numero, tipo, activa }) => ({ numero, tipo, activa })),
+          barras: tramos.filter((t) => t.activo && t.entrada <= b && t.salida >= a).map((t) => ({
             tramo_id: t.id, reserva_id: t.reserva_id, habitacion: t.habitacion, entrada: t.entrada, salida: t.salida,
             nombre: t.motivo ?? completo(res(t.reserva_id ?? 0)), estado: t.reserva_id ? res(t.reserva_id).estado : 'bloqueo',
           })),
