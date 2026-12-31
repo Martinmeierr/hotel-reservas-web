@@ -1,11 +1,11 @@
 import type { Barra, Choque, Estacionamiento, Estado, EstadoHab, Medio, Origen, Reserva } from '../api/tipos.ts'
 import { corta } from './fechas.ts'
 
-export type Tono = 'arr' | 'dep' | 'dirty' | 'ok' | 'acc' | 'block' | 'muted'
+export type Tono = 'res' | 'aloj' | 'entra' | 'dep' | 'dirty' | 'ok' | 'acc' | 'block' | 'muted'
 
 export const ESTADOS: Record<Estado | 'bloqueo', [texto: string, tono: Tono]> = {
-  reservada: ['Reservada', 'arr'],
-  alojado: ['Alojado', 'acc'],
+  reservada: ['Reservada', 'res'],
+  alojado: ['Alojado', 'aloj'],
   finalizada: ['Finalizada', 'muted'],
   cancelada: ['Cancelada', 'dirty'],
   no_show: ['No se presentó', 'dep'],
@@ -18,9 +18,9 @@ export const ESTADOS_HAB: Record<EstadoHab, [texto: string, tono: Tono]> = {
   sale_hoy: ['Sale hoy', 'dep'],
   recambio: ['Recambio hoy', 'dep'],
   para_limpiar: ['Para limpiar', 'dirty'],
-  entra_hoy: ['Entra hoy', 'arr'],
-  ocupada: ['Ocupada', 'acc'],
-  libre: ['Libre', 'ok'],
+  entra_hoy: ['Entra hoy', 'entra'],
+  ocupada: ['Ocupada', 'aloj'],
+  libre: ['Libre', 'muted'],
 }
 
 export const MEDIOS: [Medio, string][] = [
@@ -51,5 +51,5 @@ export function textoChoque(c: Choque): string {
   return `La ${c.habitacion} ya está ${c.reserva_id === null ? 'bloqueada' : 'tomada'} del ${corta(c.entrada)} al ${corta(c.salida)} (${c.nombre}).`
 }
 
-export const tituloBarra = (b: Barra): string =>
-  `${b.nombre}, ${ESTADOS[b.estado][0].toLowerCase()}, habitación ${b.habitacion}, ${corta(b.entrada)} a ${corta(b.salida)}`
+export const tituloBarra = (b: Barra, entraHoy = false): string =>
+  `${b.nombre}, ${ESTADOS[b.estado][0].toLowerCase()}${entraHoy ? ', entra hoy' : ''}, habitación ${b.habitacion}, ${corta(b.entrada)} a ${corta(b.salida)}`

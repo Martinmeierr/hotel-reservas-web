@@ -7,7 +7,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await api.saleHoy('6', sale, { monto: 90_000, sena: 30_000, medio_sena: 'efectivo' })
   await api.reservar({ habitacion: '6', nombre: entra, monto: 80_000 })
 
-  const llegada = page.getByRole('region', { name: 'Llegadas de hoy' }).getByRole('button', { name: new RegExp(entra) })
+  const llegada = page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(entra) })
   await page.goto('/')
   await expect(page.getByRole('link', { name: /Recambio en el día/ }).filter({ hasText: entra })).toContainText(`Todavía no salió ${sale}`)
   await llegada.click()
@@ -92,7 +92,7 @@ test('check-out con saldo y antes de tiempo: avisa, pide confirmar y libera las 
   await d.getByRole('button', { name: 'Hacer check-out' }).click()
   await d.getByRole('button', { name: /Confirmar: quedan \$\s50\.000 sin cobrar y se libera antes/ }).click()
   await expect(d.getByText('Finalizada')).toBeVisible()
-  expect((await api.ver(r.id)).salida).toBe(api.hoy)
+  expect((await api.ver(r.id)).salida).toBe(api.fecha)
   // La deuda sigue a la vista en Cobros.
   await page.goto('/#/cobros')
   await expect(page.getByRole('row').filter({ hasText: nombre })).toContainText(/\$\s50\.000/)

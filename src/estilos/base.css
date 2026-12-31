@@ -4,7 +4,9 @@
   --shell: #111111; --shell-ink: #fff; --shell-muted: #808080;
   --panel: #fff; --side: #f6f8fc; --ink: #262a41; --muted: #6a6f84; --line: #e9ecf3;
   --accent: #1b6ff8; --accent-soft: #d3e3ff; --teal: #1fbf9c; --btn: #111; --btn-ink: #fff;
-  --arr: #2f9bdc; --dep: #f08400; --dirty: #e0403a; --ok: #3aa845; --block: #b04cc4;
+  --dep: #f08400; --dirty: #e0403a; --ok: #3aa845; --block: #b04cc4;
+  /* Estados de una estadía: reservada (tinte con borde), entra hoy (verde lleno) y alojado (celeste con tinta oscura). */
+  --res: #5b63c9; --res-tinte: 15%; --entra: #17803d; --entra-ink: #fff; --aloj: #6cc7f2; --aloj-ink: #0b2b3c;
   --f: 'Poppins', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   /* Cuánto del color queda en un fondo con texto blanco encima. */
   --lleno: 90%;
@@ -16,7 +18,8 @@
   --shell: #08080a; --shell-muted: #7a7d88;
   --panel: #191a20; --side: #22242c; --ink: #f1f2f7; --muted: #9a9fb2; --line: #2f323d;
   --accent: #4d8dff; --accent-soft: #243656; --teal: #2fd3ae; --btn: #fff; --btn-ink: #111;
-  --arr: #4fb2ee; --dep: #ff9d2e; --dirty: #f2625c; --ok: #5cc467; --block: #c873d9;
+  --dep: #ff9d2e; --dirty: #f2625c; --ok: #5cc467; --block: #c873d9;
+  --res: #8f97f0; --res-tinte: 24%;
 }
 * { box-sizing: border-box; }
 html, body, #raiz { margin: 0; height: 100%; }

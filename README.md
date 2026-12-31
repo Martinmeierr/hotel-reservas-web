@@ -41,7 +41,7 @@ La API tiene que aceptar el origen de Pages en `HOTEL_ORIGENES`.
 
 ## Para tener en cuenta
 
-- **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. El linter no deja usar el reloj del navegador.
+- **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. Son dos: `hoy`, el día del hotel, que cambia a las 10:00, y `fecha`, la del calendario, que se usa sólo para la plata, la salida, la fecha de nacimiento y desde cuándo se puede hacer el check-in. El linter no deja usar el reloj del navegador.
 - **La plata** va en pesos enteros.
 - **La validación de la pantalla es una ayuda**: la que vale es la de la base.
 - **Este repo es público**: nada de datos de huéspedes, claves ni direcciones internas.

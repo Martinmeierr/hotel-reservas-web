@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test'
  *   HOTEL_E2E=simulado   contra el servidor simulado, para desarrollar sin base
  */
 const simulado = process.env.HOTEL_E2E === 'simulado'
+// El reloj del simulado queda en las 15:00 de hoy en Argentina: así las pruebas dan igual a cualquier hora y en cualquier huso.
+const ahora = process.env.HOTEL_AHORA ?? `${new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)}T15:00:00-03:00`
 const puertoApi = simulado ? 8093 : 8092
 const puertoWeb = simulado ? 5193 : 5192
 const api = `http://127.0.0.1:${puertoApi}`
@@ -43,7 +45,7 @@ export default defineConfig({
   ],
   webServer: [
     simulado
-      ? { command: 'node e2e/simulado/servidor.ts', url: `${api}/salud`, env: { PUERTO: String(puertoApi), HOTEL_ORIGENES: web }, reuseExistingServer: false }
+      ? { command: 'node e2e/simulado/servidor.ts', url: `${api}/salud`, env: { PUERTO: String(puertoApi), HOTEL_ORIGENES: web, HOTEL_AHORA: ahora }, reuseExistingServer: false }
       : {
           command: './scripts/dev.sh --limpiar',
           cwd: process.env.HOTEL_API_DIR ?? '../hotel-reservas-api',

@@ -12,6 +12,8 @@ export const ARCHIVO_TOKEN = 'e2e/.sesion/token.txt'
 export class Api {
   readonly token: string
   hoy = ''
+  /** La del calendario: entre la medianoche y las 10 es el día siguiente al del hotel. */
+  fecha = ''
   constructor(token: string) {
     this.token = token
   }
@@ -62,9 +64,10 @@ export class Api {
 
   /** Un huésped que entró ayer y se va hoy. */
   async saleHoy(habitacion: string, nombre: string, extra: Record<string, unknown> = {}) {
-    const r = await this.reservar({ habitacion, nombre, entrada: this.dia(-1), salida: this.dia(1), ...extra })
+    const r = await this.reservar({ habitacion, nombre, salida: this.dia(1), ...extra })
     await this.accion(r.id, 'checkin')
-    return this.pedir<ReservaDetalle>('PATCH', `/api/reservas/${r.id}`, { salida: this.hoy })
+    await this.retroceder(r.id)
+    return this.ver(r.id)
   }
 }
 
@@ -74,7 +77,8 @@ export const unico = (nombre: string) => `${nombre} ${Math.random().toString(36)
 export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => string; permitidos: RegExp[]; vigia: void }>({
   api: async ({}, usar) => {
     const api = new Api(readFileSync(ARCHIVO_TOKEN, 'utf8'))
-    api.hoy = (await api.pedir<{ hoy: string }>('GET', '/api/sesion')).hoy
+    const { hoy, fecha = hoy } = await api.pedir<{ hoy: string; fecha?: string }>('GET', '/api/sesion')
+    Object.assign(api, { hoy, fecha })
     await usar(api)
   },
   /** Nombres de tipo que no se repiten entre corridas. Al terminar, aun si falló, se borran los que hayan quedado. */

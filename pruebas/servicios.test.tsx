@@ -26,7 +26,7 @@ describe('desayuno y estacionamiento', () => {
   it.each([[true], [false]])('en el alta arrancan sin cargar y sólo viajan si se eligen (%s)', async (elige) => {
     const t = montar()
     t.abrir()
-    await screen.findByText('Llegadas de hoy')
+    await screen.findByText('Entradas de hoy')
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
     await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')

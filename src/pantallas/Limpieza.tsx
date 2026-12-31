@@ -48,7 +48,7 @@ export function Limpieza() {
   const consulta = useLimpieza()
   return (
     <>
-      <Titulo titulo="Limpieza">La lista del día para mucamas, ordenada por urgencia. Se arma sola con las salidas y las llegadas.</Titulo>
+      <Titulo titulo="Limpieza">La lista del día para mucamas, ordenada por urgencia. Se arma sola con las salidas y las entradas.</Titulo>
       <Datos de={consulta}>
         {({ tareas }) => (
           <>

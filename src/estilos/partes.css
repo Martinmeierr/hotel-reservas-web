@@ -46,8 +46,11 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .tip p { margin: 0 0 8px; font-size: 12.5px; color: color-mix(in srgb, var(--muted) 75%, var(--ink)); line-height: 1.7; }
 
 .pill { display: inline-block; font-size: 11.5px; font-weight: 600; border-radius: 99px; padding: 2px 10px; white-space: nowrap; color: color-mix(in srgb, var(--c) 55%, var(--ink)); background: color-mix(in srgb, var(--c) 15%, var(--panel)); }
-.t-arr { --c: var(--arr); } .t-dep { --c: var(--dep); } .t-dirty { --c: var(--dirty); } .t-ok { --c: var(--ok); }
+.t-res { --c: var(--res); } .t-aloj { --c: var(--aloj); } .t-entra { --c: var(--entra); }
+.t-dep { --c: var(--dep); } .t-dirty { --c: var(--dirty); } .t-ok { --c: var(--ok); }
 .t-acc { --c: var(--accent); } .t-block { --c: var(--block); } .t-muted { --c: var(--muted); }
+.dot.t-aloj, .pill.t-aloj { background: var(--aloj); color: var(--aloj-ink); }
+.dot.t-entra, .pill.t-entra { background: var(--entra); color: var(--entra-ink); }
 .saldo { color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
 .tile { background: var(--side); border-radius: 20px; padding: 20px 22px; }

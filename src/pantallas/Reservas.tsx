@@ -8,7 +8,7 @@ import { cargar } from '../lib/cargar.ts'
 import { descargar } from '../lib/descargar.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
-import { nombreCompleto, textoServicios } from '../lib/textos.ts'
+import { ESTADOS, nombreCompleto, textoServicios } from '../lib/textos.ts'
 
 const FILTROS = [
   ['activas', 'Reservadas y alojados'], ['reservada', 'Reservadas'], ['alojado', 'Alojados'], ['finalizada', 'Finalizadas'],
@@ -71,7 +71,7 @@ export function Reservas({ hoy }: { hoy: string }) {
               <tbody>
                 {reservas.map((r) => (
                   <tr key={r.id}>
-                    <td><Circulo habitacion={r.habitacion} /></td>
+                    <td><Circulo habitacion={r.habitacion} tono={ESTADOS[r.estado][1]} /></td>
                     <td className="wr"><b>{nombreCompleto(r)}</b>{r.grupo !== null && <small>Con otras habitaciones</small>}{textoServicios(r).map((t) => <small key={t}>{t}</small>)}</td>
                     <td>{r.telefono}</td>
                     <td>{corta(r.entrada)}</td>

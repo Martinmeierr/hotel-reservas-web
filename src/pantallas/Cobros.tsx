@@ -3,7 +3,7 @@ import { Circulo, Datos, PastillaEstado, Titulo } from '../componentes/Partes.ts
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
-import { nombreCompleto } from '../lib/textos.ts'
+import { ESTADOS, nombreCompleto } from '../lib/textos.ts'
 import { plural } from '../lib/texto.ts'
 
 export function Cobros() {
@@ -26,7 +26,7 @@ export function Cobros() {
                 <tbody>
                   {c.reservas.map((r) => (
                     <tr key={r.id}>
-                      <td><Circulo habitacion={r.habitacion} /></td>
+                      <td><Circulo habitacion={r.habitacion} tono={ESTADOS[r.estado][1]} /></td>
                       <td className="wr"><b>{nombreCompleto(r)}</b></td>
                       <td>{corta(r.entrada)}</td>
                       <td>{corta(r.salida)}</td>

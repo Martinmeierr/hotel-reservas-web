@@ -7,25 +7,26 @@ import { CampoFecha } from '../componentes/CampoFecha.tsx'
 import { Datos, Titulo, variables } from '../componentes/Partes.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { diaSemana, diasEntre, letraDia, numerica, sumarDias } from '../lib/fechas.ts'
-import { atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
+import { atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, entraEn, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
 import { irA, leerRuta } from '../lib/rutas.ts'
 import { plural } from '../lib/texto.ts'
 import { tituloBarra } from '../lib/textos.ts'
 
 const ANCHO_DIA = 34
 
-function BarraEstadia({ b, desde, dias }: { b: Barra; desde: string; dias: number }) {
+function BarraEstadia({ b, entraHoy, desde, dias }: { b: Barra; entraHoy: boolean; desde: string; dias: number }) {
   const { abrir } = useDialogos()
   const p = posicionBarra(desde, dias, b.entrada, b.salida)
   if (!p) return null
   const id = b.reserva_id
+  const titulo = tituloBarra(b, entraHoy)
   return (
     <button
       type="button"
-      className={`bar e-${b.estado}${p.cortaAntes ? ' cl' : ''}${p.cortaDespues ? ' cr' : ''}`}
+      className={`bar e-${b.estado}${entraHoy ? ' entra' : ''}${p.cortaAntes ? ' cl' : ''}${p.cortaDespues ? ' cr' : ''}`}
       style={variables({ '--a': p.izquierda, '--n': p.ancho })}
-      title={tituloBarra(b)}
-      aria-label={tituloBarra(b)}
+      title={titulo}
+      aria-label={titulo}
       onClick={() => abrir(id === null ? { tipo: 'verBloqueo', barra: b } : { tipo: 'detalle', id })}
     >
       {b.nombre}
@@ -73,7 +74,7 @@ function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: num
               abrir({ tipo: 'alta', habitacion: h.numero, entrada: sumarDias(desde, columnaDe(x, ANCHO_DIA, dias)) })
             }}
           >
-            {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} desde={desde} dias={dias} />)}
+            {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} entraHoy={entraEn(p.hoy, b, p.barras)} desde={desde} dias={dias} />)}
           </div>
         </div>
       ))}
@@ -104,7 +105,7 @@ function useImprimiendo(): boolean {
 
 const Leyenda = () => (
   <div className="legend">
-    {(['Reservada', 'Alojado', 'Finalizada', 'Bloqueo'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
+    {(['Reservada', 'Entradas', 'Alojado', 'Finalizada', 'Bloqueo'] as const).map((t) => <span key={t}><i className={`l-${t.toLowerCase()}`} />{t}</span>)}
   </div>
 )
 

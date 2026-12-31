@@ -19,8 +19,15 @@ interface Interceptado { estado: number; cuerpo?: unknown }
 
 /** La aplicación entera contra la API simulada, sin red. */
 export function montar({ ruta = '#/tablero', ingresado = true } = {}) {
-  const reloj = { hoy: HOY, ms: 0 }
-  const api = crearSimulado({ hoy: () => reloj.hoy, ahora: () => reloj.ms })
+  const reloj = {
+    momento: `${HOY}T15:00:00`,
+    ms: 0,
+    /** A media tarde, cuando el día del hotel y el del calendario coinciden. */
+    set hoy(dia: string) {
+      this.momento = `${dia}T15:00:00`
+    },
+  }
+  const api = crearSimulado({ momento: () => new Date(`${reloj.momento}-03:00`), ahora: () => reloj.ms })
   const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = []
   const control: { interceptar: ((metodo: string, ruta: string) => Interceptado | Promise<Interceptado> | undefined) | undefined } = { interceptar: undefined }
 

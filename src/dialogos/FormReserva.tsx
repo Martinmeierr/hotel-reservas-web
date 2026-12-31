@@ -16,6 +16,8 @@ interface Props {
   habitacion?: string | undefined
   entrada?: string | undefined
   hoy: string
+  /** La del calendario, para la salida y la fecha de nacimiento. */
+  fecha: string
   alCerrar: () => void
   alGuardar: (r: ReservaDetalle) => void
 }
@@ -51,13 +53,13 @@ const FIJOS = ['fecha_nacimiento', 'pax', 'hora_entrada', 'hora_salida', 'desayu
 const persona = (t: string) => (/^\d{1,2}$/.test(t.trim()) ? Number(t) : 0)
 
 /** Qué corregir en los datos opcionales, y en qué campo. */
-function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, hoy: string, form: HTMLFormElement): { campo: string; que: string } | null {
+function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, fecha: string, form: HTMLFormElement): { campo: string; que: string } | null {
   for (const [campo, que] of [['fecha_nacimiento', 'la fecha de nacimiento'], ['hora_entrada', 'la hora de entrada'], ['hora_salida', 'la hora de salida']] as const) {
     // A medio escribir, el navegador lo entrega vacío: sin esto se perdería callado.
     const e = form.elements.namedItem(campo)
     if (e instanceof HTMLInputElement && e.validity.badInput) return { campo, que: `Terminá de escribir ${que}, o borrala.` }
   }
-  if (d.fecha_nacimiento && (!esFecha(d.fecha_nacimiento) || d.fecha_nacimiento < '1900-01-01' || d.fecha_nacimiento > hoy)) return { campo: 'fecha_nacimiento', que: 'Revisá la fecha de nacimiento.' }
+  if (d.fecha_nacimiento && (!esFecha(d.fecha_nacimiento) || d.fecha_nacimiento < '1900-01-01' || d.fecha_nacimiento > fecha)) return { campo: 'fecha_nacimiento', que: 'Revisá la fecha de nacimiento.' }
   for (const [campo, que] of [['pax', 'Pax'], ['desayuno_personas', 'Desayuno para cuántos']] as const) {
     if (campo === 'desayuno_personas' && d.desayuno !== 'si') continue
     const n = persona(d[campo])
@@ -87,7 +89,7 @@ function errorServidor(e: unknown, esAlta: boolean, repetida: boolean): Resultad
   return { tono: 'bad', fuerte: 'No se guardó.', resto: mensajeDe(e) }
 }
 
-export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, alCerrar, alGuardar }: Props) {
+export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, fecha, alCerrar, alGuardar }: Props) {
   const [d, setD] = useState<Borrador>(() => ({
     entrada: r?.entrada ?? entradaInicial ?? hoy,
     salida: r?.salida ?? sumarDias(entradaInicial ?? hoy, 1),
@@ -187,7 +189,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       nombre.current?.focus()
       return
     }
-    const falta = revisarOpcionales(d, r, hoy, e.currentTarget)
+    const falta = revisarOpcionales(d, r, fecha, e.currentTarget)
     if (falta) {
       setError({ tono: 'bad', fuerte: 'No se puede guardar.', resto: falta.que })
       const campo = e.currentTarget.elements.namedItem(falta.campo)
@@ -241,7 +243,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               {(id) => <input id={id} type="date" required disabled={alojado || cerrada} value={d.entrada} onChange={(e) => poner({ entrada: e.target.value })} />}
             </Campo>
             <Campo etiqueta="Salida">
-              {(id) => <input id={id} type="date" required disabled={cerrada} min={alojado ? hoy : undefined} value={d.salida} onChange={(e) => poner({ salida: e.target.value })} />}
+              {(id) => <input id={id} type="date" required disabled={cerrada} min={alojado ? fecha : undefined} value={d.salida} onChange={(e) => poner({ salida: e.target.value })} />}
             </Campo>
             <Campo
               ancho
@@ -341,7 +343,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 {(id) => <input id={id} name="documento" autoComplete="off" maxLength={60} value={d.documento} onChange={(e) => poner({ documento: e.target.value })} />}
               </Campo>
               <Campo etiqueta="Fecha de nacimiento">
-                {(id) => <input id={id} name="fecha_nacimiento" type="date" autoComplete="off" min="1900-01-01" max={hoy} value={d.fecha_nacimiento} onChange={(e) => poner({ fecha_nacimiento: e.target.value })} />}
+                {(id) => <input id={id} name="fecha_nacimiento" type="date" autoComplete="off" min="1900-01-01" max={fecha} value={d.fecha_nacimiento} onChange={(e) => poner({ fecha_nacimiento: e.target.value })} />}
               </Campo>
               <Campo etiqueta="Pax">
                 {(id) => <input id={id} name="pax" inputMode="numeric" autoComplete="off" maxLength={2} value={d.pax} onChange={(e) => poner({ pax: e.target.value })} />}

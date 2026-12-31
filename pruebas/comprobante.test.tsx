@@ -228,7 +228,7 @@ const vista = () => screen.findByRole('dialog', { name: /^Comprobante/ })
 const dato = (titulo: string) => dialogo().getByText(titulo, { selector: 'dt' }).nextElementSibling
 async function abrirAlta(t: T) {
   t.abrir()
-  await screen.findByText('Llegadas de hoy')
+  await screen.findByText('Entradas de hoy')
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
   await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
@@ -426,7 +426,7 @@ describe('varias habitaciones', () => {
   const agregar = (t: T) => t.usuario.click(dialogo().getByRole('button', { name: 'Agregar otra habitación' }))
   async function abrirVacia(t: T) {
     t.abrir()
-    await screen.findByText('Llegadas de hoy')
+    await screen.findByText('Entradas de hoy')
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')

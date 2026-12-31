@@ -176,7 +176,7 @@ describe('hojas de impresión', () => {
 })
 
 describe('contrato de la planilla (simulado)', () => {
-  const api = crearSimulado({ hoy: () => HOY, ahora: () => 0 })
+  const api = crearSimulado({ momento: () => new Date(`${HOY}T15:00:00-03:00`), ahora: () => 0 })
   const { token } = api.atender('POST', '/api/sesion', { clave: '12345' }).cuerpo as { token: string }
   const pedir = (q: string) => api.atender('GET', `/api/planilla${q}`, undefined, token)
   const alta = (habitacion: string, entrada: string, salida: string) => api.atender('POST', '/api/reservas', { habitacion, nombre: 'Ana Prueba', entrada, salida, monto: 1000 }, token)

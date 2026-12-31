@@ -21,7 +21,8 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
   const disponibilidad = useDisponibilidad(valida ? desde : '', tramo?.salida ?? '', r.id)
   const opciones = (valida && !disponibilidad.isPlaceholderData ? disponibilidad.data?.habitaciones : undefined)?.filter((h) => h.numero !== tramo?.habitacion) ?? []
   const elegida = opciones.find((h) => h.numero === habitacion && h.libre)
-  const ahora = r.estado === 'alojado' && desde === hoy
+  // Quien entró antes de las 10 ya está adentro, aunque para el hotel su entrada sea «mañana».
+  const ahora = r.estado === 'alojado' && desde === minimo
 
   function guardar(e: FormEvent) {
     e.preventDefault()

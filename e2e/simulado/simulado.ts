@@ -10,10 +10,10 @@ import { diasDelMes, diasEntre, esFecha, esMes, mesDe, sumarDias } from '../../s
 const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
 
 interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
-interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; liberada_el: number | null; libero_dia: string | null }
+interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; ocupada_dia?: string; liberada_el: number | null; libero_dia: string | null; libero_fecha: string | null }
 interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null; grupo: number | null; comprobante: number; apellido: string; fecha_nacimiento: string | null; patente: string; pax: number | null; hora_entrada: string | null; hora_salida: string | null; desayuno_personas: number | null }
 interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
-interface L { habitacion: string; fecha: string; tipo: Tarea['tipo']; orden: number }
+interface L { habitacion: string; dia: string; fecha: string; tipo: Tarea['tipo']; orden: number }
 type Cuerpo = Record<string, unknown>
 
 export interface Respuesta { estado: number; cuerpo?: unknown }
@@ -35,6 +35,15 @@ const no = (estado: number, codigo: string, mensaje: string, extra?: object): ne
 const completo = (r: { nombre: string; apellido?: string | undefined }) => [r.nombre, r.apellido].filter(Boolean).join(' ')
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+/**
+ * Las dos fechas de un instante, en hora de Argentina (UTC-3 todo el año): la del calendario y la del hotel,
+ * que cambia recién a las 10:00.
+ */
+export function fechasDe(momento: Date): { hoy: string; fecha: string } {
+  const enArgentina = (horas: number) => new Date(momento.getTime() - (3 + horas) * 3_600_000).toISOString().slice(0, 10)
+  return { hoy: enArgentina(10), fecha: enArgentina(0) }
+}
+
 export interface Simulado {
   atender: (metodo: string, ruta: string, cuerpo?: unknown, token?: string | null) => Respuesta
   /** Corre una estadía un día hacia atrás, como si hubiera entrado ayer. */
@@ -43,7 +52,9 @@ export interface Simulado {
   datos: { habitaciones: Hab[]; tramos: T[]; reservas: R[]; pagos: P[] }
 }
 
-export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.now() }: { hoy: () => string; clave?: string; ahora?: () => number }): Simulado {
+export function crearSimulado({ momento, clave = '12345', ahora = () => performance.now() }: { momento: () => Date; clave?: string; ahora?: () => number }): Simulado {
+  const hoy = () => fechasDe(momento()).hoy
+  const calendario = () => fechasDe(momento()).fecha
   const habitaciones: Hab[] = NUMEROS.map((numero, orden) => ({ numero, orden, tipo: 'Sin definir', capacidad: null, tarifa_base: null, activa: true }))
   let tramos: T[] = []
   const reservas: R[] = []
@@ -111,7 +122,8 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const [t] = deReserva(r.id)
     if (r.estado !== 'reservada' || !t) return 'La reserva no está pendiente de ingreso.'
     const u = deReserva(r.id).at(-1) ?? t
-    if (hoy() < t.entrada) return 'Todavía no es la fecha de entrada.'
+    // Se puede entrar desde la medianoche, aunque el día del hotel cambie a las 10.
+    if (calendario() < t.entrada) return 'Todavía no es la fecha de entrada.'
     if (hoy() >= u.salida) return 'La fecha de salida ya pasó.'
     return noLista(t.habitacion)
   }
@@ -162,7 +174,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
   const deComprobante = (c: Cuerpo) => {
     const [apellido, patente, nacimiento] = [texto(c, 'apellido'), texto(c, 'patente'), texto(c, 'fecha_nacimiento')]
     if ((apellido?.length ?? 0) > 200 || (patente?.length ?? 0) > 20) no(400, 'dato_invalido', 'El apellido o la patente es demasiado largo.')
-    if (nacimiento !== undefined && (!esFecha(nacimiento) || nacimiento < '1900-01-01' || nacimiento > hoy())) no(400, 'dato_invalido', 'La fecha de nacimiento no es válida.')
+    if (nacimiento !== undefined && (!esFecha(nacimiento) || nacimiento < '1900-01-01' || nacimiento > calendario())) no(400, 'dato_invalido', 'La fecha de nacimiento no es válida.')
     const cantidad = (k: string) => {
       const n = entero(c, k)
       return n === undefined || (n >= 1 && n <= 50) ? n : no(400, 'dato_invalido', `El campo ${k} va de 1 a 50.`)
@@ -182,7 +194,8 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (s <= e) no(400, 'fechas_invalidas', 'La salida tiene que ser posterior a la entrada.')
   }
 
-  function agregarPago(r: R, importe: number, medio: Medio, es_sena: boolean, dia = hoy()) {
+  function agregarPago(r: R, importe: number, medio: Medio, es_sena: boolean, dia = calendario()) {
+    if (dia > calendario()) no(400, 'fechas_invalidas', 'La fecha del pago no puede ser futura.')
     if (importe <= 0) no(400, 'importe_invalido', 'El importe tiene que ser mayor que cero.')
     if (pagado(r.id) + importe > r.monto) no(409, 'supera_saldo', es_sena ? 'La seña no puede superar el monto.' : 'El pago no puede superar el saldo.')
     const p: P = { id: serie++, reserva_id: r.id, importe, fecha: dia, medio, es_sena, anulado_el: null }
@@ -225,7 +238,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (r.desayuno === false) r.desayuno_personas = null
     reservas.push(r)
     anotar(r.id, 'reserva', null, r)
-    const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
+    const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null, libero_fecha: null }
     tramos.push(t)
     anotar(r.id, 'tramo', null, t)
     if (sena > 0) agregarPago(r, sena, (texto(c, 'medio_sena') as Medio | undefined) ?? 'otro', true)
@@ -244,7 +257,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (r.estado === 'alojado' && (c.entrada != null || c.habitacion != null)) no(409, 'estado_no_permite', 'Con el huésped alojado no se puede cambiar la entrada ni la habitación.')
     const cambiaOrigen = (c.origen != null && c.origen !== r.origen) || (c.codigo_externo != null && c.codigo_externo !== r.codigo_externo)
     if (r.estado !== 'reservada' && cambiaOrigen) no(409, 'estado_no_permite', 'En este estado no se puede cambiar por dónde llegó ni el código externo.')
-    if (r.estado === 'alojado' && c.salida != null && s < hoy()) no(409, 'estado_no_permite', 'La salida no puede quedar en el pasado.')
+    if (r.estado === 'alojado' && c.salida != null && s < calendario()) no(409, 'estado_no_permite', 'La salida no puede quedar en el pasado.')
     if (r.estado === 'finalizada' && (c.entrada != null || c.salida != null || c.habitacion != null || c.monto != null)) no(409, 'estado_no_permite', 'La estadía ya terminó.')
     if (monto < pagado(r.id)) no(409, 'supera_saldo', 'El monto no puede ser menor que lo ya pagado.')
     rango(ts.length > 1 ? e : e, s)
@@ -269,23 +282,30 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     r.estado = estado
     anotar(r.id, 'reserva', antes, r)
   }
+  /** Quien entra antes de las 10 en su fecha de entrada es una entrada del día que empieza. */
+  function ocupar(t: T) {
+    t.ocupada_el = orden++
+    t.ocupada_dia = t.entrada === calendario() ? t.entrada : hoy()
+  }
   function liberar(t: T) {
     t.liberada_el = orden++
     t.libero_dia = hoy()
+    t.libero_fecha = calendario()
   }
   const ACCIONES: Record<string, (r: R) => void> = {
     checkin(r) {
       const motivo = motivoNoCheckin(r)
       if (motivo) no(409, 'no_checkin', motivo)
       const [t] = deReserva(r.id)
-      if (t) t.ocupada_el = orden++
+      if (t) ocupar(t)
       pasar(r, 'alojado')
     },
     checkout(r) {
       if (r.estado !== 'alojado') no(409, 'estado_no_permite', 'El huésped no está alojado.')
       for (const t of deReserva(r.id)) {
         if (t.ocupada_el && !t.liberada_el) {
-          if (hoy() < t.salida) t.salida = hoy() > t.entrada ? hoy() : sumarDias(t.entrada, 1)
+          const fecha = calendario()
+          if (fecha < t.salida) t.salida = fecha > t.entrada ? fecha : sumarDias(t.entrada, 1)
           liberar(t)
         } else if (!t.ocupada_el) t.activo = false
       }
@@ -309,7 +329,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       const motivo = noLista(nuevo.habitacion)
       if (motivo) no(409, 'no_lista', motivo)
       liberar(actual)
-      nuevo.ocupada_el = orden++
+      ocupar(nuevo)
       anotar(r.id, 'tramo', { ...nuevo, ocupada_el: null }, nuevo)
     },
   }
@@ -322,19 +342,21 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (!t) return no(400, 'fecha_invalida', 'Ese día no está dentro de la estadía.')
     if (t.habitacion === nueva) no(409, 'misma_habitacion', 'Ya está en esa habitación.')
     exigirLibre(nueva, desde, t.salida, (x) => x.reserva_id === r.id)
-    const ahora_ = r.estado === 'alojado' && desde === hoy()
+    // Antes de las 10, el tramo de quien recién entró todavía no empezó para `hoy`.
+    const ahora_ = r.estado === 'alojado' && !!t.ocupada_el && desde === (t.entrada > hoy() ? t.entrada : hoy())
     if (ahora_) {
       const motivo = noLista(nueva)
       if (motivo) no(409, 'no_lista', motivo)
     }
     const antes = { ...t }
     if (desde === t.entrada) {
-      if (ahora_) tramos.push({ ...t, id: serie++, activo: false, liberada_el: orden++, libero_dia: hoy() })
+      if (ahora_) tramos.push({ ...t, id: serie++, activo: false, liberada_el: orden++, libero_dia: hoy(), libero_fecha: calendario() })
       t.habitacion = nueva
       anotar(r.id, 'tramo', antes, t)
       return
     }
-    const n: T = { ...t, id: serie++, habitacion: nueva, entrada: desde, ocupada_el: ahora_ ? orden++ : null }
+    const n: T = { ...t, id: serie++, habitacion: nueva, entrada: desde, ocupada_el: null }
+    if (ahora_) ocupar(n)
     t.salida = desde
     if (ahora_) liberar(t)
     tramos.push(n)
@@ -342,19 +364,22 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     anotar(r.id, 'tramo', null, n)
   }
 
+  /** Lo que se limpió entre medianoche y las 10 vale también para el día que empieza: es la habitación de quien entra. */
+  const limpiezaDeHoy = (h: string) => limpiezas.filter((l) => l.habitacion === h && (l.dia === hoy() || (l.tipo === 'a_fondo' && l.fecha === hoy()))).at(-1)
   function tareas(): Tarea[] {
     const lista: (Tarea & { orden: number })[] = []
     for (const h of habitaciones) {
       const o = ocupante(h.numero)
-      const libero = tramos.filter((t) => t.habitacion === h.numero && t.libero_dia === hoy()).at(-1)
+      const libero = tramos.filter((t) => t.habitacion === h.numero && (t.libero_dia === hoy() || t.libero_fecha === hoy())).at(-1)
       const nombre = (t: T | undefined) => (t?.reserva_id ? completo(res(t.reserva_id)) : null)
       const entra = tramos.find((t) => t.activo && t.reserva_id && t.habitacion === h.numero && t.entrada <= hoy() && hoy() < t.salida && res(t.reserva_id).estado === 'reservada')
-      const hecha = limpiezas.filter((l) => l.habitacion === h.numero && l.fecha === hoy()).at(-1)
+      const hecha = limpiezaDeHoy(h.numero)
       const base = { habitacion: h.numero, tipo_habitacion: h.tipo, entra: nombre(entra), urgente: !!entra, orden: h.orden, sigue: null }
       if (o && o.salida <= hoy()) lista.push({ ...base, tipo: 'a_fondo', estado: 'espera', sale: nombre(o) })
-      else if (o) lista.push({ ...base, tipo: 'repaso', estado: hecha && hecha.orden > (o.ocupada_el ?? 0) ? 'lista' : 'limpiar', urgente: false, sale: null, sigue: nombre(o), entra: null })
       else if (sucia(h.numero)) lista.push({ ...base, tipo: 'a_fondo', estado: 'limpiar', sale: nombre(libero) })
-      else if (hecha?.tipo === 'a_fondo') lista.push({ ...base, tipo: 'a_fondo', estado: 'lista', sale: nombre(libero) })
+      else if (hecha?.tipo === 'a_fondo') lista.push({ ...base, tipo: 'a_fondo', estado: 'lista', sale: nombre(libero), entra: base.entra ?? nombre(o) })
+      // El que entró hoy encontró la habitación lista: el repaso es desde el día siguiente.
+      else if (o && (o.ocupada_dia ?? o.entrada) < hoy()) lista.push({ ...base, tipo: 'repaso', estado: hecha ? 'lista' : 'limpiar', urgente: false, sale: null, sigue: nombre(o), entra: null })
     }
     return lista.sort((a, b) => Number(b.urgente) - Number(a.urgente) || a.orden - b.orden).map(({ orden: _, ...t }) => t)
   }
@@ -363,7 +388,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const b = bloqueada(h.numero)
     const t = tareas().find((x) => x.habitacion === h.numero)
     const entra = tramos.some((x) => x.activo && x.reserva_id && x.habitacion === h.numero && x.entrada === hoy() && res(x.reserva_id).estado === 'reservada')
-    const estado: EstadoHab = !h.activa ? 'fuera_de_servicio' : b ? 'bloqueada' : o && o.salida <= hoy() ? (t?.entra ? 'recambio' : 'sale_hoy') : sucia(h.numero) ? 'para_limpiar' : entra ? 'entra_hoy' : o ? 'ocupada' : 'libre'
+    const estado: EstadoHab = !h.activa ? 'fuera_de_servicio' : b ? 'bloqueada' : o && o.salida <= hoy() ? (t?.entra ? 'recambio' : 'sale_hoy') : sucia(h.numero) ? 'para_limpiar' : o ? 'ocupada' : entra ? 'entra_hoy' : 'libre'
     return { numero: h.numero, tipo: h.tipo, capacidad: h.capacidad, tarifa_base: h.tarifa_base, activa: h.activa, estado, detalle: b?.motivo ?? null }
   }
   function tablero() {
@@ -375,7 +400,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const noche = (d: string) => new Set(tramos.filter((t) => t.activo && t.reserva_id && t.entrada <= d && d < t.salida).map((t) => t.habitacion)).size
     const disponibles = habitaciones.filter((x) => x.activa).length
     return {
-      fecha: h, hoy: h, llegadas, salidas,
+      fecha: h, hoy: h, llegadas, salidas, proximas: h < calendario() ? activas.filter((r) => r.entrada === calendario()) : [],
       avance: {
         ocupadas: habitaciones.filter((x) => ocupante(x.numero)).length, llegadas_hechas: llegadas.filter((r) => r.estado !== 'reservada').length, llegadas: llegadas.length,
         salidas_hechas: salidas.filter((r) => r.estado === 'finalizada').length, salidas: salidas.length, limpieza_hecha: T.filter((t) => t.estado === 'lista').length, limpieza: T.length,
@@ -438,13 +463,13 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       comprobarClave(typeof c.clave === 'string' ? c.clave : no(422, 'cuerpo_invalido', 'Falta la contraseña.'))
       const t = `prueba-${crypto.randomUUID()}`
       sesiones.add(t)
-      return ok({ token: t, vence_el: `${sumarDias(hoy(), 30)}T12:00:00Z` })
+      return ok({ token: t, vence_el: `${sumarDias(calendario(), 30)}T12:00:00Z` })
     }
     if (!token || !sesiones.has(token)) no(401, 'sin_sesion', 'Hay que ingresar de nuevo.')
     const p = camino.split('/').slice(2).map(decodeURIComponent)
     const id = Number(p[1])
     switch (`${metodo} ${p[0]}${p.length > 1 ? '/x' : ''}${p[2] ? `/${p[2]}` : ''}`) {
-      case 'GET sesion': return ok({ ok: true, hoy: hoy() })
+      case 'GET sesion': return ok({ ok: true, hoy: hoy(), fecha: calendario() })
       case 'DELETE sesion': sesiones.delete(token ?? ''); return nada
       case 'PUT acceso/x': {
         const nueva = String(c.nueva)
@@ -520,7 +545,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
         const pago = pagos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese pago no existe.')
         if (pago.anulado_el) no(409, 'ya_anulado', 'Ese pago ya estaba anulado.')
         const antes = { ...pago }
-        pago.anulado_el = `${hoy()}T12:00:00Z`
+        pago.anulado_el = `${calendario()}T12:00:00Z`
         anotar(pago.reserva_id, 'pago', antes, pago)
         return ok(detalle(res(pago.reserva_id)))
       }
@@ -528,7 +553,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
         const L = reservas.filter((r) => r.estado !== 'cancelada' && r.estado !== 'no_show').map(aReserva)
         const con = L.filter((r) => r.saldo > 0).sort((a, b) => a.entrada.localeCompare(b.entrada))
         return ok({
-          cobrado_mes: pagos.filter((x) => !x.anulado_el && mesDe(x.fecha) === mesDe(hoy())).reduce((s, x) => s + x.importe, 0),
+          cobrado_mes: pagos.filter((x) => !x.anulado_el && mesDe(x.fecha) === mesDe(calendario())).reduce((s, x) => s + x.importe, 0),
           saldo_total: con.reduce((s, r) => s + r.saldo, 0), con_saldo: con.length, sin_sena: L.filter((r) => r.estado === 'reservada' && r.sena === 0).length, reservas: con,
         })
       }
@@ -537,12 +562,13 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
         const h = hab(p[1] ?? '').numero
         const t = tareas().find((x) => x.habitacion === h)
         if (t?.estado === 'espera') no(409, 'huesped_adentro', 'El huésped todavía no salió.')
-        limpiezas.push({ habitacion: h, fecha: hoy(), tipo: t?.tipo ?? 'a_fondo', orden: orden++ })
+        limpiezas.push({ habitacion: h, dia: hoy(), fecha: calendario(), tipo: t?.tipo ?? (ocupante(h) ? 'repaso' : 'a_fondo'), orden: orden++ })
         return nada
       }
       case 'DELETE limpieza/x/lista': {
-        const u = limpiezas.filter((l) => l.habitacion === p[1] && l.fecha === hoy()).at(-1)
+        const u = limpiezaDeHoy(p[1] ?? '')
         if (!u) no(404, 'no_existe', 'Hoy no se marcó ninguna limpieza.')
+        if (u?.tipo === 'a_fondo' && ocupante(u.habitacion)) no(409, 'ya_ocupada', 'La habitación ya tiene un huésped adentro.')
         limpiezas = limpiezas.filter((l) => l !== u)
         return nada
       }
@@ -580,7 +606,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
         const motivo = texto(c, 'motivo') || no(400, 'falta_motivo', 'Falta el motivo.')
         rango(d, h)
         exigirLibre(n, d, h)
-        const t: T = { id: serie++, reserva_id: null, habitacion: n, entrada: d, salida: h, motivo, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
+        const t: T = { id: serie++, reserva_id: null, habitacion: n, entrada: d, salida: h, motivo, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null, libero_fecha: null }
         tramos.push(t)
         return ok(aBloqueo(t), 201)
       }
@@ -604,7 +630,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       return { habitaciones, tramos, reservas, pagos }
     },
     retroceder(id) {
-      for (const t of tramos.filter((x) => x.reserva_id === id)) Object.assign(t, { entrada: sumarDias(t.entrada, -1), salida: sumarDias(t.salida, -1) })
+      for (const t of tramos.filter((x) => x.reserva_id === id)) Object.assign(t, { entrada: sumarDias(t.entrada, -1), salida: sumarDias(t.salida, -1), ...(t.ocupada_dia && { ocupada_dia: sumarDias(t.ocupada_dia, -1) }) })
     },
     atender(metodo, ruta, cuerpo, token = null) {
       const u = new URL(ruta, 'http://simulado')

@@ -93,6 +93,12 @@ export interface Barra {
   nombre: string
   estado: Estado | 'bloqueo'
 }
+/**
+ * `hoy` es el día del hotel, que cambia a las 10:00; `fecha`, la del calendario, que cambia a medianoche.
+ * Con `fecha` van la plata, la salida, la fecha de nacimiento y desde cuándo se puede entrar; todo lo demás, con `hoy`.
+ */
+export interface Sesion { ok: true; hoy: string; fecha: string }
+
 /** `hasta` es el último día que se ve. */
 export interface Planilla { hoy: string; desde: string; hasta: string; habitaciones: { numero: string; tipo: string; activa: boolean }[]; barras: Barra[] }
 
@@ -100,6 +106,8 @@ export interface Tablero {
   fecha: string
   hoy: string
   llegadas: Reserva[]
+  /** De medianoche a las 10, las que entran en la fecha que empieza: ya se les puede hacer el check-in. Una API anterior no lo manda. */
+  proximas?: Reserva[]
   salidas: Reserva[]
   avance: {
     ocupadas: number

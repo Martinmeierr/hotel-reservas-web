@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { sesion } from './api/cliente.ts'
-import { crearCliente, useSesion } from './api/consultas.ts'
+import { crearCliente, useCambioDeDia, useSesion } from './api/consultas.ts'
 import { Menu } from './componentes/Menu.tsx'
 import { Aviso, Datos } from './componentes/Partes.tsx'
 import { NuevoBloqueo, VerBloqueo } from './dialogos/Bloqueos.tsx'
@@ -23,14 +23,14 @@ import { Planilla } from './pantallas/Planilla.tsx'
 import { Reservas } from './pantallas/Reservas.tsx'
 import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 
-function Dialogos({ d, hoy, seguir }: { d: Abierto; hoy: string; seguir: (siguiente: Abierto | null) => void }) {
+function Dialogos({ d, hoy, fecha, seguir }: { d: Abierto; hoy: string; fecha: string; seguir: (siguiente: Abierto | null) => void }) {
   const cerrar = () => seguir(null)
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => seguir({ tipo: 'comprobante', id: r.id })} />
-    case 'edicion': return <FormReserva hoy={hoy} reserva={d.reserva} alCerrar={() => seguir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => seguir({ tipo: 'detalle', id: r.id })} />
+    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => seguir({ tipo: 'comprobante', id: r.id })} />
+    case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => seguir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => seguir({ tipo: 'detalle', id: r.id })} />
     case 'detalle': return (
       <DetalleReserva
-        key={d.id} id={d.id} hoy={hoy} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })}
+        key={d.id} id={d.id} hoy={hoy} fecha={fecha} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })}
         alVer={(id) => seguir({ tipo: 'detalle', id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
       />
     )
@@ -44,9 +44,9 @@ function Dialogos({ d, hoy, seguir }: { d: Abierto; hoy: string; seguir: (siguie
   }
 }
 
-function Vista({ pantalla, params, hoy }: { pantalla: Pantalla; params: URLSearchParams; hoy: string }) {
+function Vista({ pantalla, params, hoy, fecha }: { pantalla: Pantalla; params: URLSearchParams; hoy: string; fecha: string }) {
   switch (pantalla) {
-    case 'tablero': return <Tablero />
+    case 'tablero': return <Tablero fecha={fecha} />
     case 'planilla': return <Planilla params={params} hoy={hoy} />
     case 'reservas': return <Reservas hoy={hoy} />
     case 'limpieza': return <Limpieza />
@@ -58,7 +58,8 @@ function Vista({ pantalla, params, hoy }: { pantalla: Pantalla; params: URLSearc
 function Sistema() {
   const { pantalla, params } = useRuta()
   const consulta = useSesion()
-  const hoy = consulta.data?.hoy
+  useCambioDeDia(consulta.data)
+  const { hoy, fecha } = consulta.data ?? {}
   const [dialogo, setDialogo] = useState<Abierto | null>(null)
   const contexto = useMemo(() => ({ abrir: (d: Abierto) => setDialogo(d) }), [])
   const mini = useMenuMini()
@@ -80,13 +81,13 @@ function Sistema() {
         <Menu pantalla={pantalla} hoy={hoy} />
         <div className="panel">
           <main ref={principal} tabIndex={-1}>
-            <Datos de={consulta}>{(s) => <Vista key={pantalla} pantalla={pantalla} params={params} hoy={s.hoy} />}</Datos>
+            <Datos de={consulta}>{(s) => <Vista key={pantalla} pantalla={pantalla} params={params} hoy={s.hoy} fecha={s.fecha} />}</Datos>
           </main>
           {pantalla === 'tablero' && <ColumnaTablero />}
         </div>
       </div>
       {/* Cada diálogo sólo puede cerrarse a sí mismo: una respuesta tardía no toca el que se haya abierto después. */}
-      {dialogo && hoy && <Dialogos d={dialogo} hoy={hoy} seguir={(n) => setDialogo((actual) => (actual === dialogo ? n : actual))} />}
+      {dialogo && hoy && fecha && <Dialogos d={dialogo} hoy={hoy} fecha={fecha} seguir={(n) => setDialogo((actual) => (actual === dialogo ? n : actual))} />}
     </ContextoDialogos>
   )
 }

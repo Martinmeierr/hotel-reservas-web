@@ -1,10 +1,11 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { rangoUtil } from '../lib/fechas.ts'
 import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
   AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
-  ResultadoImportar, Tablero, Tarea, TipoHabitacion,
+  ResultadoImportar, Sesion, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
 import { VACIABLES } from '../lib/comprobante.ts'
 
@@ -29,7 +30,28 @@ export function crearCliente(): QueryClient {
 
 /* ---------- Lecturas ---------- */
 export const useSesion = () =>
-  useQuery({ queryKey: ['sesion'], queryFn: ({ signal }) => pedir<{ ok: true; hoy: string }>('GET', '/api/sesion', { signal }), refetchInterval: 60_000 })
+  useQuery({
+    queryKey: ['sesion'],
+    queryFn: async ({ signal }): Promise<Sesion> => {
+      const s = await pedir<Omit<Sesion, 'fecha'> & Partial<Sesion>>('GET', '/api/sesion', { signal })
+      // Una API anterior al día hotelero manda sólo `hoy`.
+      return { ...s, fecha: s.fecha ?? s.hoy }
+    },
+    refetchInterval: 60_000,
+  })
+
+/** Cuando cambia el día, lo que está en pantalla se pide de nuevo en el momento. Los formularios abiertos no se tocan. */
+export function useCambioDeDia(s: Sesion | undefined) {
+  const cliente = useQueryClient()
+  const dia = s && `${s.hoy}/${s.fecha}`
+  const anterior = useRef(dia)
+  useEffect(() => {
+    if (dia === undefined || anterior.current === dia) return
+    const habia = anterior.current !== undefined
+    anterior.current = dia
+    if (habia) void cliente.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'sesion' })
+  }, [cliente, dia])
+}
 
 export const useTablero = () =>
   useQuery({ queryKey: ['tablero'], queryFn: ({ signal }) => pedir<Tablero>('GET', '/api/tablero', { signal }), refetchInterval: MEDIO_MINUTO })

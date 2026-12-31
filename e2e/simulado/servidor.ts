@@ -1,12 +1,14 @@
 import { createServer } from 'node:http'
-import { crearSimulado } from './simulado.ts'
+import { crearSimulado, fechasDe } from './simulado.ts'
 import { sembrar } from './semilla.ts'
 
 const puerto = Number(process.env.PUERTO ?? 8080)
-const fijo = process.env.HOTEL_HOY
-const hoy = () => fijo ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date())
+/** Con HOTEL_AHORA (instante ISO) el reloj queda fijo. */
+const fijo = process.env.HOTEL_AHORA
+const momento = () => (fijo ? new Date(fijo) : new Date())
+const hoy = () => fechasDe(momento()).hoy
 const clave = process.env.HOTEL_CLAVE_INICIAL ?? '12345'
-const simulado = crearSimulado({ hoy, clave })
+const simulado = crearSimulado({ momento, clave })
 if (process.argv.includes('--semilla')) {
   const { token } = simulado.atender('POST', '/api/sesion', { clave }).cuerpo as { token: string }
   sembrar(simulado, hoy(), token)

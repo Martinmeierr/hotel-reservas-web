@@ -1,3 +1,4 @@
+import type { Barra } from '../api/tipos.ts'
 import { corta, diasDelMes, diasEntre, esMes, fechaUtil, mesDe, nombreMes, sumarDias, sumarMeses } from './fechas.ts'
 
 /** Los días que se ven, los dos incluidos. */
@@ -116,3 +117,7 @@ export function posicionBarra(desde: string, dias: number, entrada: string, sali
 export function columnaDe(x: number, anchoDia: number, dias: number): number {
   return Math.min(dias - 1, Math.max(0, Math.floor(x / anchoDia)))
 }
+
+/** Está por entrar en el día `hoy`. El segundo tramo de una estadía con cambio de habitación no es una entrada. */
+export const entraEn = (hoy: string, b: Barra, todas: Barra[]): boolean =>
+  b.estado === 'reservada' && b.entrada === hoy && !todas.some((o) => o.reserva_id === b.reserva_id && o.entrada < b.entrada)

@@ -56,7 +56,7 @@ describe('ingreso', () => {
   it('salir cierra la sesión aunque el servidor no responda', async () => {
     const t = montar()
     t.abrir()
-    await screen.findByText('Llegadas de hoy')
+    await screen.findByText('Entradas de hoy')
     t.control.interceptar = () => Promise.reject(new TypeError('sin red'))
     await t.usuario.click(screen.getByRole('button', { name: 'Salir' }))
     expect(screen.getByLabelText('Contraseña')).toBeVisible()
@@ -89,7 +89,7 @@ describe('ingreso', () => {
 describe('alta de reserva', () => {
   async function abrirAlta(t: ReturnType<typeof montar>) {
     t.abrir()
-    await screen.findByText('Llegadas de hoy')
+    await screen.findByText('Entradas de hoy')
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
   }
@@ -257,6 +257,8 @@ describe('estados de una pantalla', () => {
       const t = montar({ ruta: '#/limpieza' })
       const { id } = t.reservar({})
       t.llamar('POST', `/api/reservas/${id}/checkin`)
+      // El repaso es desde el día siguiente al que entró.
+      t.reloj.hoy = '2027-01-11'
       t.abrir()
       expect(await screen.findByText(/Sigue Ana Prueba/)).toBeVisible()
       t.control.interceptar = (_, r) => (r === '/api/limpieza' ? { estado: 400, cuerpo: { error: 'x', mensaje: 'Se cayó' } } : undefined)

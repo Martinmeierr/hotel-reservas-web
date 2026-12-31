@@ -174,9 +174,10 @@ const HECHO: Record<Accion, (r: ReservaDetalle, antes: ReservaDetalle) => string
   mudar: (r) => `Mudanza hecha: ahora está en la ${r.habitacion}`,
 }
 
-function Contenido({ r, hoy, editar, cambiar, ver, verComprobante }: {
+function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   r: ReservaDetalle
   hoy: string
+  fecha: string
   editar: () => void
   cambiar: () => void
   ver: (id: number) => void
@@ -190,14 +191,14 @@ function Contenido({ r, hoy, editar, cambiar, ver, verComprobante }: {
   const mudanza = r.mudanza_pendiente
   const pagos = r.pagos
 
-  const dudas = [r.saldo > 0 && `quedan ${pesos(r.saldo)} sin cobrar`, r.salida > hoy && 'se libera antes de la fecha'].filter(Boolean)
+  const dudas = [r.saldo > 0 && `quedan ${pesos(r.saldo)} sin cobrar`, r.salida > fecha && 'se libera antes de la fecha'].filter(Boolean)
   return (
     <>
       <div className="db">
         <Ficha r={r} />
         {r.grupo_reservas.length > 1 && <Grupo r={r} ver={ver} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
-          <div className={r.entrada > hoy ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>
+          <div className={r.entrada > fecha ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>
         )}
         {mudanza && (
           <div className="msg info">
@@ -227,9 +228,10 @@ function Contenido({ r, hoy, editar, cambiar, ver, verComprobante }: {
   )
 }
 
-export function DetalleReserva({ id, hoy, alCerrar, alEditar, alVer, alVerComprobante }: {
+export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVerComprobante }: {
   id: number
   hoy: string
+  fecha: string
   alCerrar: () => void
   alEditar: (r: ReservaDetalle) => void
   alVer: (id: number) => void
@@ -244,7 +246,7 @@ export function DetalleReserva({ id, hoy, alCerrar, alEditar, alVer, alVerCompro
         ? <div className="db"><Datos de={consulta}>{() => null}</Datos></div>
         : cambiando
           ? <CambioHabitacion r={r} hoy={hoy} alTerminar={() => setCambiando(false)} />
-          : <Contenido r={r} hoy={hoy} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} />}
+          : <Contenido r={r} hoy={hoy} fecha={fecha} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} />}
     </Dialogo>
   )
 }

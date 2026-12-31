@@ -18,7 +18,7 @@ function colgar(t: T, metodo: string, ruta: string) {
 }
 async function abrirAlta(t: T) {
   t.abrir()
-  await screen.findByText('Llegadas de hoy')
+  await screen.findByText('Entradas de hoy')
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
   await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
@@ -191,7 +191,7 @@ describe('sesión', () => {
   it('un 401 de fondo explica por qué volvió al ingreso; salir, no', async () => {
     const t = montar()
     t.abrir()
-    await screen.findByText('Llegadas de hoy')
+    await screen.findByText('Entradas de hoy')
     t.control.interceptar = () => ({ estado: 401, cuerpo: { error: 'sin_sesion', mensaje: 'x' } })
     await t.usuario.click(screen.getByRole('link', { name: 'Cobros' }))
     expect(await screen.findByText('La sesión venció o se cerró desde otro dispositivo.')).toBeVisible()
@@ -212,7 +212,7 @@ describe('sesión', () => {
     vi.stubGlobal('AbortSignal', Object.assign(Object.create(AbortSignal) as object, { any: undefined }))
     const t = montar()
     t.abrir()
-    expect(await screen.findByText('Llegadas de hoy')).toBeVisible()
+    expect(await screen.findByText('Entradas de hoy')).toBeVisible()
   })
 })
 

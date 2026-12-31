@@ -71,19 +71,26 @@ function Avisos({ t }: { t: DatosTablero }) {
   return <Grupo titulo="Avisos" nota={filas.length}>{filas.length ? filas : <div className="empty">Nada pendiente.</div>}</Grupo>
 }
 
-const notaLlegada = (r: Reserva) => (r.estado !== 'reservada' ? 'ya ingresó' : r.atrasada ? `atrasada, tenía que llegar el ${corta(r.entrada)}` : 'todavía no llegó')
+const notaEntrada = (r: Reserva) => (r.estado !== 'reservada' ? 'ya ingresó' : r.atrasada ? `atrasada, tenía que entrar el ${corta(r.entrada)}` : 'todavía no entró')
 const notaSalida = (r: Reserva) => (r.estado !== 'alojado' ? 'ya salió' : r.atrasada ? `atrasada, tenía que salir el ${corta(r.salida)}` : 'todavía en la habitación')
 
+function Entradas({ titulo, de }: { titulo: string; de: Reserva[] }) {
+  const faltan = de.filter((r) => r.estado === 'reservada').length
+  return (
+    <Grupo titulo={titulo} nota={faltan ? `faltan entrar ${faltan} de ${de.length}` : de.length ? 'ya ingresaron todos' : ''}>
+      {de.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'reservada' ? 'entra' : 'aloj'} nota={notaEntrada(r)} />)}
+      {!de.length && <div className="empty">Hoy no entra nadie.</div>}
+    </Grupo>
+  )
+}
+
 function Contenido({ t }: { t: DatosTablero }) {
-  const faltaE = t.llegadas.filter((r) => r.estado === 'reservada').length
   const faltaS = t.salidas.filter((r) => r.estado === 'alojado').length
   return (
     <>
       <Ocupacion t={t} />
-      <Grupo titulo="Llegadas de hoy" nota={faltaE ? `faltan llegar ${faltaE} de ${t.llegadas.length}` : t.llegadas.length ? 'ya llegaron todos' : ''}>
-        {t.llegadas.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'reservada' ? 'arr' : 'ok'} nota={notaLlegada(r)} />)}
-        {!t.llegadas.length && <div className="empty">Hoy no entra nadie.</div>}
-      </Grupo>
+      <Entradas titulo="Entradas de hoy" de={t.llegadas} />
+      {!!t.proximas?.length && <Entradas titulo="Entran después de las 10" de={t.proximas} />}
       <Grupo titulo="Salidas de hoy" nota={faltaS ? `faltan salir ${faltaS} de ${t.salidas.length}` : t.salidas.length ? 'ya salieron todos' : ''}>
         {t.salidas.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={notaSalida(r)} />)}
         {!t.salidas.length && <div className="empty">Hoy no sale nadie.</div>}
@@ -93,11 +100,11 @@ function Contenido({ t }: { t: DatosTablero }) {
   )
 }
 
-export function Tablero() {
+export function Tablero({ fecha }: { fecha: string }) {
   const consulta = useTablero()
   return (
     <>
-      <Titulo titulo="Tablero">{consulta.data ? larga(consulta.data.hoy) : 'Cómo viene el día'}</Titulo>
+      <Titulo titulo="Tablero">{consulta.data ? `${larga(consulta.data.hoy)}.${consulta.data.hoy < fecha ? ' El día cambia a las 10:00.' : ''}` : 'Cómo viene el día'}</Titulo>
       <Datos de={consulta}>{(t) => <Contenido t={t} />}</Datos>
     </>
   )
@@ -119,7 +126,7 @@ export function ColumnaTablero() {
       <h2>Cómo está el hotel hoy</h2>
       <div className="prog">
         <Avance que="Ocupadas ahora" a={t.avance.ocupadas} b={t.avance.habitaciones} />
-        <Avance que="Llegadas hechas" a={t.avance.llegadas_hechas} b={t.avance.llegadas} />
+        <Avance que="Entradas hechas" a={t.avance.llegadas_hechas} b={t.avance.llegadas} />
         <Avance que="Salidas hechas" a={t.avance.salidas_hechas} b={t.avance.salidas} />
         <Avance que="Limpieza hecha" a={t.avance.limpieza_hecha} b={t.avance.limpieza} />
         <Avance que="Libres esta noche" a={t.avance.libres_esta_noche} b={t.avance.habitaciones} />
