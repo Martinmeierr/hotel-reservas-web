@@ -401,6 +401,7 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     const disponibles = habitaciones.filter((x) => x.activa).length
     return {
       fecha: h, hoy: h, llegadas, salidas, proximas: h < calendario() ? activas.filter((r) => r.entrada === calendario()) : [],
+      proximas_salidas: h < calendario() ? activas.filter((r) => r.estado !== 'reservada' && r.salida === calendario()) : [],
       avance: {
         ocupadas: habitaciones.filter((x) => ocupante(x.numero)).length, llegadas_hechas: llegadas.filter((r) => r.estado !== 'reservada').length, llegadas: llegadas.length,
         salidas_hechas: salidas.filter((r) => r.estado === 'finalizada').length, salidas: salidas.length, limpieza_hecha: T.filter((t) => t.estado === 'lista').length, limpieza: T.length,

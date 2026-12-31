@@ -9,8 +9,9 @@ import { plural } from '../lib/texto.ts'
 import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion, revisar } from './validarReserva.ts'
 
-export function NuevoBloqueo({ hoy, alCerrar }: { hoy: string; alCerrar: () => void }) {
-  const [d, setD] = useState({ habitacion: '', desde: hoy, hasta: sumarDias(hoy, 1), motivo: '' })
+/** `desde`: la fecha de calendario. El día del hotel, antes de las 10, daría un bloqueo que vence esa misma mañana. */
+export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () => void }) {
+  const [d, setD] = useState({ habitacion: '', desde, hasta: sumarDias(desde, 1), motivo: '' })
   const [falta, setFalta] = useState(false)
   const nuevo = useNuevoBloqueo()
   const disponibilidad = useDisponibilidad(d.desde, d.hasta, null)

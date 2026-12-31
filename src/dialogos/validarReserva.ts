@@ -7,6 +7,8 @@ import { textoChoque } from '../lib/textos.ts'
 export interface Situacion {
   entrada: string
   salida: string
+  /** Con el huésped adentro, la salida no puede ser anterior a esta fecha. */
+  salidaMinima?: string | undefined
   habitacion: string
   /** Las que se reservan junto con ésa. */
   otras?: string[]
@@ -33,6 +35,7 @@ export function revisar(s: Situacion): Resultado {
   if (!s.entrada || !s.salida) return mal('Completá la fecha de entrada y la de salida.')
   if (s.salida <= s.entrada) return mal('La salida tiene que ser posterior a la entrada.')
   if (!rangoUtil(s.entrada, s.salida)) return mal('Revisá las fechas: el año no parece correcto.')
+  if (s.salidaMinima && s.salida < s.salidaMinima) return mal(`La salida no puede ser anterior al ${corta(s.salidaMinima)}.`)
   const noches = plural(diasEntre(s.entrada, s.salida), 'noche')
   const rango = `del ${corta(s.entrada)} al ${corta(s.salida)}`
   if (s.habitaciones === undefined) return { tono: 'info', fuerte: 'Controlando disponibilidad…', resto: '' }

@@ -28,8 +28,10 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
     e.preventDefault()
     if (!elegida || cambio.isPending) return
     cambio.mutate({ habitacion, desde }, {
-      onSuccess: () => {
-        avisar(ahora ? `Listo, pasó a la ${habitacion}` : `Desde el ${corta(desde)} queda en la ${habitacion}`)
+      // Lo que pasó lo dice la respuesta: a las 10 cambia el día y un cambio previsto puede hacerse en el momento.
+      onSuccess: (n) => {
+        const paso = n.tramos.some((t) => t.habitacion === habitacion && t.ocupada && !t.liberada)
+        avisar(paso ? `Listo, pasó a la ${habitacion}` : `Desde el ${corta(desde)} queda en la ${habitacion}`)
         alTerminar()
       },
     })

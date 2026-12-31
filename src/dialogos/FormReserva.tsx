@@ -5,7 +5,7 @@ import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, Reser
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
-import { diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
+import { corta, diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
 import { leerPesos, miles } from '../lib/plata.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { ESTACIONAMIENTOS, MEDIOS, ORIGENES, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
@@ -113,6 +113,12 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     desayuno: r?.desayuno == null ? '' : r.desayuno ? 'si' : 'no',
     estacionamiento: r?.estacionamiento ?? '',
   }))
+  // A las 10 el alta que nadie fechó pasa al día nuevo: si no, guardaría una noche que ya terminó.
+  const [dia, setDia] = useState(hoy)
+  if (dia !== hoy) {
+    setDia(hoy)
+    if (!r && !entradaInicial && d.entrada === dia && d.salida === sumarDias(dia, 1)) setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
+  }
   /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
   const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
   const [error, setError] = useState<Resultado | null>(null)
@@ -144,7 +150,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const revision: Resultado = disponibilidad.isError && controla && !habitaciones
     ? { tono: 'bad', fuerte: 'No se pudo controlar la disponibilidad.', resto: mensajeDe(disponibilidad.error) }
     : revisar({
-        entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, otras: d.otras, monto: montoTexto.trim() === '' ? undefined : leerPesos(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
+        entrada: d.entrada, salida: d.salida, salidaMinima: alojado && d.salida !== r.salida ? fecha : undefined, habitacion: d.habitacion, otras: d.otras, monto: montoTexto.trim() === '' ? undefined : leerPesos(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
         habitaciones: controla ? habitaciones : null,
       })
   const ocupadaPorEsa = opciones.some((h) => !h.libre && h.choque && h.choque.reserva_id !== null && todas.includes(h.numero) && dudosas.includes(h.numero))
@@ -359,6 +365,13 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               </Campo>
             </div>
           </details>
+          {/* De 00:00 a 10:00 se propone la noche que está terminando: sirve para el que llega de madrugada, no para el de la mañana. */}
+          {!r && hoy < fecha && d.entrada === hoy && d.salida === fecha && (
+            <div className="msg info">
+              <b>Esta noche termina hoy a las 10.</b> Si llega ahora y se queda la noche que viene, la entrada es el {corta(fecha)}.
+              <div><button type="button" className="btn sm" onClick={() => poner({ entrada: fecha, salida: sumarDias(fecha, 1) })}>Poner entrada el {corta(fecha)}</button></div>
+            </div>
+          )}
           <div className={`msg ${mensaje.tono}`} role="status"><b>{mensaje.fuerte}</b> {mensaje.resto}</div>
         </div>
         <div className="df">

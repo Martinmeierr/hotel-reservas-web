@@ -108,6 +108,8 @@ export interface Tablero {
   llegadas: Reserva[]
   /** De medianoche a las 10, las que entran en la fecha que empieza: ya se les puede hacer el check-in. Una API anterior no lo manda. */
   proximas?: Reserva[]
+  /** Lo mismo con las que se van esa mañana. */
+  proximas_salidas?: Reserva[]
   salidas: Reserva[]
   avance: {
     ocupadas: number

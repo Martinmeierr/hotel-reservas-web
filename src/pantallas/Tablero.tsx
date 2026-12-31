@@ -84,17 +84,24 @@ function Entradas({ titulo, de }: { titulo: string; de: Reserva[] }) {
   )
 }
 
+function Salidas({ titulo, de }: { titulo: string; de: Reserva[] }) {
+  const faltan = de.filter((r) => r.estado === 'alojado').length
+  return (
+    <Grupo titulo={titulo} nota={faltan ? `faltan salir ${faltan} de ${de.length}` : de.length ? 'ya salieron todos' : ''}>
+      {de.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={notaSalida(r)} />)}
+      {!de.length && <div className="empty">Hoy no sale nadie.</div>}
+    </Grupo>
+  )
+}
+
 function Contenido({ t }: { t: DatosTablero }) {
-  const faltaS = t.salidas.filter((r) => r.estado === 'alojado').length
   return (
     <>
       <Ocupacion t={t} />
       <Entradas titulo="Entradas de hoy" de={t.llegadas} />
       {!!t.proximas?.length && <Entradas titulo="Entran después de las 10" de={t.proximas} />}
-      <Grupo titulo="Salidas de hoy" nota={faltaS ? `faltan salir ${faltaS} de ${t.salidas.length}` : t.salidas.length ? 'ya salieron todos' : ''}>
-        {t.salidas.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={notaSalida(r)} />)}
-        {!t.salidas.length && <div className="empty">Hoy no sale nadie.</div>}
-      </Grupo>
+      {!!t.proximas_salidas?.length && <Salidas titulo="Se van esta mañana" de={t.proximas_salidas} />}
+      <Salidas titulo="Salidas de hoy" de={t.salidas} />
       <Avisos t={t} />
     </>
   )
