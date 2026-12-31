@@ -48,7 +48,7 @@ export function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
     </Campo>
   )
   return (
-    <Dialogo titulo="Cambiar contraseña" alCerrar={alCerrar}>
+    <Dialogo titulo="Cambiar contraseña" alCerrar={alCerrar} ocupado={ocupado}>
       <form onSubmit={(e) => void guardar(e)} noValidate>
         <div className="db">
           <div className="fg">
@@ -61,7 +61,7 @@ export function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
             : <div className="msg info"><b>Conviene una frase de cuatro palabras o más.</b> Al cambiarla se cierran las demás sesiones. Si se olvida, sólo se restablece desde el servidor.</div>}
         </div>
         <div className="df">
-          <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+          <button type="button" className="btn" disabled={ocupado} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={ocupado}>{ocupado ? 'Cambiando…' : 'Cambiar contraseña'}</button>
         </div>
       </form>

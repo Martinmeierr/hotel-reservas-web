@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ErrorApi, mensajeDe } from '../api/cliente.ts'
+import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useAlta, useDisponibilidad, useEdicion } from '../api/consultas.ts'
 import type { AltaReserva, EdicionReserva, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
@@ -34,10 +34,16 @@ interface Borrador {
   notas: string
 }
 
-/** Un campo vacío vale 0; uno que no se entiende, null. */
+/** Una seña vacía vale 0; una que no se entiende, null. */
 const importe = (t: string) => (t.trim() === '' ? 0 : leerPesos(t))
 
-function errorServidor(e: unknown): Resultado {
+function errorServidor(e: unknown, esAlta: boolean): Resultado {
+  if (esIncierto(e)) {
+    return {
+      tono: 'bad', fuerte: 'No sabemos si se guardó.',
+      resto: esAlta ? 'La reserva pudo haberse guardado: revisá Reservas antes de repetirla.' : 'Los cambios pudieron haberse guardado. Volver a guardarlos no los duplica.',
+    }
+  }
   if (e instanceof ErrorApi && e.choque) return { tono: 'bad', fuerte: 'No se guardó.', resto: textoChoque(e.choque) }
   return { tono: 'bad', fuerte: 'No se guardó.', resto: mensajeDe(e) }
 }
@@ -82,7 +88,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const revision: Resultado = disponibilidad.isError && controla && !habitaciones
     ? { tono: 'bad', fuerte: 'No se pudo controlar la disponibilidad.', resto: mensajeDe(disponibilidad.error) }
     : revisar({
-        entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: importe(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
+        entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: montoTexto.trim() === '' ? undefined : leerPesos(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
         habitaciones: controla ? habitaciones : null,
       })
   const mensaje = error ?? revision
@@ -102,7 +108,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     if (!r) return {}
     const nuevo = {
       nombre: d.nombre.trim(), telefono: d.telefono.trim(), documento: d.documento.trim(), codigo_externo: d.codigo_externo.trim(), notas: d.notas.trim(),
-      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: importe(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }),
+      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }),
     }
     return Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle]))
   }
@@ -129,7 +135,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       } else {
         const sena = importe(d.sena) ?? 0
         const cuerpo: AltaReserva = {
-          habitacion: d.habitacion, nombre: d.nombre.trim(), entrada: d.entrada, salida: d.salida, monto: importe(montoTexto) ?? 0,
+          habitacion: d.habitacion, nombre: d.nombre.trim(), entrada: d.entrada, salida: d.salida, monto: leerPesos(montoTexto) ?? 0,
           ...(d.telefono.trim() && { telefono: d.telefono.trim() }),
           ...(d.documento.trim() && { documento: d.documento.trim() }),
           ...(sena > 0 && { sena, medio_sena: d.medio }),
@@ -142,14 +148,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       avisar(`Reserva guardada: habitación ${guardada.habitacion}, ${plural(guardada.noches, 'noche')}`)
       alGuardar(guardada)
     } catch (err) {
-      setError(errorServidor(err))
+      setError(errorServidor(err, !r))
     } finally {
       enviando.current = false
     }
   }
 
   return (
-    <Dialogo titulo={r ? 'Editar reserva' : 'Nueva reserva'} alCerrar={alCerrar}>
+    <Dialogo titulo={r ? 'Editar reserva' : 'Nueva reserva'} alCerrar={alCerrar} ocupado={guardando}>
       <form onSubmit={(e) => void guardar(e)} noValidate>
         <div className="db">
           <div className="fg">
@@ -194,14 +200,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             )}
             <Campo etiqueta="Por dónde llegó">
               {(id) => (
-                <select id={id} disabled={cerrada} value={d.origen} onChange={(e) => poner({ origen: e.target.value as Origen })}>
+                <select id={id} disabled={alojado || cerrada} value={d.origen} onChange={(e) => poner({ origen: e.target.value as Origen })}>
                   {!r?.origen && <option value="">Sin indicar</option>}
                   {ORIGENES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                 </select>
               )}
             </Campo>
             <Campo etiqueta="Código externo">
-              {(id) => <input id={id} disabled={cerrada} autoComplete="off" maxLength={60} value={d.codigo_externo} onChange={(e) => poner({ codigo_externo: e.target.value })} />}
+              {(id) => <input id={id} disabled={alojado || cerrada} autoComplete="off" maxLength={60} value={d.codigo_externo} onChange={(e) => poner({ codigo_externo: e.target.value })} />}
             </Campo>
             <Campo etiqueta="Notas" ancho={Boolean(r)}>
               {(id) => <input id={id} autoComplete="off" maxLength={1000} value={d.notas} onChange={(e) => poner({ notas: e.target.value })} />}
@@ -210,7 +216,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           <div className={`msg ${mensaje.tono}`} role="status"><b>{mensaje.fuerte}</b> {mensaje.resto}</div>
         </div>
         <div className="df">
-          <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+          <button type="button" className="btn" disabled={guardando} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={guardando || revision.tono !== 'ok'}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
         </div>
       </form>

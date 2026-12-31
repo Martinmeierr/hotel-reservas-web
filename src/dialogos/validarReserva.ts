@@ -8,8 +8,8 @@ export interface Situacion {
   entrada: string
   salida: string
   habitacion: string
-  /** null: escrito pero no se entiende. */
-  monto: number | null
+  /** null: escrito pero no se entiende. undefined: sin escribir. */
+  monto: number | null | undefined
   sena: number | null
   /** Lo ya cobrado, al editar: el monto no puede quedar por debajo. */
   pagado: number
@@ -39,6 +39,7 @@ export function revisar(s: Situacion): Resultado {
   if (h && !h.libre) {
     return mal(h.motivo === 'fuera_de_servicio' ? `La ${h.numero} está fuera de servicio.` : h.choque ? textoChoque(h.choque) : `La ${h.numero} no está libre en esas fechas.`)
   }
+  if (s.monto === undefined) return mal('Falta el monto total. Si no se cobra, escribí 0.')
   if (s.monto === null) return mal('Revisá el monto: va en pesos enteros, por ejemplo 48.000.')
   if (s.sena === null) return mal('Revisá la seña: va en pesos enteros, por ejemplo 20.000.')
   if (s.sena > s.monto) return mal('La seña no puede ser mayor que el monto total.')
@@ -46,7 +47,7 @@ export function revisar(s: Situacion): Resultado {
   return {
     tono: 'ok',
     fuerte: s.habitaciones ? `Habitación ${s.habitacion} libre.` : `Habitación ${s.habitacion}.`,
-    resto: `${noches}, ${rango}. Saldo a cobrar: ${pesos(s.monto - s.sena - s.pagado)}.`,
+    resto: `${noches}, ${rango}. ${s.monto === 0 ? `Atención: el monto es ${pesos(0)}, no va a quedar nada por cobrar.` : `Saldo a cobrar: ${pesos(s.monto - s.sena - s.pagado)}.`}`,
   }
 }
 

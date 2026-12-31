@@ -43,7 +43,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
   }
 
   return (
-    <Dialogo titulo={`Habitación ${h.numero}`} alCerrar={alCerrar}>
+    <Dialogo titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending}>
       <form onSubmit={guardar} onChange={() => setAviso('')} noValidate>
         <div className="db">
           <div className="fg">
@@ -63,7 +63,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
             : <p className="hint">La tarifa sirve para sugerir el monto en reservas nuevas. No cambia las ya cargadas.</p>}
         </div>
         <div className="df">
-          <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+          <button type="button" className="btn" disabled={editar.isPending} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={editar.isPending}>{editar.isPending ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </form>

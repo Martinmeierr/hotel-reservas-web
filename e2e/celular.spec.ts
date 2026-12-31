@@ -28,6 +28,7 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   await page.getByRole('button', { name: 'Nueva reserva' }).tap()
   await habitacionAlta(page).selectOption('34')
   await dialogo(page).getByLabel('Nombre y apellido').fill(nombre)
+  await dialogo(page).getByLabel('Monto total ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
   await page.getByRole('region', { name: 'Llegadas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
   const caja = await dialogo(page).boundingBox()

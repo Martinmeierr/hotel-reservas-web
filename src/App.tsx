@@ -21,11 +21,12 @@ import { Planilla } from './pantallas/Planilla.tsx'
 import { Reservas } from './pantallas/Reservas.tsx'
 import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 
-function Dialogos({ d, hoy, abrir, cerrar }: { d: Abierto; hoy: string; abrir: (d: Abierto) => void; cerrar: () => void }) {
+function Dialogos({ d, hoy, seguir }: { d: Abierto; hoy: string; seguir: (siguiente: Abierto | null) => void }) {
+  const cerrar = () => seguir(null)
   switch (d.tipo) {
     case 'alta': return <FormReserva hoy={hoy} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} />
-    case 'edicion': return <FormReserva hoy={hoy} reserva={d.reserva} alCerrar={() => abrir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => abrir({ tipo: 'detalle', id: r.id })} />
-    case 'detalle': return <DetalleReserva id={d.id} hoy={hoy} alCerrar={cerrar} alEditar={(reserva) => abrir({ tipo: 'edicion', reserva })} />
+    case 'edicion': return <FormReserva hoy={hoy} reserva={d.reserva} alCerrar={() => seguir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => seguir({ tipo: 'detalle', id: r.id })} />
+    case 'detalle': return <DetalleReserva id={d.id} hoy={hoy} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo hoy={hoy} alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />
@@ -50,7 +51,7 @@ function Sistema() {
   const consulta = useSesion()
   const hoy = consulta.data?.hoy
   const [dialogo, setDialogo] = useState<Abierto | null>(null)
-  const contexto = useMemo(() => ({ abrir: (d: Abierto) => setDialogo(d), cerrar: () => setDialogo(null) }), [])
+  const contexto = useMemo(() => ({ abrir: (d: Abierto) => setDialogo(d) }), [])
   const mini = useMenuMini()
   const principal = useRef<HTMLElement>(null)
   const anterior = useRef(pantalla)
@@ -75,7 +76,8 @@ function Sistema() {
           {pantalla === 'tablero' && <ColumnaTablero />}
         </div>
       </div>
-      {dialogo && hoy && <Dialogos d={dialogo} hoy={hoy} {...contexto} />}
+      {/* Cada diálogo sólo puede cerrarse a sí mismo: una respuesta tardía no toca el que se haya abierto después. */}
+      {dialogo && hoy && <Dialogos d={dialogo} hoy={hoy} seguir={(n) => setDialogo((actual) => (actual === dialogo ? n : actual))} />}
     </ContextoDialogos>
   )
 }

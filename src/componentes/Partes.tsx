@@ -79,6 +79,9 @@ export function Campo({ etiqueta, ancho, children, ayuda }: { etiqueta: string; 
   )
 }
 
+/** Un doble clic no es una confirmación: el segundo toque vale recién después de este rato. */
+const PAUSA = 600
+
 /** Acción de riesgo: el primer toque pide confirmación, el segundo la hace. */
 export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, className = 'btn warn' }: {
   children: ReactNode
@@ -87,32 +90,41 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
   disabled?: boolean
   className?: string
 }) {
-  const [armado, setArmado] = useState(false)
-  const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(reloj.current), [])
+  const [paso, setPaso] = useState<'quieto' | 'pausa' | 'listo'>('quieto')
+  useEffect(() => {
+    if (paso === 'quieto') return
+    const t = setTimeout(() => setPaso(paso === 'pausa' ? 'listo' : 'quieto'), paso === 'pausa' ? PAUSA : 6000)
+    return () => clearTimeout(t)
+  }, [paso])
   return (
     <button
       type="button"
       className={className}
       disabled={disabled}
-      onBlur={() => setArmado(false)}
+      aria-disabled={paso === 'pausa' || undefined}
+      onBlur={() => setPaso('quieto')}
       onClick={() => {
-        clearTimeout(reloj.current)
-        if (armado) {
-          setArmado(false)
+        if (paso === 'quieto') setPaso('pausa')
+        else if (paso === 'listo') {
+          setPaso('quieto')
           alConfirmar()
-        } else {
-          setArmado(true)
-          reloj.current = setTimeout(() => setArmado(false), 6000)
         }
       }}
     >
-      <span aria-live="polite">{armado ? confirmar : children}</span>
+      <span aria-live="polite">{paso === 'quieto' ? children : confirmar}</span>
     </button>
   )
 }
 
-export function Dialogo({ titulo, extra, alCerrar, ancho, children }: { titulo: string; extra?: ReactNode; alCerrar: () => void; ancho?: boolean; children: ReactNode }) {
+/** `ocupado`: hay un cambio guardándose y no se puede cerrar hasta saber cómo terminó. */
+export function Dialogo({ titulo, extra, alCerrar, ancho, ocupado = false, children }: {
+  titulo: string
+  extra?: ReactNode
+  alCerrar: () => void
+  ancho?: boolean
+  ocupado?: boolean
+  children: ReactNode
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   // De layout, no de efecto común: hay que cerrarlo antes de que salga del documento para que devuelva el foco.
@@ -130,13 +142,18 @@ export function Dialogo({ titulo, extra, alCerrar, ancho, children }: { titulo: 
         // Cancelar el selector de archivos también dispara «cancel», y burbujea.
         if (e.target !== e.currentTarget) return
         e.preventDefault()
-        alCerrar()
+        if (!ocupado) alCerrar()
+      }}
+      onClose={(e) => {
+        // Chrome deja cerrar con un segundo Escape aunque se haya cancelado el primero.
+        const d = e.currentTarget
+        if (e.target === d && ocupado && d.isConnected && !d.open) d.showModal()
       }}
     >
       <div className="dh">
         <h2 id={id}>{titulo}</h2>
         {extra}
-        <button type="button" className="btn sm" onClick={alCerrar}>Cerrar</button>
+        <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>
       </div>
       {children}
     </dialog>

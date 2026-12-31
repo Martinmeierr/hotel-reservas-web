@@ -111,6 +111,7 @@ test('doble toque en guardar carga una sola reserva', async ({ page, api }) => {
   await dialogo(page).getByLabel('Entrada').fill(api.dia(15))
   await habitacionAlta(page).selectOption('4')
   await dialogo(page).getByLabel('Nombre y apellido').fill(nombre)
+  await dialogo(page).getByLabel('Monto total ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).dblclick()
   await expect(dialogo(page)).toHaveCount(0)
   expect(altas).toBe(1)
@@ -125,4 +126,28 @@ test('no se presentó', async ({ page, api }) => {
   await dialogo(page).getByRole('button', { name: 'No se presentó' }).click()
   await dialogo(page).getByRole('button', { name: 'Tocá de nuevo para confirmar' }).click()
   await expect(dialogo(page).getByText('No se presentó', { exact: true })).toBeVisible()
+})
+
+test('mientras guarda, ni insistir con Escape cierra el diálogo', async ({ page, api }) => {
+  await api.vaciar('129')
+  const nombre = unico('Guarda Lento')
+  let soltar = () => {}
+  const espera = new Promise<void>((r) => (soltar = r))
+  await page.route('**/api/reservas', async (ruta) => {
+    if (ruta.request().method() === 'POST') await espera
+    await ruta.continue()
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  const d = dialogo(page)
+  await habitacionAlta(page).selectOption('129')
+  await d.getByLabel('Nombre y apellido').fill(nombre)
+  await d.getByLabel('Monto total ($)').fill('1000')
+  await d.getByRole('button', { name: 'Guardar reserva' }).click()
+  await expect(d.getByRole('button', { name: 'Cerrar' })).toBeDisabled()
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Escape')
+  await expect(d).toBeVisible()
+  await expect(d.getByLabel('Nombre y apellido')).toHaveValue(nombre)
+  soltar()
+  await expect(d).toHaveCount(0)
 })

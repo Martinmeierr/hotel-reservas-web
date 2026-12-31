@@ -11,7 +11,7 @@ export type Abierto =
   | { tipo: 'importar' }
   | { tipo: 'clave' }
 
-export const ContextoDialogos = createContext<{ abrir: (d: Abierto) => void; cerrar: () => void } | null>(null)
+export const ContextoDialogos = createContext<{ abrir: (d: Abierto) => void } | null>(null)
 
 export function useDialogos() {
   const c = useContext(ContextoDialogos)

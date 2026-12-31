@@ -45,7 +45,7 @@ export function NuevoBloqueo({ hoy, alCerrar }: { hoy: string; alCerrar: () => v
   }
   const listo = revision.tono === 'ok'
   return (
-    <Dialogo titulo="Bloquear por fechas" alCerrar={alCerrar}>
+    <Dialogo titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending}>
       <form onSubmit={guardar} noValidate>
         <div className="db">
           <div className="fg">
@@ -68,7 +68,7 @@ export function NuevoBloqueo({ hoy, alCerrar }: { hoy: string; alCerrar: () => v
               : <div className={`msg ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `Se bloquea ${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}.` : revision.resto}</div>}
         </div>
         <div className="df">
-          <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+          <button type="button" className="btn" disabled={nuevo.isPending} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={!listo || nuevo.isPending}>{nuevo.isPending ? 'Bloqueando…' : 'Bloquear'}</button>
         </div>
       </form>

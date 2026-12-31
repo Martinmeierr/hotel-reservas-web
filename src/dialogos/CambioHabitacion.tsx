@@ -60,8 +60,10 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
         ) : (
           <div className="msg info" role="status">
             {ahora
-              ? <><b>Se muda ahora.</b> La {tramo.habitacion} pasa a limpieza y la nueva tiene que estar lista.</>
-              : <><b>Hasta el {corta(desde)} sigue en la {tramo.habitacion}.</b> Después queda en la nueva hasta el {corta(tramo.salida)}.</>}
+              ? <><b>Se muda ahora.</b> La {r.habitacion} pasa a limpieza y la nueva tiene que estar lista.</>
+              : desde === tramo.entrada
+                ? <><b>{r.tramos.length > 1 ? `Todo el tramo de la ${tramo.habitacion}` : 'Toda la estadía'} pasa a la nueva.</b> Del {corta(desde)} al {corta(tramo.salida)}.</>
+                : <><b>Hasta el {corta(desde)} sigue en la {tramo.habitacion}.</b> Después queda en la nueva hasta el {corta(tramo.salida)}.</>}
           </div>
         )}
       </div>
