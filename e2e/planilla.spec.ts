@@ -335,12 +335,14 @@ test('imprimir: hasta 45 días en una hoja; con más, varias, enteras y con las 
     const partes = hojasDeImpresion({ desde: inicio, hasta: fin })
     for (const [i, h] of partes.entries()) {
       const texto = execFileSync('pdftotext', ['-layout', '-f', String(i + 1), '-l', String(i + 1), ruta, '-'], { encoding: 'utf8' })
-      for (const t of ['Hab.', 'Reservada', nombre.slice(0, 5)]) expect(texto, `${dias} días, hoja ${i + 1}`).toContain(t)
+      // Sin espacios: según las letras del sistema, el lector de PDF parte las palabras.
+      const junto = texto.replace(/\s+/g, '')
+      for (const t of ['Hab.', 'Reservada', nombre.slice(0, 5)]) expect(junto, `${dias} días, hoja ${i + 1}`).toContain(t)
       // Todas las habitaciones y todos los días, en cada hoja.
       expect(texto.match(/^\s*(\d{1,3})\b/gm)?.map((x) => x.trim()), `${dias} días, hoja ${i + 1}`).toEqual(expect.arrayContaining(['1', '40', '129', '140']))
-      const numeros = Array.from({ length: h.dias }, (_, n) => String(Number(sumarDias(h.desde, n).slice(8)))).join(' ')
-      expect(texto.replace(/\s+/g, ' ')).toContain(numeros)
-      expect(texto).not.toContain('Imprimir')
+      const numeros = Array.from({ length: h.dias }, (_, n) => String(Number(sumarDias(h.desde, n).slice(8)))).join('')
+      expect(junto).toContain(numeros)
+      expect(junto).not.toContain('Imprimir')
     }
     // La grilla en hojas no queda en la página, y el desplazamiento sigue donde estaba.
     await expect(page.locator('.pl-hoja')).toHaveCount(0)
