@@ -68,7 +68,7 @@ test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page,
   await expect(fila).toBeVisible()
 
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
-  await d.getByLabel('Entrada').fill(api.dia(2))
+  await d.getByLabel('Entrada', { exact: true }).fill(api.dia(2))
   await expect(habitacionAlta(page).locator('option[value="25"]')).toHaveText(new RegExp(`bloqueada: ${motivo}`))
   await page.keyboard.press('Escape')
 

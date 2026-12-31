@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import escribir from 'write-excel-file/universal-single-thread'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HOY, montar } from './ayuda.tsx'
+import { cerrarComprobante, HOY, montar } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -22,7 +22,7 @@ async function abrirAlta(t: T) {
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
   await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
-  await t.usuario.type(dialogo().getByLabelText('Nombre y apellido'), 'Ana Prueba')
+  await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
 }
 async function abrirDetalle(t: T) {
   t.abrir()
@@ -41,7 +41,7 @@ describe('monto', () => {
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '0')
     expect(dialogo().getByText(/el monto es \$\s0/i)).toBeVisible()
     await t.usuario.click(guardar())
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await cerrarComprobante(t)
     expect(t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo).toMatchObject({ monto: 0 })
   })
   it('tampoco se puede vaciar al editar', async () => {
@@ -83,7 +83,7 @@ describe('un diálogo no se cierra mientras guarda', () => {
     cancelar()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await soltar()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await cerrarComprobante(t)
   })
   it('edición', async () => {
     const t = montar()
@@ -134,7 +134,7 @@ it('alojado: no deja tocar lo que la API rechaza', async () => {
   await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
   await dialogo().findByLabelText('Entrada')
   for (const c of ['Entrada', /^Habitación/, 'Por dónde llegó', 'Código externo']) expect(dialogo().getByLabelText(c), String(c)).toBeDisabled()
-  for (const c of ['Salida', 'Nombre y apellido', 'Teléfono', 'Documento', 'Monto total ($)', 'Notas']) expect(dialogo().getByLabelText(c), c).toBeEnabled()
+  for (const c of ['Salida', 'Nombre', 'Apellido', 'Teléfono', 'Documento', 'Monto total ($)', 'Notas']) expect(dialogo().getByLabelText(c), c).toBeEnabled()
 })
 
 it('cambio de habitación desde el primer día: no dice que sigue en la anterior', async () => {

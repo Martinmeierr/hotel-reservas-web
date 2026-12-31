@@ -3,6 +3,7 @@ import { Circulo, Datos, PastillaEstado, Titulo } from '../componentes/Partes.ts
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
+import { nombreCompleto } from '../lib/textos.ts'
 import { plural } from '../lib/texto.ts'
 
 export function Cobros() {
@@ -26,14 +27,14 @@ export function Cobros() {
                   {c.reservas.map((r) => (
                     <tr key={r.id}>
                       <td><Circulo habitacion={r.habitacion} /></td>
-                      <td className="wr"><b>{r.nombre}</b></td>
+                      <td className="wr"><b>{nombreCompleto(r)}</b></td>
                       <td>{corta(r.entrada)}</td>
                       <td>{corta(r.salida)}</td>
                       <td className="n">{pesos(r.monto)}</td>
                       <td className="n">{pesos(r.pagado)}</td>
                       <td className="n saldo">{pesos(r.saldo)}</td>
                       <td><PastillaEstado estado={r.estado} /></td>
-                      <td><button type="button" className="btn sm" aria-label={`Cobrar a ${r.nombre}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>Cobrar</button></td>
+                      <td><button type="button" className="btn sm" aria-label={`Cobrar a ${nombreCompleto(r)}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>Cobrar</button></td>
                     </tr>
                   ))}
                   {!c.reservas.length && <tr><td colSpan={9} className="empty">No hay saldos pendientes.</td></tr>}

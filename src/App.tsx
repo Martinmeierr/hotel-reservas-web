@@ -12,6 +12,7 @@ import { EditarHabitacion } from './dialogos/EditarHabitacion.tsx'
 import { FormReserva } from './dialogos/FormReserva.tsx'
 import { Importar } from './dialogos/Importar.tsx'
 import { Tipos } from './dialogos/Tipos.tsx'
+import { VerComprobante } from './dialogos/VerComprobante.tsx'
 import { useMenuMini } from './lib/preferencias.ts'
 import { useRuta, type Pantalla } from './lib/rutas.ts'
 import { Cobros } from './pantallas/Cobros.tsx'
@@ -25,9 +26,15 @@ import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 function Dialogos({ d, hoy, seguir }: { d: Abierto; hoy: string; seguir: (siguiente: Abierto | null) => void }) {
   const cerrar = () => seguir(null)
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} />
+    case 'alta': return <FormReserva hoy={hoy} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => seguir({ tipo: 'comprobante', id: r.id })} />
     case 'edicion': return <FormReserva hoy={hoy} reserva={d.reserva} alCerrar={() => seguir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => seguir({ tipo: 'detalle', id: r.id })} />
-    case 'detalle': return <DetalleReserva id={d.id} hoy={hoy} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })} />
+    case 'detalle': return (
+      <DetalleReserva
+        key={d.id} id={d.id} hoy={hoy} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })}
+        alVer={(id) => seguir({ tipo: 'detalle', id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
+      />
+    )
+    case 'comprobante': return <VerComprobante id={d.id} alCerrar={() => seguir(d.volver ? { tipo: 'detalle', id: d.id } : null)} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo hoy={hoy} alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />

@@ -49,6 +49,18 @@ export const useReservas = (q: string, estado: string) =>
 export const useReserva = (id: number) =>
   useQuery({ queryKey: ['reserva', id], queryFn: ({ signal }) => pedir<ReservaDetalle>('GET', `/api/reservas/${id}`, { signal }) })
 
+/** La reserva y las que se hicieron con ella, en su orden. Se pide de nuevo cada vez que se abre: lo que se imprime tiene que estar al día. */
+export const useComprobante = (id: number) =>
+  useQuery({
+    queryKey: ['comprobante', id],
+    queryFn: async ({ signal }) => {
+      const una = await pedir<ReservaDetalle>('GET', `/api/reservas/${id}`, { signal })
+      if (!una.grupo_reservas.length) return [una]
+      return Promise.all(una.grupo_reservas.map((g) => (g.id === id ? Promise.resolve(una) : pedir<ReservaDetalle>('GET', `/api/reservas/${g.id}`, { signal }))))
+    },
+    staleTime: 0,
+  })
+
 export const useHistorial = (id: number, abierto: boolean) =>
   useQuery({ queryKey: ['historial', id], queryFn: ({ signal }) => pedir<{ cambios: Cambio[] }>('GET', `/api/reservas/${id}/historial`, { signal }), enabled: abierto })
 

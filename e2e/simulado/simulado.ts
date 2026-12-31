@@ -11,7 +11,7 @@ const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30
 
 interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
 interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; liberada_el: number | null; libero_dia: string | null }
-interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null }
+interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null; grupo: number | null; comprobante: number; apellido: string; fecha_nacimiento: string | null; patente: string; pax: number | null; hora_entrada: string | null; hora_salida: string | null; desayuno_personas: number | null }
 interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
 interface L { habitacion: string; fecha: string; tipo: Tarea['tipo']; orden: number }
 type Cuerpo = Record<string, unknown>
@@ -32,6 +32,7 @@ class Rechazo extends Error {
 const no = (estado: number, codigo: string, mensaje: string, extra?: object): never => {
   throw new Rechazo(estado, codigo, mensaje, extra)
 }
+const completo = (r: { nombre: string; apellido?: string | undefined }) => [r.nombre, r.apellido].filter(Boolean).join(' ')
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export interface Simulado {
@@ -84,7 +85,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
 
   function buscarChoque(h: string, e: string, s: string, excluir?: (t: T) => boolean): Choque | null {
     const t = tramos.find((x) => x.activo && x.habitacion === h && x.entrada < s && e < x.salida && !excluir?.(x))
-    return t ? { habitacion: h, nombre: t.motivo ?? res(t.reserva_id ?? 0).nombre, entrada: t.entrada, salida: t.salida, reserva_id: t.reserva_id } : null
+    return t ? { habitacion: h, nombre: t.motivo ?? completo(res(t.reserva_id ?? 0)), entrada: t.entrada, salida: t.salida, reserva_id: t.reserva_id } : null
   }
   function exigirLibre(h: string, e: string, s: string, excluir?: (t: T) => boolean) {
     if (!hab(h).activa) no(409, 'fuera_de_servicio', `La ${h} está fuera de servicio.`)
@@ -103,7 +104,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const o = ocupante(h)
     if (!hab(h).activa) return `La ${h} está fuera de servicio.`
     if (bloqueada(h)) return `La ${h} está bloqueada.`
-    if (o) return `Falta que salga ${res(o.reserva_id ?? 0).nombre}.`
+    if (o) return `Falta que salga ${completo(res(o.reserva_id ?? 0))}.`
     return sucia(h) ? 'Falta marcarla como limpia en Limpieza.' : null
   }
   function motivoNoCheckin(r: R): string | null {
@@ -136,6 +137,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       pagos: pagos.filter((p) => p.reserva_id === r.id).map(({ anulado_el, reserva_id: _, ...p }): Pago => ({ ...p, anulado: anulado_el !== null })),
       puede_checkin: motivo === null,
       motivo_no_checkin: r.estado === 'reservada' ? motivo : null,
+      grupo_reservas: r.grupo === null ? [] : reservas.filter((x) => x.grupo === r.grupo).map(aReserva).map(({ id, habitacion, entrada, salida, estado, monto, sena, pagado, saldo }) => ({ id, habitacion, entrada, salida, estado, monto, sena, pagado, saldo })),
       mudanza_pendiente: futuro && (r.estado === 'alojado' || r.estado === 'reservada') ? { habitacion: futuro.habitacion, desde: futuro.entrada } : null,
     }
   }
@@ -156,6 +158,22 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (e !== undefined && !['no', 'si', 'auto', 'moto', 'camioneta'].includes(e)) no(422, 'cuerpo_invalido', 'El campo estacionamiento no es válido.')
     return { ...(d !== undefined && { desayuno: d as boolean }), ...(e !== undefined && { estacionamiento: e as Estacionamiento }) }
   }
+  /** Los datos del comprobante que hayan venido. */
+  const deComprobante = (c: Cuerpo) => {
+    const [apellido, patente, nacimiento] = [texto(c, 'apellido'), texto(c, 'patente'), texto(c, 'fecha_nacimiento')]
+    if ((apellido?.length ?? 0) > 200 || (patente?.length ?? 0) > 20) no(400, 'dato_invalido', 'El apellido o la patente es demasiado largo.')
+    if (nacimiento !== undefined && (!esFecha(nacimiento) || nacimiento < '1900-01-01' || nacimiento > hoy())) no(400, 'dato_invalido', 'La fecha de nacimiento no es válida.')
+    const cantidad = (k: string) => {
+      const n = entero(c, k)
+      return n === undefined || (n >= 1 && n <= 50) ? n : no(400, 'dato_invalido', `El campo ${k} va de 1 a 50.`)
+    }
+    const hora = (k: string) => {
+      const h = texto(c, k)
+      return h === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : no(400, 'dato_invalido', `El campo ${k} no es una hora.`)
+    }
+    const d = { apellido, patente: patente?.toUpperCase(), fecha_nacimiento: nacimiento, pax: cantidad('pax'), desayuno_personas: cantidad('desayuno_personas'), hora_entrada: hora('hora_entrada'), hora_salida: hora('hora_salida') }
+    return Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)) as { [K in keyof typeof d]?: NonNullable<(typeof d)[K]> }
+  }
   const fecha = (c: Cuerpo, k: string): string => {
     const v = texto(c, k) ?? ''
     return esFecha(v) ? v : no(400, 'fecha_invalida', `Falta la fecha «${k}» o no es válida.`)
@@ -171,14 +189,29 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     pagos.push(p)
     anotar(r.id, 'pago', null, p)
   }
-  function alta(c: Cuerpo, forzarEstado?: Estado): R {
+  /** Una por habitación, todas o ninguna. El total se reparte parejo y lo que sobra, de a un peso, va a las primeras. */
+  function altaGrupo(c: Cuerpo): R {
+    if (c.habitaciones == null) return alta(c)
+    const hs = c.habitaciones as string[]
+    if (c.habitacion != null || !Array.isArray(hs) || hs.length < 2 || hs.length > 10 || new Set(hs).size !== hs.length) return no(400, 'dato_invalido', 'Elegí entre 2 y 10 habitaciones distintas.')
+    const [monto, sena] = [entero(c, 'monto') ?? 0, entero(c, 'sena') ?? 0]
+    if (sena > monto) no(400, 'supera_saldo', 'La seña no puede superar el monto.')
+    for (const h of hs) exigirLibre(h, fecha(c, 'entrada'), fecha(c, 'salida'))
+    const parte = (total: number, i: number) => Math.floor(total / hs.length) + (i < total % hs.length ? 1 : 0)
+    const grupo = serie++
+    const numero = proximoComprobante()
+    const l = hs.map((habitacion, i) => alta({ ...c, habitacion, monto: parte(monto, i), sena: parte(sena, i) }, undefined, { grupo, comprobante: numero }))
+    return l[0] ?? no(500, 'interno', 'Grupo vacío')
+  }
+  const proximoComprobante = () => Math.max(0, ...reservas.map((r) => r.comprobante)) + 1
+  function alta(c: Cuerpo, forzarEstado?: Estado, grupo?: Pick<R, 'grupo' | 'comprobante'>): R {
     const habitacion = texto(c, 'habitacion') ?? ''
     const nombre = texto(c, 'nombre') ?? ''
     const entrada = fecha(c, 'entrada')
     const salida = fecha(c, 'salida')
     const monto = entero(c, 'monto') ?? 0
     const sena = entero(c, 'sena') ?? 0
-    if (!nombre) no(400, 'falta_nombre', 'Falta el nombre y apellido.')
+    if (!nombre) no(400, 'falta_nombre', 'Falta el nombre.')
     if (monto < 0) no(400, 'monto_invalido', 'El monto no puede ser negativo.')
     rango(entrada, salida)
     exigirLibre(habitacion, entrada, salida)
@@ -187,7 +220,9 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       id: serie++, nombre, telefono: texto(c, 'telefono') ?? '', documento: texto(c, 'documento') ?? '', monto, estado: forzarEstado ?? 'reservada',
       origen: (texto(c, 'origen') as Origen | undefined) ?? null, codigo_externo: texto(c, 'codigo_externo') ?? '', notas: texto(c, 'notas') ?? '',
       desayuno: null, estacionamiento: null, ...servicios(c),
+      ...(grupo ?? { grupo: null, comprobante: proximoComprobante() }), apellido: '', fecha_nacimiento: null, patente: '', pax: null, hora_entrada: '14:00', hora_salida: '10:00', desayuno_personas: null, ...deComprobante(c),
     }
+    if (r.desayuno === false) r.desayuno_personas = null
     reservas.push(r)
     anotar(r.id, 'reserva', null, r)
     const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
@@ -224,8 +259,9 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const antes = { ...r }
     Object.assign(r, {
       nombre: texto(c, 'nombre') ?? r.nombre, telefono: texto(c, 'telefono') ?? r.telefono, documento: texto(c, 'documento') ?? r.documento, monto,
-      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c),
+      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c), ...deComprobante(c),
     })
+    if (r.desayuno === false) r.desayuno_personas = null
     if (JSON.stringify(antes) !== JSON.stringify(r)) anotar(r.id, 'reserva', antes, r)
   }
   function pasar(r: R, estado: Estado) {
@@ -311,7 +347,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     for (const h of habitaciones) {
       const o = ocupante(h.numero)
       const libero = tramos.filter((t) => t.habitacion === h.numero && t.libero_dia === hoy()).at(-1)
-      const nombre = (t: T | undefined) => (t?.reserva_id ? res(t.reserva_id).nombre : null)
+      const nombre = (t: T | undefined) => (t?.reserva_id ? completo(res(t.reserva_id)) : null)
       const entra = tramos.find((t) => t.activo && t.reserva_id && t.habitacion === h.numero && t.entrada <= hoy() && hoy() < t.salida && res(t.reserva_id).estado === 'reservada')
       const hecha = limpiezas.filter((l) => l.habitacion === h.numero && l.fecha === hoy()).at(-1)
       const base = { habitacion: h.numero, tipo_habitacion: h.tipo, entra: nombre(entra), urgente: !!entra, orden: h.orden, sigue: null }
@@ -348,7 +384,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       recambios: T.filter((t) => t.urgente && t.estado !== 'lista').map((t) => ({ habitacion: t.habitacion, sale: t.sale ?? '', entra: t.entra ?? '', salio: t.estado !== 'espera' })),
       sin_sena: activas.filter((r) => r.estado === 'reservada' && r.monto > 0 && r.pagado === 0 && r.entrada >= h && diasEntre(h, r.entrada) <= 4),
       mudanzas: reservas.filter((r) => r.estado === 'alojado').map(detalle).filter((r) => r.mudanza_pendiente && r.mudanza_pendiente.desde <= h)
-        .map((r) => ({ reserva_id: r.id, nombre: r.nombre, desde_habitacion: r.habitacion, a_habitacion: r.mudanza_pendiente?.habitacion ?? '' })),
+        .map((r) => ({ reserva_id: r.id, nombre: completo(r), desde_habitacion: r.habitacion, a_habitacion: r.mudanza_pendiente?.habitacion ?? '' })),
       ocupacion: Array.from({ length: 24 }, (_, i) => ({ fecha: sumarDias(h, i - 7), ocupadas: noche(sumarDias(h, i - 7)), disponibles })),
     }
   }
@@ -377,7 +413,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const rechazadas: { fila: number; motivo: string }[] = []
     for (const f of filas) {
       try {
-        const ya = tramos.some((t) => t.activo && t.habitacion === f.habitacion && t.entrada === f.entrada && t.salida === f.salida && t.reserva_id && sinAcentos(res(t.reserva_id).nombre) === sinAcentos(f.nombre))
+        const ya = tramos.some((t) => t.activo && t.habitacion === f.habitacion && t.entrada === f.entrada && t.salida === f.salida && t.reserva_id && sinAcentos(completo(res(t.reserva_id))) === sinAcentos(completo(f)))
         if (ya) no(409, 'ya_cargada', 'Ya cargada')
         alta({ ...f }, f.salida < hoy() ? 'finalizada' : undefined)
         importadas++
@@ -427,7 +463,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
           hoy: hoy(), mes, habitaciones: habitaciones.map(({ numero, tipo, activa }) => ({ numero, tipo, activa })),
           barras: tramos.filter((t) => t.activo && t.entrada < b && t.salida >= a).map((t) => ({
             tramo_id: t.id, reserva_id: t.reserva_id, habitacion: t.habitacion, entrada: t.entrada, salida: t.salida,
-            nombre: t.motivo ?? res(t.reserva_id ?? 0).nombre, estado: t.reserva_id ? res(t.reserva_id).estado : 'bloqueo',
+            nombre: t.motivo ?? completo(res(t.reserva_id ?? 0)), estado: t.reserva_id ? res(t.reserva_id).estado : 'bloqueo',
           })),
         })
       }
@@ -448,12 +484,14 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       case 'GET reservas': {
         const est = q.get('estado') ?? 'activas'
         const b = sinAcentos(q.get('q') ?? '').trim()
+        // Nombre y apellido, juntos y en cualquier orden.
+        const cumple = (r: Reserva) => [`${r.nombre} ${r.apellido}`, `${r.apellido} ${r.nombre}`, r.telefono, r.habitacion, r.codigo_externo].some((x) => sinAcentos(x).includes(b))
         return ok({
           reservas: reservas.filter((r) => est === 'todas' || (est === 'activas' ? r.estado === 'reservada' || r.estado === 'alojado' : r.estado === est)).map(aReserva)
-            .filter((r) => !b || sinAcentos(`${r.nombre} ${r.telefono} ${r.habitacion} ${r.codigo_externo}`).includes(b)).sort((x, y) => x.entrada.localeCompare(y.entrada) || x.id - y.id),
+            .filter((r) => !b || cumple(r)).sort((x, y) => x.entrada.localeCompare(y.entrada) || x.id - y.id),
         })
       }
-      case 'POST reservas': return ok(detalle(alta(c)), 201)
+      case 'POST reservas': return ok(detalle(altaGrupo(c)), 201)
       case 'GET reservas/x': return ok(detalle(res(id)))
       case 'PATCH reservas/x': editar(res(id), c); return ok(detalle(res(id)))
       case 'GET reservas/x/historial': res(id); return ok({ cambios: historial.filter((h) => h.reserva_id === id).map(({ reserva_id: _, ...h }) => h).reverse() })

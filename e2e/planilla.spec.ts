@@ -22,8 +22,8 @@ test('las barras van de mediodía a mediodía y un recambio se toca', async ({ p
   await page.keyboard.press('Escape')
   // Tocar un vacío abre el alta con la habitación y el día puestos.
   await pista.click({ position: { x: 14 * 34 + 10, y: 16 } })
-  await expect(dialogo(page).getByLabel('Entrada')).toHaveValue(`${mes}-15`)
-  await expect(dialogo(page).getByLabel('Salida')).toHaveValue(`${mes}-16`)
+  await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(`${mes}-15`)
+  await expect(dialogo(page).getByLabel('Salida', { exact: true })).toHaveValue(`${mes}-16`)
   await expect(habitacionAlta(page)).toHaveValue('19')
 })
 

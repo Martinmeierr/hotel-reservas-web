@@ -33,13 +33,15 @@ export const ESTACIONAMIENTOS: [Estacionamiento, string][] = [
   ['no', 'No'], ['si', 'Sí'], ['auto', 'Auto'], ['moto', 'Moto'], ['camioneta', 'Camioneta'],
 ]
 export const SIN_CARGAR = 'Sin cargar'
+/** Sólo `Reserva` los trae separados; en las demás respuestas ya viene completo. */
+export const nombreCompleto = (r: Pick<Reserva, 'nombre' | 'apellido'>): string => [r.nombre, r.apellido].filter(Boolean).join(' ')
 /** Vacío si está sin cargar. */
-export const nombreDesayuno = (d: Reserva['desayuno']): string => (d == null ? '' : d ? 'Sí' : 'No')
+export const nombreDesayuno = (d: Reserva['desayuno'], personas?: number | null): string => (d == null ? '' : d ? (personas ? `Sí (${personas})` : 'Sí') : 'No')
 export const nombreEstacionamiento = (e: Reserva['estacionamiento']): string => (e == null ? '' : ESTACIONAMIENTOS.find(([v]) => v === e)?.[1] ?? e)
 
 /** Lo que esté cargado de los dos, para la lista. */
-export function textoServicios(r: Pick<Reserva, 'desayuno' | 'estacionamiento'>): string[] {
-  const [d, e] = [nombreDesayuno(r.desayuno), nombreEstacionamiento(r.estacionamiento)]
+export function textoServicios(r: Pick<Reserva, 'desayuno' | 'desayuno_personas' | 'estacionamiento'>): string[] {
+  const [d, e] = [nombreDesayuno(r.desayuno, r.desayuno_personas), nombreEstacionamiento(r.estacionamiento)]
   return [d && `Desayuno: ${d.toLowerCase()}`, e && `Estacionamiento: ${e.toLowerCase()}`].filter((t) => t !== '')
 }
 export const nombreMedio = (m: Medio): string => MEDIOS.find(([v]) => v === m)?.[1] ?? m

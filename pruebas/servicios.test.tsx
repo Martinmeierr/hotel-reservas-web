@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Reserva } from '../src/api/tipos.ts'
 import { legible } from '../src/lib/historial.ts'
-import { montar } from './ayuda.tsx'
+import { cerrarComprobante, montar } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -30,7 +30,7 @@ describe('desayuno y estacionamiento', () => {
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
     await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
-    await t.usuario.type(dialogo().getByLabelText('Nombre y apellido'), 'Ana Prueba')
+    await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
     const [d, e] = [dialogo().getByLabelText('Desayuno'), dialogo().getByLabelText('Estacionamiento')]
     expect([d, e].map((x) => (x as HTMLSelectElement).selectedOptions[0]?.textContent)).toEqual(['Sin cargar', 'Sin cargar'])
@@ -41,7 +41,7 @@ describe('desayuno y estacionamiento', () => {
       await t.usuario.selectOptions(e, 'Moto')
     }
     await guardar(t)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await cerrarComprobante(t)
     const cuerpo = t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo
     if (elige) expect(cuerpo).toMatchObject({ desayuno: false, estacionamiento: 'moto' })
     else for (const k of ['desayuno', 'estacionamiento']) expect(cuerpo).not.toHaveProperty(k)

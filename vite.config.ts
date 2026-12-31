@@ -36,8 +36,8 @@ export default defineConfig(({ mode, command }) => {
     base: env.VITE_BASE || '/',
     ...(command === 'serve' && { html: { cspNonce: NONCE } }),
     plugins: [react(), csp(api || 'http://127.0.0.1:8080')],
-    // Se cargan recién al usar Excel: sin esto, el servidor de desarrollo las descubre tarde y recarga la página.
-    optimizeDeps: { include: ['fflate', 'read-excel-file/universal-single-thread', 'write-excel-file/universal-single-thread'] },
+    // Se cargan recién al usar Excel o el PDF: sin esto, el servidor de desarrollo las descubre tarde y recarga la página.
+    optimizeDeps: { include: ['fflate', 'read-excel-file/universal-single-thread', 'write-excel-file/universal-single-thread', 'pdf-lib', '@pdf-lib/fontkit'] },
     build: { assetsInlineLimit: 0, target: 'es2022', modulePreload: { polyfill: false } },
     test: {
       environment: 'jsdom',

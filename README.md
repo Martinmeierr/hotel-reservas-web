@@ -28,7 +28,7 @@ npm run simulado -- --semilla
 | `npm run e2e:simulado` | Los mismos flujos contra el servidor simulado |
 | `node e2e/capturas.ts <url> <carpeta>` | Pantallazos de todas las pantallas |
 
-La primera vez: `npx playwright install chromium`.
+La primera vez: `npx playwright install chromium`. Los e2e del comprobante leen los PDF con poppler (`brew install poppler`); con `MUESTRAS=carpeta` dejan ahí las capturas y los PDF.
 
 ## Publicarlo
 
@@ -48,7 +48,7 @@ La API tiene que aceptar el origen de Pages en `HOTEL_ORIGENES`.
 
 ```
 src/api         cliente HTTP, tipos del contrato y consultas
-src/lib         fechas, plata, planilla y Excel, sin React
+src/lib         fechas, plata, planilla, comprobante y Excel, sin React
 src/pantallas   una por módulo
 src/dialogos    alta, detalle, cambio de habitación, importar…
 pruebas         Vitest

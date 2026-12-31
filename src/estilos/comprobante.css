@@ -1,0 +1,59 @@
+/* Comprobante de reserva: docs/comprobante.pdf del repo de la API. No hereda el tema: es papel, siempre claro. */
+.cmp { color-scheme: light; width: 794px; height: 374px; box-sizing: border-box; padding: 40px 40px 36px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; background: #FEFEFE; color: #0F172A; font: 13px/1.35 'Source Sans 3', Arial, sans-serif; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cmp-head { display: flex; align-items: center; gap: 12px; }
+.cmp-logo { width: 52px; height: 52px; object-fit: contain; flex: none; }
+.cmp-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.cmp-id h3 { margin: 0; padding: 0; border: 0; font: 700 21px/1.1 'Libre Baskerville', Georgia, serif; }
+.cmp-id span, .cmp-foot { font-size: 12px; color: #454F5E; }
+.cmp-boxes { display: flex; gap: 8px; align-self: stretch; }
+.cmp-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 12px; border: 1px solid #BE9D57; white-space: nowrap; }
+.cmp-box.is-hab { background: #D4BA4C; border-color: #D4BA4C; padding-inline: 14px; }
+.cmp-box small { font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.cmp-box b { font: 700 24px/1 'Libre Baskerville', Georgia, serif; }
+.cmp-box b.is-empty { width: 100%; height: 24px; border-bottom: 1px solid #BE9D57; }
+.cmp-rule { height: 2px; background: #D4BA4C; }
+.cmp-body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.cmp-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cmp-col.is-stay { border-left: 3px double #0F172A; padding-left: 16px; }
+.cmp-row { display: flex; align-items: baseline; gap: 8px; }
+.cmp-row .k { font-size: 12px; color: #454F5E; white-space: nowrap; }
+.cmp-row .k.is-strong { font-weight: 700; color: #0F172A; }
+.cmp-col.is-stay .k { width: 106px; }
+.cmp-col.is-stay .k.is-date { width: 62px; }
+.cmp-col.is-stay .k.is-hora { width: auto; }
+.cmp-row .v { flex: 1; min-width: 0; padding: 0 4px 1px; border-bottom: 1px solid #BE9D57; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Vacía mide lo mismo que escrita. */
+.cmp-row .v:empty::before { content: '\200b'; }
+.cmp-row .v.is-soft { font-weight: 400; }
+.cmp-row .v.is-time { flex: none; width: 52px; }
+.cmp-row .v.is-amount { flex: none; min-width: 76px; text-align: right; }
+.cmp-nota { font-size: 12px; white-space: nowrap; }
+.cmp-sign { display: flex; align-items: flex-end; gap: 18px; }
+.cmp-sign .line { flex: 1; display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 700; }
+.cmp-sign .line i { flex: 1; height: 20px; border-bottom: 1px solid #0F172A; }
+.cmp-total { display: flex; align-items: baseline; gap: 12px; padding: 4px 12px; background: #F9F0C8; border: 1px solid #BE9D57; }
+.cmp-total small { font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.cmp-total b { font: 700 19px/1.2 'Libre Baskerville', Georgia, serif; }
+.cmp-foot { display: flex; justify-content: space-between; gap: 12px; }
+.cmp-sello { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-15deg); font: 700 68px/1 'Libre Baskerville', Georgia, serif; letter-spacing: 6px; white-space: nowrap; color: #8B1A1A; opacity: 0.35; pointer-events: none; }
+
+/* ---------- Vista previa ---------- */
+dialog.comprobante { width: min(850px, calc(100% - 24px)); }
+.cmp-vista { display: flex; flex-direction: column; gap: 14px; }
+.cmp-marco { overflow: hidden; border-radius: 4px; outline: 1px solid var(--line); height: calc(374px * var(--e)); width: calc(794px * var(--e)); margin-inline: auto; flex: none; }
+.cmp-marco .cmp { transform: scale(var(--e)); transform-origin: 0 0; }
+.cmp-acciones { align-items: flex-end; }
+.cmp-acciones .f { margin-right: auto; flex: 1 1 200px; max-width: 300px; }
+.cmp-print { display: none; }
+
+/* ---------- Impresión: sólo la hoja, sin nada de la pantalla ---------- */
+@page comprobante { size: 210mm 99mm; margin: 0; }
+@page comprobante-a4 { size: A4 portrait; margin: 0; }
+@media (max-width: 560px) { .cmp-acciones .f { flex-basis: 100%; max-width: none; } }
+@media print {
+  body:has(> .cmp-print) > *:not(.cmp-print) { display: none !important; }
+  .cmp-print { display: block; page: comprobante; }
+  .cmp-print.a4 { page: comprobante-a4; }
+  .cmp-print .cmp { width: 210mm; height: 99mm; break-inside: avoid; }
+  .cmp-print .cmp + .cmp { break-before: page; }
+}

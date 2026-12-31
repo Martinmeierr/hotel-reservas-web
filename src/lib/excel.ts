@@ -65,6 +65,8 @@ function admite(campo: Campo, t: string): boolean {
   if (t.startsWith('rango')) return false
   // «Ciudad de origen» no es por dónde llegó la reserva.
   if (campo === 'origen') return false
+  // «Hora de entrada» no es la fecha.
+  if ((campo === 'entrada' || campo === 'salida') && /\b(hora|horario)\b/.test(t)) return false
   if (campo === 'desayuno' || campo === 'estacionamiento') return !NO_ES_SERVICIO.test(t)
   return !(campo === 'monto' && noEsTotal(t)) && (campo === 'notas' || !SERVICIO.test(t))
 }
@@ -163,10 +165,17 @@ function leerOpcion<V>(c: Celda, entender: (t: string) => V | undefined): V | nu
   const crudo = typeof c === 'boolean' ? (c ? 'si' : 'no') : leerTexto(c)
   return crudo === '' || crudo === '-' ? undefined : entender(normalizar(crudo)) ?? null
 }
+/** Tope de la API. */
+const MAX_PERSONAS = 50
 /** «SI X 2»: el hotel anota también para cuántos. */
 const SI = /^si( x [1-9]\d*)?$/
 
-export const leerDesayuno = (c: Celda) => leerOpcion(c, (t) => (SI.test(t) ? true : t === 'no' ? false : undefined))
+const leerDesayuno = (c: Celda) =>
+  leerOpcion(c, (t) => {
+    /** 0: no dice para cuántos. */
+    const personas = Number(/\d+$/.exec(t)?.[0] ?? 0)
+    return SI.test(t) && personas <= MAX_PERSONAS ? { desayuno: true, personas } : t === 'no' ? { desayuno: false, personas: 0 } : undefined
+  })
 
 const VEHICULOS: [Estacionamiento, RegExp][] = [
   ['auto', /^(autos?|si( x [1-9]\d*)? ?(a|autos?))$/],
@@ -216,7 +225,7 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
     const rotas = CON_ERROR.filter((c) => esError(de(c)))
     if (rotas.length) return void rechazadas.push({ fila, motivo: rotas.map((c) => `${CAMPOS[c]}: la celda tiene un error de Excel (${leerTexto(de(c))})`).join('; ') })
     const habitacion = leerHabitacion(de('habitacion'))
-    const nombre = [leerTexto(de('nombre')), leerTexto(de('apellido'))].filter(Boolean).join(' ')
+    const [nombre = '', apellido] = [leerTexto(de('nombre')), leerTexto(de('apellido'))].filter(Boolean)
     const entrada = leerFecha(de('entrada'))
     const salida = leerFecha(de('salida'))
     const precio = leerImporte(de('monto'))
@@ -246,10 +255,12 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
     const [telefono, notas] = [de('telefono'), de('notas')].map((c) => (esError(c) ? '' : leerTexto(c)))
     filas.push({
       fila, habitacion, nombre, entrada, salida,
+      ...(apellido && { apellido }),
       ...(telefono && { telefono }),
       ...(typeof monto === 'number' && { monto }),
       ...(typeof sena === 'number' && { sena }),
-      ...(typeof desayuno === 'boolean' && { desayuno }),
+      ...(desayuno && { desayuno: desayuno.desayuno }),
+      ...(desayuno?.personas && { desayuno_personas: desayuno.personas }),
       ...(estacionamiento && { estacionamiento }),
       ...(origen && { origen }),
       ...(notas && { notas }),
@@ -274,7 +285,8 @@ export interface Columna { titulo: string; ancho: number; tipo: TipoColumna; val
 
 export const COLUMNAS: Columna[] = [
   { titulo: 'Habitación', ancho: 11, tipo: 'texto', valor: (r) => r.habitacion },
-  { titulo: 'Nombre y apellido', ancho: 30, tipo: 'texto', valor: (r) => r.nombre },
+  { titulo: 'Nombre', ancho: 24, tipo: 'texto', valor: (r) => r.nombre },
+  { titulo: 'Apellido', ancho: 20, tipo: 'texto', valor: (r) => r.apellido },
   { titulo: 'Teléfono', ancho: 18, tipo: 'texto', valor: (r) => r.telefono },
   { titulo: 'Documento', ancho: 14, tipo: 'texto', valor: (r) => r.documento },
   { titulo: 'Entrada', ancho: 12, tipo: 'fecha', valor: (r) => r.entrada },
@@ -287,7 +299,13 @@ export const COLUMNAS: Columna[] = [
   { titulo: 'Estado', ancho: 15, tipo: 'texto', valor: (r) => ESTADOS[r.estado][0] },
   { titulo: 'Origen', ancho: 12, tipo: 'texto', valor: (r) => (r.origen ? nombreOrigen(r.origen) : '') },
   { titulo: 'Código externo', ancho: 16, tipo: 'texto', valor: (r) => r.codigo_externo },
-  { titulo: 'Desayuno', ancho: 11, tipo: 'texto', valor: (r) => nombreDesayuno(r.desayuno) },
+  { titulo: 'Desayuno', ancho: 11, tipo: 'texto', valor: (r) => (r.desayuno && r.desayuno_personas ? `Sí x ${r.desayuno_personas}` : nombreDesayuno(r.desayuno)) },
   { titulo: 'Estacionamiento', ancho: 17, tipo: 'texto', valor: (r) => nombreEstacionamiento(r.estacionamiento) },
+  { titulo: 'Pax', ancho: 7, tipo: 'numero', valor: (r) => r.pax },
+  { titulo: 'Hora de entrada', ancho: 15, tipo: 'texto', valor: (r) => r.hora_entrada },
+  { titulo: 'Hora de salida', ancho: 14, tipo: 'texto', valor: (r) => r.hora_salida },
+  { titulo: 'Fecha de nacimiento', ancho: 19, tipo: 'fecha', valor: (r) => r.fecha_nacimiento },
+  { titulo: 'Patente', ancho: 12, tipo: 'texto', valor: (r) => r.patente },
+  { titulo: 'Comprobante', ancho: 13, tipo: 'numero', valor: (r) => r.comprobante },
   { titulo: 'Notas', ancho: 40, tipo: 'texto', valor: (r) => r.notas },
 ]

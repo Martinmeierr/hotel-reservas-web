@@ -120,11 +120,13 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
 }
 
 /** `ocupado`: hay un cambio guardándose y no se puede cerrar hasta saber cómo terminó. */
-export function Dialogo({ titulo, extra, alCerrar, ancho, ocupado = false, children }: {
+export function Dialogo({ titulo, extra, alCerrar, clase, sinCerrar = false, ocupado = false, children }: {
   titulo: string
   extra?: ReactNode
   alCerrar: () => void
-  ancho?: boolean
+  clase?: 'ancho' | 'comprobante'
+  /** El botón de cerrar lo pone quien lo usa, junto a sus acciones. */
+  sinCerrar?: boolean
   ocupado?: boolean
   children: ReactNode
 }) {
@@ -139,7 +141,7 @@ export function Dialogo({ titulo, extra, alCerrar, ancho, ocupado = false, child
   return (
     <dialog
       ref={ref}
-      className={ancho ? 'ancho' : undefined}
+      className={clase}
       aria-labelledby={id}
       onCancel={(e) => {
         // Cancelar el selector de archivos también dispara «cancel», y burbujea.
@@ -156,7 +158,7 @@ export function Dialogo({ titulo, extra, alCerrar, ancho, ocupado = false, child
       <div className="dh">
         <h2 id={id}>{titulo}</h2>
         {extra}
-        <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>
+        {!sinCerrar && <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>}
       </div>
       {children}
     </dialog>

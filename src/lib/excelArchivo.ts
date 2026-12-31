@@ -1,4 +1,5 @@
 import type { Reserva } from '../api/tipos.ts'
+import { cargar, ErrorCarga } from './cargar.ts'
 import { COLUMNAS, textoSeguro, type Hoja } from './excel.ts'
 
 /** Este módulo se carga recién cuando alguien importa o exporta. */
@@ -14,7 +15,7 @@ export interface HojaLeida { nombre: string; hoja: Hoja }
  * Se marcan como texto para que lleguen como «#REF!». El archivo se rearma sin comprimir, sólo en memoria.
  */
 async function mostrarErrores(archivo: File): Promise<Uint8Array<ArrayBuffer>> {
-  const { strFromU8, strToU8, unzipSync, zipSync } = await import('fflate')
+  const { strFromU8, strToU8, unzipSync, zipSync } = await cargar(() => import('fflate'))
   let total = 0
   const partes = unzipSync(new Uint8Array(await archivo.arrayBuffer()), {
     filter: (f) => {
@@ -37,11 +38,12 @@ async function mostrarErrores(archivo: File): Promise<Uint8Array<ArrayBuffer>> {
 export async function leerArchivo(archivo: File): Promise<HojaLeida[]> {
   if (archivo.size > MAX_MEGAS * 1024 * 1024) throw new Error(`El archivo pesa más de ${MAX_MEGAS} MB. Dejá sólo la hoja de reservas y probá de nuevo.`)
   // La versión de un solo hilo: la común abre un worker desde blob: con archivos grandes, y la CSP no lo permite.
-  const { default: leer } = await import('read-excel-file/universal-single-thread')
+  const { default: leer } = await cargar(() => import('read-excel-file/universal-single-thread'))
   let hojas
   try {
     hojas = await leer(await mostrarErrores(archivo))
   } catch (e) {
+    if (e instanceof ErrorCarga) throw e
     console.warn('No se pudo leer el Excel:', e instanceof Error ? e.message : e)
     throw new Error('No se pudo leer el archivo. Tiene que ser un Excel .xlsx; si es .xls, abrilo y guardalo como .xlsx.', { cause: e })
   }
@@ -51,25 +53,16 @@ export async function leerArchivo(archivo: File): Promise<HojaLeida[]> {
 }
 
 export async function armarArchivo(reservas: Reserva[]): Promise<Blob> {
-  const { default: escribir } = await import('write-excel-file/browser')
+  const { default: escribir } = await cargar(() => import('write-excel-file/browser'))
   const encabezado = COLUMNAS.map((c) => ({ value: c.titulo, fontWeight: 'bold' as const }))
   const filas = reservas.map((r) =>
     COLUMNAS.map((c) => {
       const v = c.valor(r)
       if (v === null || v === '') return null
       if (c.tipo === 'fecha') return { type: Date, value: new Date(`${v}T00:00:00Z`), format: 'dd/mm/yyyy' }
-      if (c.tipo === 'numero') return { type: Number, value: Number(v), format: c.titulo === 'Noches' ? '0' : '#,##0' }
+      if (c.tipo === 'numero') return { type: Number, value: Number(v), format: ['Noches', 'Pax', 'Comprobante'].includes(c.titulo) ? '0' : '#,##0' }
       return { type: String, value: textoSeguro(String(v)) }
     }),
   )
   return escribir([encabezado, ...filas], { columns: COLUMNAS.map((c) => ({ width: c.ancho })), stickyRowsCount: 1, sheet: 'Reservas' }, { worker: false }).toBlob()
-}
-
-export function descargar(blob: Blob, nombre: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

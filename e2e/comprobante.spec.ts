@@ -1,0 +1,302 @@
+import AxeBuilder from '@axe-core/playwright'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Page } from '@playwright/test'
+import { numeroComprobante } from '../src/lib/comprobante.ts'
+import { numerica } from '../src/lib/fechas.ts'
+import { abrirReserva, aviso, comprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+
+/* En orden y con habitaciones que ningún otro archivo usa: «vaciar» cancela lo que haya, también lo de otra prueba en marcha. */
+test.describe.configure({ mode: 'default' })
+
+/** Con MUESTRAS=carpeta deja ahí las capturas y los PDF. */
+const MUESTRAS = process.env.MUESTRAS
+if (MUESTRAS) mkdirSync(MUESTRAS, { recursive: true })
+const nombreDe = (n: string) => (MUESTRAS ? n : unico(n))
+
+/** Lo que dice poppler de un PDF: es una lectura independiente de quien lo escribió. */
+function leerPdf(ruta: string) {
+  const correr = (c: string, ...a: string[]) => execFileSync(c, a, { encoding: 'utf8' })
+  const info = correr('pdfinfo', ruta)
+  const [, ancho, alto] = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(info) ?? []
+  return {
+    paginas: Number(/Pages:\s+(\d+)/.exec(info)?.[1]), ancho: Number(ancho), alto: Number(alto),
+    texto: correr('pdftotext', '-layout', ruta, '-').replaceAll('\u00a0', ' '),
+    fuentes: correr('pdffonts', ruta).split('\n').slice(2).filter(Boolean),
+  }
+}
+const mm = (n: number) => (n / 25.4) * 72
+
+/** Imprime de verdad y baja el PDF; los dos tienen que decir lo mismo. */
+async function sacar(page: Page, muestra: string, textos: string[], { paginas = 1, alto = 99 } = {}) {
+  await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  const impreso = test.info().outputPath('impreso.pdf')
+  await page.pdf({ path: impreso, preferCSSPageSize: true, printBackground: true })
+  const espera = page.waitForEvent('download')
+  await comprobante(page).getByRole('button', { name: 'Descargar PDF' }).click()
+  const bajada = await espera
+  const pdf = test.info().outputPath('bajado.pdf')
+  await bajada.saveAs(pdf)
+  for (const [ruta, altoHoja] of [[impreso, alto], [pdf, 99]] as const) {
+    const p = leerPdf(ruta)
+    expect.soft(p.paginas, ruta).toBe(paginas)
+    expect.soft(Math.abs(p.ancho - mm(210)), `${ruta} ancho ${p.ancho}`).toBeLessThan(1.5)
+    expect.soft(Math.abs(p.alto - mm(altoHoja)), `${ruta} alto ${p.alto}`).toBeLessThan(1.5)
+    for (const t of textos) expect.soft(p.texto, ruta).toContain(t)
+    for (const t of ['Tablero', 'Cerrar', 'Imprimir', 'Papel']) expect.soft(p.texto, ruta).not.toContain(t)
+    expect.soft(p.fuentes.join('\n')).toMatch(/LibreBaskerville/)
+    expect.soft(p.fuentes.join('\n')).toMatch(/SourceSans3/)
+    for (const f of p.fuentes) expect.soft(f, 'embebida y con texto').toMatch(/\byes\s+\w+\s+yes\b/)
+  }
+  if (muestra === 'extremo') expect.soft(leerPdf(pdf).texto, 'los puntos suspensivos también van en el PDF').toMatch(/Montenegro.*…/)
+  if (MUESTRAS) {
+    await comprobante(page).screenshot({ path: join(MUESTRAS, `${muestra}-vista.png`) })
+    await comprobante(page).locator('.cmp').first().screenshot({ path: join(MUESTRAS, `${muestra}-hoja.png`) })
+    copyFileSync(impreso, join(MUESTRAS, `${muestra}-impreso.pdf`))
+    await bajada.saveAs(join(MUESTRAS, `${muestra}-descargado.pdf`))
+  }
+  return bajada.suggestedFilename()
+}
+const hoja = (p: Page, n = 0) => comprobante(p).getByRole('article').nth(n)
+/** Nada se sale de su renglón ni de la hoja. */
+const desbordes = (p: Page) => hoja(p).evaluate((h) => {
+  const b = h.getBoundingClientRect()
+  return [...h.querySelectorAll<HTMLElement>('*')].filter((e) => {
+    const r = e.getBoundingClientRect()
+    return !e.matches('.cmp-sello') && (r.right > b.right - 39 * (b.width / 794) || r.bottom > b.bottom - 35 * (b.width / 794) || (e.scrollWidth > e.clientWidth && e.clientWidth > 0 && !e.matches('.v')))
+  }).map((e) => e.className || e.tagName)
+})
+
+for (const tema of ['light', 'dark'] as const) {
+  test(`al guardar se abre; se imprime y se baja en una hoja de 210 × 99 (${tema})`, async ({ page, api }) => {
+    const habitacion = '130'
+    await api.vaciar(habitacion)
+    const nombre = nombreDe('Carlos')
+    await page.emulateMedia({ colorScheme: tema })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Nueva reserva' }).click()
+    const d = dialogo(page)
+    await d.getByLabel('Entrada', { exact: true }).fill(api.dia(60))
+    await d.getByLabel('Salida', { exact: true }).fill(api.dia(64))
+    await habitacionAlta(page).selectOption(habitacion)
+    await d.getByLabel('Nombre', { exact: true }).fill(nombre)
+    await d.getByLabel('Apellido').fill('Gómez')
+    await d.getByLabel('Teléfono').fill('11 5555-0142')
+    await d.getByLabel('Monto total ($)').fill('260000')
+    await d.getByLabel('Seña recibida ($)').fill('80000')
+    await d.getByLabel('Desayuno', { exact: true }).selectOption('Sí')
+    await d.getByLabel('Desayuno para cuántos').fill('1')
+    await d.getByLabel('Estacionamiento').selectOption('Auto')
+    await d.getByText('Datos para el comprobante').click()
+    await d.getByLabel('Documento').fill('12345678')
+    await d.getByLabel('Fecha de nacimiento').fill('1978-03-14')
+    await d.getByLabel('Pax').fill('1')
+    await d.getByLabel('Patente').fill('ab 123 cd')
+    await expect(d.getByLabel('Hora de entrada')).toHaveValue('14:00')
+    await d.getByRole('button', { name: 'Guardar reserva' }).click()
+    await expect(hoja(page)).toBeVisible()
+    const [r] = (await api.pedir<{ reservas: { comprobante: number }[] }>('GET', `/api/reservas?q=${encodeURIComponent(`${nombre} Gómez`)}`)).reservas.slice(-1)
+    const numero = numeroComprobante(r?.comprobante ?? 0)
+    expect(await desbordes(page)).toEqual([])
+    // El comprobante es papel: claro también con el tema oscuro.
+    expect(await hoja(page).evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color])).toEqual(['rgb(254, 254, 254)', 'rgb(15, 23, 42)'])
+    const archivo = await sacar(page, tema === 'light' ? 'normal' : 'normal-tema-oscuro', [
+      'Hotel La Argentina', `N° ${numero}`, nombre, 'Gómez', '14/03/1978', '12.345.678', '11 5555-0142', 'AB 123 CD', numerica(api.dia(60)), '14:00', numerica(api.dia(64)), '10:00', 'Sí (1)', 'incluido',
+      '4 noches × $ 65.000', 'Saldo $ 180.000', '$ 80.000', '$ 260.000', 'FIRMA', 'Av. San Martín 270, San Clemente del Tuyú · 11 6364 1038', 'Documento no válido como factura',
+    ])
+    expect(archivo).toBe(`comprobante-${numero}.pdf`)
+    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+    await expect(dialogo(page)).toHaveCount(0)
+  })
+
+  test(`accesibilidad del comprobante, del alta con todo abierto y del grupo (${tema})`, async ({ page, api }) => {
+    const [a, b] = ['139', '140']
+    await api.vaciar(a, b)
+    const nombre = unico('Axe Grupo')
+    await api.pedir('POST', '/api/reservas', { habitaciones: [a, b], nombre, entrada: api.dia(90), salida: api.dia(92), monto: 100_000 })
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
+    const revisar = async (donde: string) => {
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+      expect.soft(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`)), donde).toEqual([])
+    }
+    await page.goto('/#/reservas')
+    await page.getByLabel('Buscar reservas').fill(nombre)
+    await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación ${a}` }).click()
+    await expect(dialogo(page).getByText('Reservadas juntas')).toBeVisible()
+    await revisar('detalle de un grupo')
+    await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+    await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeEnabled()
+    await comprobante(page).getByRole('button', { name: 'Imprimir' }).click()
+    await expect(comprobante(page).getByText('Encabezados y pies de página')).toBeVisible()
+    await revisar('comprobante')
+    await page.keyboard.press('Escape')
+    await dialogo(page).getByRole('button', { name: 'Editar' }).click()
+    await expect(dialogo(page).getByLabel('Patente')).toBeVisible()
+    await revisar('edición')
+  })
+}
+
+test('caso extremo: nombre de 40 letras, habitación 129 y $ 1.250.000', async ({ page, api }) => {
+  await api.vaciar('129')
+  const largo = 'Maximiliano Bartolomé Constantino Estéba'
+  expect(largo).toHaveLength(40)
+  const r = await api.reservar({
+    habitacion: '129', nombre: largo, apellido: 'Fernández de la Reguera y Montenegro Paz de Bustamante Goyeneche', documento: '87654321', telefono: '+54 9 11 5555-0142', patente: 'AB123CD', pax: 12, desayuno: true, desayuno_personas: 12,
+    estacionamiento: 'camioneta', entrada: api.dia(70), salida: api.dia(71), monto: 1_250_000, sena: 1_250_000, medio_sena: 'transferencia', fecha_nacimiento: '1978-03-14',
+  })
+  await abrirReserva(page, `${largo} Fernández`)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page)).toContainText('PAGADO')
+  expect(await desbordes(page)).toEqual([])
+  // Los importes entran enteros en su celda; el nombre se corta sin empujar nada.
+  expect(await hoja(page).locator('.is-amount').evaluateAll((l) => l.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
+  expect(await hoja(page).locator('.cmp-row').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().height))).size)).toBe(1)
+  await sacar(page, 'extremo', [numeroComprobante(r.comprobante), '129', '1 noche × $ 1.250.000', 'Saldo $ 0', 'PAGADO', 'Maximiliano Bartolomé', '87.654.321', 'Fernández de la Reguera'])
+  await api.accion(r.id, 'cancelar')
+})
+
+test('campos vacíos: queda la raya para completar a mano, y en A4 sale arriba', async ({ page, api }) => {
+  await api.vaciar('130')
+  const nombre = nombreDe('Sin Datos')
+  await api.reservar({ habitacion: '130', nombre, entrada: api.dia(60), salida: api.dia(63), monto: 100_000 })
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page)).toBeVisible()
+  const rayas = hoja(page).locator('.cmp-col').first().locator('.v')
+  expect(await rayas.evaluateAll((l) => l.map((e) => [Math.round(e.getBoundingClientRect().height), getComputedStyle(e).borderBottomWidth]))).toEqual(Array(6).fill([20, '1px']))
+  await expect(hoja(page)).toContainText(/3 noches\$\s100\.000/)
+  await sacar(page, 'vacio', [nombre, '3 noches', 'Saldo $ 100.000'])
+  await comprobante(page).getByLabel('Papel').selectOption('Hoja A4 (sale arriba, para cortar)')
+  await sacar(page, 'vacio-a4', [nombre], { alto: 297 })
+  // El papel elegido se recuerda.
+  await page.reload()
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(comprobante(page).getByLabel('Papel')).toHaveValue('a4')
+})
+
+test('cancelada: se puede ver igual, y va marcada', async ({ page, api }) => {
+  await api.vaciar('130')
+  const nombre = nombreDe('Carla Anulada')
+  const r = await api.reservar({ habitacion: '130', nombre, entrada: api.dia(60), salida: api.dia(62) })
+  await api.accion(r.id, 'cancelar')
+  await abrirReserva(page, nombre, 'cancelada')
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page).getByText('CANCELADA')).toBeVisible()
+  await sacar(page, 'cancelada', [nombre])
+})
+
+test('dos tramos: un comprobante por habitación, con sus fechas y los importes de toda la estadía', async ({ page, api }) => {
+  await api.vaciar('130', '139')
+  const nombre = nombreDe('Marta Muda')
+  const r = await api.reservar({ habitacion: '130', nombre, entrada: api.dia(80), salida: api.dia(84), monto: 200_000, sena: 50_000, medio_sena: 'efectivo' })
+  await api.pedir('POST', `/api/reservas/${r.id}/cambio`, { habitacion: '139', desde: api.dia(82) })
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  const n = numeroComprobante(r.comprobante)
+  await expect(comprobante(page).getByRole('article')).toHaveCount(2)
+  await expect(hoja(page, 0)).toContainText(`N° ${n}-A`)
+  await expect(hoja(page, 1)).toContainText(`N° ${n}-B`)
+  await expect(hoja(page, 1)).toContainText(numerica(api.dia(82)))
+  expect(await desbordes(page)).toEqual([])
+  await sacar(page, 'dos-tramos', [`${n}-A`, `${n}-B`, 'Importes de toda la estadía (A y B): se cobran una sola vez', '4 noches × $ 50.000'], { paginas: 2 })
+})
+
+test('grupo: alta de dos habitaciones, un solo comprobante, y al cancelar una dejan de sumarse sus importes', async ({ page, api, permitidos }) => {
+  permitidos.push(/409/)
+  await api.vaciar('130', '139', '140')
+  const nombre = nombreDe('Gloria Grupo')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  const d = dialogo(page)
+  await d.getByLabel('Entrada', { exact: true }).fill(api.dia(100))
+  await d.getByLabel('Salida', { exact: true }).fill(api.dia(103))
+  await habitacionAlta(page).selectOption('139')
+  await d.getByRole('button', { name: 'Agregar otra habitación' }).click()
+  await expect(d.getByLabel('Habitación 2', { exact: true }).locator('option[value="139"]')).toBeDisabled()
+  await d.getByLabel('Habitación 2', { exact: true }).selectOption('140')
+  await d.getByLabel('Nombre', { exact: true }).fill(nombre)
+  await d.getByLabel('Monto total ($)').fill('300001')
+  await d.getByLabel('Seña recibida ($)').fill('100000')
+  await expect(d.getByText('Habitaciones 139 y 140 libres.')).toBeVisible()
+  // Alguien toma una de las dos justo antes: no se guarda ninguna.
+  const otro = await api.reservar({ habitacion: '140', nombre: unico('Se Adelantó'), entrada: api.dia(101), salida: api.dia(102) })
+  await d.getByRole('button', { name: 'Guardar reserva' }).click()
+  await expect(d.getByRole('status')).toContainText('La 140 ya está tomada')
+  await expect(d.getByLabel('Nombre', { exact: true })).toHaveValue(nombre)
+  const cargadas = async () => (await api.pedir<{ reservas: { id: number; monto: number; comprobante: number }[] }>('GET', `/api/reservas?q=${encodeURIComponent(nombre)}`)).reservas
+  expect(await cargadas()).toEqual([])
+  await api.accion(otro.id, 'cancelar')
+  await d.getByLabel('Habitación 2', { exact: true }).selectOption('130')
+  await d.getByRole('button', { name: 'Guardar reserva' }).click()
+  await aviso(page, 'Reserva guardada: habitaciones 139 y 130, 3 noches')
+
+  const l = await cargadas()
+  expect(l.map((r) => r.monto).sort()).toEqual([150_000, 150_001])
+  const numero = numeroComprobante(l[0]?.comprobante ?? 0)
+  await expect(comprobante(page).getByRole('article')).toHaveCount(1)
+  await expect(hoja(page)).toContainText('139 · 130')
+  expect(await desbordes(page)).toEqual([])
+  await sacar(page, 'grupo', [`N° ${numero}`, '139 · 130', '3 noches', '$ 300.001', 'Saldo $ 200.001', '$ 100.000'])
+  await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+
+  await page.goto('/#/reservas')
+  await page.getByLabel('Buscar reservas').fill(nombre)
+  await expect(page.getByRole('row').filter({ hasText: nombre })).toHaveCount(2)
+  await expect(page.getByRole('row').filter({ hasText: nombre }).first()).toContainText('Con otras habitaciones')
+  await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación 139` }).click()
+  await d.getByRole('button', { name: 'Ver la 130' }).click()
+  await expect(d.getByRole('heading', { name: 'Habitación 130' })).toBeVisible()
+  await d.getByRole('button', { name: 'Cancelar reserva' }).click()
+  await d.getByRole('button', { name: 'Tocá de nuevo para confirmar' }).click()
+  await expect(d.getByText('Cancelada', { exact: true })).toBeVisible()
+  await d.getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page)).toContainText(/TOTAL\$\s150\.001/)
+  await expect(hoja(page).getByText('139', { exact: true })).toBeVisible()
+  await expect(hoja(page).getByText('CANCELADA')).toHaveCount(0)
+})
+
+test('con diez habitaciones el encabezado aguanta', async ({ page, api }) => {
+  const hs = ['129', '130', '131', '132', '133', '135', '136', '137', '138', '139']
+  await api.vaciar('130')
+  const nombre = nombreDe('Contingente')
+  const r = await api.reservar({ habitacion: '130', nombre, entrada: api.dia(120), salida: api.dia(122), monto: 180_000, pax: 40 })
+  // Armado sobre una sola, para no pedirle diez habitaciones prestadas a las otras pruebas.
+  const grupo = hs.map((habitacion, i) => ({ ...r, id: i ? 9_000_000 + i : r.id, habitacion, grupo: 1, tramos: r.tramos.map((t) => ({ ...t, habitacion })) }))
+  await page.route(/\/api\/reservas\/\d+$/, async (ruta) => {
+    const g = grupo.find((x) => ruta.request().url().endsWith(`/${x.id}`))
+    await ruta.fulfill({ json: { ...g, grupo_reservas: grupo }, headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await page.goto('/#/reservas')
+  await page.getByLabel('Buscar reservas').fill(nombre)
+  await page.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page)).toContainText('129 · 130 · 131 · 132 · 133')
+  expect(await desbordes(page)).toEqual([])
+  expect(await hoja(page).locator('.cmp-head').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(54)
+  await sacar(page, 'grupo-de-diez', ['129 · 130 · 131 · 132 · 133', '135 · 136 · 137 · 138 · 139', '2 noches × $ 900.000', '$ 1.800.000'])
+})
+
+test('si se publicó una versión nueva con la pestaña abierta, dice que recargue; sin internet, dice eso', async ({ page, api, permitidos }) => {
+  permitidos.push(/404|ERR_|Failed to (load|fetch)/)
+  await api.vaciar('130')
+  const nombre = unico('Pestaña Vieja')
+  await api.reservar({ habitacion: '130', nombre, entrada: api.dia(60), salida: api.dia(61) })
+  await page.route(/\/(excelArchivo|comprobantePdf)\.ts/, (r) => r.fulfill({ status: 404, body: '' }))
+  await page.goto('/#/reservas')
+  await page.getByRole('button', { name: 'Exportar a Excel' }).click()
+  await aviso(page, /Hay una versión nueva del sistema\. Recargá la página/)
+  await page.getByRole('button', { name: 'Importar Excel' }).click()
+  await dialogo(page).getByLabel('Archivo .xlsx con las reservas').setInputFiles({ name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+  await expect(dialogo(page).getByRole('alert')).toContainText('Hay una versión nueva del sistema. Recargá la página')
+  await page.keyboard.press('Escape')
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await comprobante(page).getByRole('button', { name: 'Descargar PDF' }).click()
+  await expect(comprobante(page).getByRole('alert')).toContainText('Hay una versión nueva del sistema. Recargá la página')
+  await page.context().setOffline(true)
+  await comprobante(page).getByRole('button', { name: 'Descargar PDF' }).click()
+  await expect(comprobante(page).getByRole('alert')).toContainText('No hay conexión. Revisá internet')
+})

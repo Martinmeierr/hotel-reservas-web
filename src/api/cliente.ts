@@ -144,6 +144,20 @@ async function enviar<T>(metodo: Metodo, ruta: string, { cuerpo, signal, sinCerr
   }
 }
 
+/** Si la API contesta algo. Sirve para distinguir «sin internet» de otras fallas. */
+export async function hayServidor(): Promise<boolean> {
+  const corte = new AbortController()
+  const reloj = setTimeout(() => corte.abort(), 5000)
+  try {
+    await fetch(`${BASE}/salud`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: corte.signal })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(reloj)
+  }
+}
+
 export function consulta(params: Record<string, string | number | null | undefined>): string {
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== '') q.set(k, String(v))

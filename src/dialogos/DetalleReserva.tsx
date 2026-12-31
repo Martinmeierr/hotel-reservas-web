@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { ErrorApi, mensajeDe } from '../api/cliente.ts'
 import { useAccion, useAnularPago, useHistorial, usePago, useReserva, type Accion } from '../api/consultas.ts'
 import { olvidarCobro, useCobroPendiente, type Cobro } from '../api/cobrosPendientes.ts'
@@ -6,27 +6,54 @@ import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { BotonConfirmar, Campo, Datos, Dialogo, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
-import { corta, momento, numerica } from '../lib/fechas.ts'
+import { sumar, vigentes } from '../lib/comprobante.ts'
+import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
 import { leerPesos, miles, pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
-import { MEDIOS, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
+import { MEDIOS, nombreCompleto, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { CambioHabitacion } from './CambioHabitacion.tsx'
 
 const textoError = (e: unknown) => (e instanceof ErrorApi && e.choque ? textoChoque(e.choque) : mensajeDe(e))
 
+/** Las otras habitaciones que se reservaron con ésta. Cada una se maneja por separado; el total es el de las que siguen en pie. */
+function Grupo({ r, ver }: { r: ReservaDetalle; ver: (id: number) => void }) {
+  const titulo = useId()
+  const cuentan = vigentes(r.grupo_reservas)
+  return (
+    <section className="grupo" aria-labelledby={titulo}>
+      <h3 id={titulo}>Reservadas juntas</h3>
+      <ul>
+        {r.grupo_reservas.filter((g) => g.id !== r.id).map((g) => (
+          <li key={g.id}>
+            <span>Habitación {g.habitacion} <PastillaEstado estado={g.estado} /></span>{' '}
+            {g.estado !== 'cancelada' && g.estado !== 'no_show' && <small className={g.saldo > 0 ? 'saldo' : undefined}>Saldo {pesos(g.saldo)}</small>}
+            <button type="button" className="btn sm" onClick={() => ver(g.id)}>Ver la {g.habitacion}</button>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">Total del grupo: {pesos(sumar(cuentan, 'monto'))} · seña {pesos(sumar(cuentan, 'sena'))} · saldo {pesos(sumar(cuentan, 'saldo'))}</p>
+    </section>
+  )
+}
+
 function Ficha({ r }: { r: ReservaDetalle }) {
+  const horarios = [r.hora_entrada && `entra ${r.hora_entrada}`, r.hora_salida && `sale ${r.hora_salida}`].filter(Boolean).join(' · ')
   return (
     <dl className="dl">
-      <dt>Huésped</dt><dd>{r.nombre}</dd>
+      <dt>Huésped</dt><dd>{nombreCompleto(r)}</dd>
       <dt>Teléfono</dt><dd>{r.telefono || SIN_CARGAR}</dd>
       {r.documento && <><dt>Documento</dt><dd>{r.documento}</dd></>}
+      {r.fecha_nacimiento && <><dt>Fecha de nacimiento</dt><dd>{numerica(r.fecha_nacimiento)}</dd></>}
+      {r.pax !== null && <><dt>Pax</dt><dd>{r.pax}</dd></>}
       <dt>Estadía</dt><dd>{corta(r.entrada)} a {corta(r.salida)} · {plural(r.noches, 'noche')}</dd>
       {r.tramos.length > 1 && (
         <><dt>Habitaciones</dt><dd>{r.tramos.map((t) => <div key={t.id}>{t.habitacion}: {corta(t.entrada)} a {corta(t.salida)}{t.liberada ? ' (ya la dejó)' : ''}</div>)}</dd></>
       )}
-      <dt>Desayuno</dt><dd>{nombreDesayuno(r.desayuno) || SIN_CARGAR}</dd>
+      {horarios && <><dt>Horarios</dt><dd>{mayuscula(horarios)}</dd></>}
+      <dt>Desayuno</dt><dd>{nombreDesayuno(r.desayuno, r.desayuno_personas) || SIN_CARGAR}</dd>
       <dt>Estacionamiento</dt><dd>{nombreEstacionamiento(r.estacionamiento) || SIN_CARGAR}</dd>
+      {r.patente && <><dt>Patente</dt><dd>{r.patente}</dd></>}
       <dt>Monto</dt><dd>{pesos(r.monto)}</dd>
       <dt>Seña</dt><dd>{pesos(r.sena)}</dd>
       <dt>Pagado</dt><dd>{pesos(r.pagado)}</dd>
@@ -140,14 +167,21 @@ function Historial({ id }: { id: number }) {
 }
 
 const HECHO: Record<Accion, (r: ReservaDetalle, antes: ReservaDetalle) => string> = {
-  checkin: (r) => `Check-in hecho: ${r.nombre}, habitación ${r.habitacion}`,
+  checkin: (r) => `Check-in hecho: ${nombreCompleto(r)}, habitación ${r.habitacion}`,
   checkout: (_, antes) => `Check-out hecho. La ${antes.habitacion} pasó a limpieza`,
   cancelar: () => 'Listo, la habitación quedó libre en esas fechas',
   noshow: () => 'Quedó marcada como que no se presentó',
   mudar: (r) => `Mudanza hecha: ahora está en la ${r.habitacion}`,
 }
 
-function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string; editar: () => void; cambiar: () => void }) {
+function Contenido({ r, hoy, editar, cambiar, ver, verComprobante }: {
+  r: ReservaDetalle
+  hoy: string
+  editar: () => void
+  cambiar: () => void
+  ver: (id: number) => void
+  verComprobante: () => void
+}) {
   const accion = useAccion(r.id)
   const hacer = (a: Accion) => accion.mutate(a, { onSuccess: (n) => avisar(HECHO[a](n, r)) })
   const ocupado = accion.isPending
@@ -161,6 +195,7 @@ function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string
     <>
       <div className="db">
         <Ficha r={r} />
+        {r.grupo_reservas.length > 1 && <Grupo r={r} ver={ver} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
           <div className={r.entrada > hoy ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>
         )}
@@ -177,23 +212,29 @@ function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string
         <Historial id={r.id} />
         {accion.isError && <div className="msg bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}
       </div>
-      {(reservada || alojado || r.estado === 'finalizada') && (
-        <div className="df">
-          {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
-          {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
-          {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
-          <button type="button" className="btn" onClick={editar}>Editar</button>
-          {reservada && <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>}
-          {alojado && (dudas.length
-            ? <BotonConfirmar className="btn pri" confirmar={`Confirmar: ${dudas.join(' y ')}`} disabled={ocupado} alConfirmar={() => hacer('checkout')}>Hacer check-out</BotonConfirmar>
-            : <button type="button" className="btn pri" disabled={ocupado} onClick={() => hacer('checkout')}>Hacer check-out</button>)}
-        </div>
-      )}
+      <div className="df">
+        {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
+        {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
+        {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
+        <button type="button" className="btn" onClick={verComprobante}>Ver comprobante</button>
+        {(reservada || alojado || r.estado === 'finalizada') && <button type="button" className="btn" onClick={editar}>Editar</button>}
+        {reservada && <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>}
+        {alojado && (dudas.length
+          ? <BotonConfirmar className="btn pri" confirmar={`Confirmar: ${dudas.join(' y ')}`} disabled={ocupado} alConfirmar={() => hacer('checkout')}>Hacer check-out</BotonConfirmar>
+          : <button type="button" className="btn pri" disabled={ocupado} onClick={() => hacer('checkout')}>Hacer check-out</button>)}
+      </div>
     </>
   )
 }
 
-export function DetalleReserva({ id, hoy, alCerrar, alEditar }: { id: number; hoy: string; alCerrar: () => void; alEditar: (r: ReservaDetalle) => void }) {
+export function DetalleReserva({ id, hoy, alCerrar, alEditar, alVer, alVerComprobante }: {
+  id: number
+  hoy: string
+  alCerrar: () => void
+  alEditar: (r: ReservaDetalle) => void
+  alVer: (id: number) => void
+  alVerComprobante: () => void
+}) {
   const consulta = useReserva(id)
   const [cambiando, setCambiando] = useState(false)
   const r = consulta.data
@@ -203,7 +244,7 @@ export function DetalleReserva({ id, hoy, alCerrar, alEditar }: { id: number; ho
         ? <div className="db"><Datos de={consulta}>{() => null}</Datos></div>
         : cambiando
           ? <CambioHabitacion r={r} hoy={hoy} alTerminar={() => setCambiando(false)} />
-          : <Contenido r={r} hoy={hoy} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} />}
+          : <Contenido r={r} hoy={hoy} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} />}
     </Dialogo>
   )
 }

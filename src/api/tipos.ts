@@ -27,10 +27,24 @@ export interface Reserva {
   /** null, o ausente si la API es anterior: sin cargar. */
   desayuno?: boolean | null
   estacionamiento?: Estacionamiento | null
+  /** Las que se hicieron juntas, una por habitación. null: una sola. */
+  grupo: number | null
+  /** Correlativo, uno por reserva o por grupo; no cambia nunca. */
+  comprobante: number
+  apellido: string
+  fecha_nacimiento: string | null
+  patente: string
+  pax: number | null
+  /** HH:MM */
+  hora_entrada: string | null
+  hora_salida: string | null
+  desayuno_personas: number | null
   atrasada: boolean
 }
 
 export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean }
+
+export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'monto' | 'sena' | 'pagado' | 'saldo'>
 
 export interface ReservaDetalle extends Reserva {
   tramos: Tramo[]
@@ -38,6 +52,8 @@ export interface ReservaDetalle extends Reserva {
   puede_checkin: boolean
   motivo_no_checkin: string | null
   mudanza_pendiente: { habitacion: string; desde: string } | null
+  /** Todo el grupo, ésta incluida, en el orden elegido. Vacío si no hay. */
+  grupo_reservas: DeGrupo[]
 }
 
 export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
@@ -116,8 +132,10 @@ export interface Cobros { cobrado_mes: number; saldo_total: number; con_saldo: n
 export interface Bloqueo { id: number; habitacion: string; desde: string; hasta: string; motivo: string }
 export interface Cambio { fecha: string; entidad: string; accion: string; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null }
 
+/** Va `habitacion`, o `habitaciones` si son dos o más. */
 export interface AltaReserva {
-  habitacion: string
+  habitacion?: string
+  habitaciones?: string[]
   nombre: string
   telefono?: string
   documento?: string
@@ -131,8 +149,15 @@ export interface AltaReserva {
   notas?: string
   desayuno?: boolean
   estacionamiento?: Estacionamiento
+  apellido?: string
+  fecha_nacimiento?: string
+  patente?: string
+  pax?: number
+  hora_entrada?: string
+  hora_salida?: string
+  desayuno_personas?: number
 }
-export type EdicionReserva = Partial<Omit<AltaReserva, 'sena' | 'medio_sena'>>
+export type EdicionReserva = Partial<Omit<AltaReserva, 'habitaciones' | 'sena' | 'medio_sena'>>
 
 export interface FilaImportar {
   fila: number
@@ -147,6 +172,8 @@ export interface FilaImportar {
   notas?: string
   desayuno?: boolean
   estacionamiento?: Estacionamiento
+  apellido?: string
+  desayuno_personas?: number
 }
 export interface Rechazo { fila: number; motivo: string }
 export interface ResultadoImportar { importadas: number; rechazadas: Rechazo[] }

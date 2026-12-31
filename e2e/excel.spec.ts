@@ -71,7 +71,7 @@ test('importar: columnas sin título se indican a mano, y un archivo cualquiera 
 test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', async ({ page, api }) => {
   await api.vaciar('30')
   const nombre = `=1+1 ${unico('Fórmula')}`
-  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000', desayuno: true, estacionamiento: 'moto' })
+  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000', desayuno: true, desayuno_personas: 2, estacionamiento: 'moto', apellido: 'Prueba', patente: 'ab123cd', pax: 2, fecha_nacimiento: '1978-03-14' })
   await page.goto('/#/reservas')
   const bajada = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar a Excel' }).click()
@@ -83,7 +83,8 @@ test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', as
   const de = (t: string) => fila?.[titulos.indexOf(t)] ?? null
   expect(leerFecha(de('Entrada'))).toBe(api.dia(8))
   expect(leerFecha(de('Salida'))).toBe(api.dia(11))
-  expect([de('Habitación'), de('Teléfono'), de('Monto'), de('Estado'), de('Desayuno'), de('Estacionamiento')]).toEqual(['30', '+54 11 5555-0000', 123_456, 'Reservada', 'Sí', 'Moto'])
+  expect([de('Habitación'), de('Teléfono'), de('Monto'), de('Estado'), de('Desayuno'), de('Estacionamiento')]).toEqual(['30', '+54 11 5555-0000', 123_456, 'Reservada', 'Sí x 2', 'Moto'])
+  expect([de('Apellido'), de('Patente'), de('Pax'), de('Hora de entrada'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10)]).toEqual(['Prueba', 'AB123CD', 2, '14:00', '1978-03-14'])
   const { reservas } = await api.pedir<{ reservas: Reserva[] }>('GET', '/api/exportar')
   expect(hoja.length - 1).toBeGreaterThan(0)
   expect(reservas.some((r) => r.nombre === nombre)).toBe(true)
@@ -135,7 +136,7 @@ test('importar desayuno, estacionamiento y origen como los escribe el hotel', as
   await d.getByLabel('Archivo .xlsx con las reservas').setInputFiles({ name: 'hotel.xlsx', mimeType: XLSX, buffer })
   await expect(d.getByText('Van a entrar 2 reservas.')).toBeVisible()
   const previa = d.getByRole('table', { name: 'Vista previa' })
-  await expect(previa.getByRole('row').filter({ hasText: a })).toContainText(/Sí\s*Auto/)
+  await expect(previa.getByRole('row').filter({ hasText: a })).toContainText(/Sí \(1\)\s*Auto/)
   await expect(previa.getByRole('row').filter({ hasText: b })).toContainText(/No\s*Moto/)
   await expect(d.getByRole('region', { name: 'Filas rechazadas' })).toContainText('No se entiende el estacionamiento «SI Z»')
   await d.getByRole('button', { name: 'Importar 2 reservas' }).click()

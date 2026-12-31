@@ -5,10 +5,11 @@ import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
 import { buscarEncabezado, CAMPOS, columnaPorNoche, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
+import { cargar } from '../lib/cargar.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
-import { nombreDesayuno, nombreEstacionamiento, SIN_CARGAR } from '../lib/textos.ts'
+import { nombreCompleto, nombreDesayuno, nombreEstacionamiento, SIN_CARGAR } from '../lib/textos.ts'
 
 interface Archivo { nombre: string; hojas: { nombre: string; hoja: Hoja }[]; elegida: number; hoja: Hoja; encabezado: number }
 /** Qué hacer con una columna de precio por noche cuando no hay monto total. */
@@ -82,7 +83,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
     setError('')
     setOcupado('Leyendo el archivo…')
     try {
-      const { leerArchivo } = await import('../lib/excelArchivo.ts')
+      const { leerArchivo } = await cargar(() => import('../lib/excelArchivo.ts'))
       const hojas = await leerArchivo(f)
       if (n !== pedido.current) return
       await elegirHoja(f.name, hojas, Math.max(0, hojas.findIndex((h) => buscarEncabezado(h.hoja) >= 0)))
@@ -125,7 +126,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   }
   const muestra = duda && !porNoche ? [] : lectura?.filas.slice(0, 5) ?? []
   return (
-    <Dialogo ancho titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
+    <Dialogo clase="ancho" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
       <div className="db">
         {final ? (
           <>
@@ -198,7 +199,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                   <div className="tw">
                     <table aria-label="Vista previa">
                       <thead><tr><th>Hab.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th className="n">Monto</th><th className="n">Seña</th><th>Desayuno</th><th>Estacionamiento</th></tr></thead>
-                      <tbody>{muestra.map((f) => <tr key={f.fila}><td>{f.habitacion}</td><td className="wr">{f.nombre}</td><td>{corta(f.entrada)}</td><td>{corta(f.salida)}</td><td className="n">{pesos(f.monto ?? 0)}</td><td className="n">{pesos(f.sena ?? 0)}</td><td>{nombreDesayuno(f.desayuno) || SIN_CARGAR}</td><td>{nombreEstacionamiento(f.estacionamiento) || SIN_CARGAR}</td></tr>)}</tbody>
+                      <tbody>{muestra.map((f) => <tr key={f.fila}><td>{f.habitacion}</td><td className="wr">{nombreCompleto({ nombre: f.nombre, apellido: f.apellido ?? '' })}</td><td>{corta(f.entrada)}</td><td>{corta(f.salida)}</td><td className="n">{pesos(f.monto ?? 0)}</td><td className="n">{pesos(f.sena ?? 0)}</td><td>{nombreDesayuno(f.desayuno, f.desayuno_personas) || SIN_CARGAR}</td><td>{nombreEstacionamiento(f.estacionamiento) || SIN_CARGAR}</td></tr>)}</tbody>
                     </table>
                   </div>
                 )}

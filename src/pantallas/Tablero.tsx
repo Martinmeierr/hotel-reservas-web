@@ -5,6 +5,7 @@ import { Circulo, Datos, Grupo, Pastilla, Titulo, variables } from '../component
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta, larga } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
+import { nombreCompleto } from '../lib/textos.ts'
 import { plural } from '../lib/texto.ts'
 import type { Tono } from '../lib/textos.ts'
 
@@ -14,7 +15,7 @@ function FilaReserva({ r, tono, nota }: { r: Reserva; tono: Tono; nota: string }
     <button type="button" className="row" onClick={() => abrir({ tipo: 'detalle', id: r.id })}>
       <Circulo habitacion={r.habitacion} tono={tono} />
       <span className="g">
-        <b>{r.nombre}</b>
+        <b>{nombreCompleto(r)}</b>
         <small>{[r.telefono, plural(r.noches, 'noche'), nota].filter(Boolean).join(' · ')}</small>
       </span>
       <span className="amt">
@@ -62,7 +63,7 @@ function Avisos({ t }: { t: DatosTablero }) {
     ...t.sin_sena.map((r) => (
       <button type="button" className="row" key={`s${r.id}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>
         <Circulo habitacion={r.habitacion} tono="block" />
-        <span className="g"><b>Reserva sin seña</b><small>{r.nombre} entra {r.entrada === t.hoy ? 'hoy' : `el ${corta(r.entrada)}`}</small></span>
+        <span className="g"><b>Reserva sin seña</b><small>{nombreCompleto(r)} entra {r.entrada === t.hoy ? 'hoy' : `el ${corta(r.entrada)}`}</small></span>
         <span className="amt"><Pastilla tono="block">Sin seña</Pastilla></span>
       </button>
     )),

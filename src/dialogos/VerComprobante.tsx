@@ -1,0 +1,117 @@
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { mensajeDe } from '../api/cliente.ts'
+import { useComprobante } from '../api/consultas.ts'
+import type { ReservaDetalle } from '../api/tipos.ts'
+import { ANCHO, HojaComprobante } from '../componentes/HojaComprobante.tsx'
+import { Campo, Datos, Dialogo, variables } from '../componentes/Partes.tsx'
+import { cargar } from '../lib/cargar.ts'
+import { comprobantes, numeroComprobante } from '../lib/comprobante.ts'
+import { descargar } from '../lib/descargar.ts'
+import { avisoImpresion, elegirPapel, usePapel, type Papel } from '../lib/preferencias.ts'
+
+const PAPELES: [Papel, string][] = [['cortado', 'Ya cortado, 210 × 99 mm'], ['a4', 'Hoja A4 (sale arriba, para cortar)']]
+const LETRAS = ['700 21px "Libre Baskerville"', '400 12px "Source Sans 3"', '600 13px "Source Sans 3"', '700 12px "Source Sans 3"']
+
+/** Sin esto sale con la letra de reemplazo o sin logo. Si no llegan, a los pocos segundos se sigue igual. */
+async function prepararHojas(raiz: HTMLElement) {
+  if (!('fonts' in document)) return
+  const texto = raiz.textContent
+  const todo = Promise.all([
+    ...LETRAS.map((l) => document.fonts.load(l, texto)),
+    document.fonts.ready,
+    ...[...document.querySelectorAll<HTMLImageElement>('.cmp-logo')].map((i) => i.decode()),
+  ])
+  await Promise.race([todo.catch(() => undefined), new Promise((r) => setTimeout(r, 5000))])
+}
+
+/** Tamaño real, o reducido para que entre. */
+function useEscala(ref: RefObject<HTMLElement | null>): number {
+  const [escala, setEscala] = useState(1)
+  useLayoutEffect(() => {
+    const e = ref.current
+    if (!e || typeof ResizeObserver === 'undefined') return
+    const medir = () => {
+      if (e.clientWidth > 0) setEscala(Math.min(1, e.clientWidth / ANCHO))
+    }
+    const o = new ResizeObserver(medir)
+    o.observe(e)
+    medir()
+    return () => o.disconnect()
+  }, [ref])
+  return escala
+}
+
+function Vista({ grupo, papel, raiz }: { grupo: ReservaDetalle[]; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
+  const escala = useEscala(raiz)
+  const hojas = comprobantes(grupo)
+  return (
+    <>
+      <div ref={raiz} className="cmp-vista" style={variables({ '--e': escala })}>
+        {hojas.map((c) => <div key={c.numero} className="cmp-marco"><HojaComprobante c={c} /></div>)}
+      </div>
+      {/* Lo que sale por la impresora: aparte y suelto en el documento, para no arrastrar el diálogo ni la escala. */}
+      {createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
+    </>
+  )
+}
+
+export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => void }) {
+  const consulta = useComprobante(id)
+  const r = consulta.data?.[0]
+  const papel = usePapel()
+  const raiz = useRef<HTMLDivElement>(null)
+  const [avisando, setAvisando] = useState(false)
+  const [ocupado, setOcupado] = useState<'imprimir' | 'pdf' | null>(null)
+  const [error, setError] = useState('')
+  const listo = r !== undefined && !consulta.isFetching && ocupado === null
+
+  async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<void> | void) {
+    if (!raiz.current) return
+    setOcupado(que)
+    setError('')
+    try {
+      await prepararHojas(raiz.current)
+      // Si se cerró mientras tanto, ya no hay nada que imprimir.
+      if (raiz.current) await tarea(raiz.current)
+    } catch (e) {
+      setError(mensajeDe(e))
+    } finally {
+      setOcupado(null)
+    }
+  }
+  function imprimir() {
+    if (!avisando && !avisoImpresion.visto()) return setAvisando(true)
+    avisoImpresion.anotar()
+    setAvisando(false)
+    void hacer('imprimir', () => window.print())
+  }
+  const bajar = () => hacer('pdf', async (hojas) => {
+    if (!r) return
+    const { armarPdf } = await cargar(() => import('../lib/comprobantePdf.ts'))
+    const numero = numeroComprobante(r.comprobante)
+    descargar(await armarPdf([...hojas.querySelectorAll<HTMLElement>('.cmp')], `Comprobante de reserva ${numero}`), `comprobante-${numero}.pdf`)
+  })
+
+  return (
+    <Dialogo titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} clase="comprobante" sinCerrar alCerrar={alCerrar}>
+      <div className="db">
+        <Datos de={consulta}>{(grupo) => <Vista grupo={grupo} papel={papel} raiz={raiz} />}</Datos>
+        {avisando && (
+          <div className="msg info" role="status">
+            <b>Antes de imprimir:</b> en la ventana que se abre, destildá «Encabezados y pies de página» (en «Más opciones»). Si no, el navegador agrega la fecha y la dirección de la página. Este aviso no se vuelve a mostrar.
+          </div>
+        )}
+        {error && <div className="msg bad" role="alert"><b>No se pudo.</b> {error}</div>}
+      </div>
+      <div className="df cmp-acciones">
+        <Campo etiqueta="Papel">
+          {(campo) => <select id={campo} value={papel} onChange={(e) => elegirPapel(e.target.value as Papel)}>{PAPELES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
+        </Campo>
+        <button type="button" className="btn pri" disabled={!listo} onClick={imprimir}>{avisando ? 'Entendido, imprimir' : 'Imprimir'}</button>
+        <button type="button" className="btn" disabled={!listo} onClick={() => void bajar()}>{ocupado === 'pdf' ? 'Armando el PDF…' : 'Descargar PDF'}</button>
+        <button type="button" className="btn" onClick={alCerrar}>Cerrar</button>
+      </div>
+    </Dialogo>
+  )
+}

@@ -46,6 +46,26 @@ export function alternarTema() {
   guardar('hotel-tema', elegido)
   avisar()
 }
+
+/** En qué se imprime el comprobante. */
+export type Papel = 'cortado' | 'a4'
+let papel: Papel = leer('hotel-papel') === 'a4' ? 'a4' : 'cortado'
+export const usePapel = (): Papel => useSyncExternalStore(suscribir, () => papel)
+export function elegirPapel(p: Papel) {
+  papel = p
+  guardar('hotel-papel', p)
+  avisar()
+}
+/** El aviso de los encabezados del navegador se muestra una sola vez. */
+let avisado = leer('hotel-aviso-impresion') === 'visto'
+export const avisoImpresion = {
+  visto: (): boolean => avisado,
+  anotar: () => {
+    avisado = true
+    guardar('hotel-aviso-impresion', 'visto')
+  },
+}
+
 export const useMenuMini = (): boolean => useSyncExternalStore(suscribir, () => mini)
 export function alternarMenu() {
   mini = !mini

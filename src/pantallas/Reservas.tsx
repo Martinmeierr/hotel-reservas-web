@@ -4,9 +4,11 @@ import { exportar, useReservas } from '../api/consultas.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Circulo, Datos, Pastilla, PastillaEstado, Titulo } from '../componentes/Partes.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
+import { cargar } from '../lib/cargar.ts'
+import { descargar } from '../lib/descargar.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
-import { textoServicios } from '../lib/textos.ts'
+import { nombreCompleto, textoServicios } from '../lib/textos.ts'
 
 const FILTROS = [
   ['activas', 'Reservadas y alojados'], ['reservada', 'Reservadas'], ['alojado', 'Alojados'], ['finalizada', 'Finalizadas'],
@@ -27,8 +29,8 @@ function BotonExportar({ hoy }: { hoy: string }) {
   async function bajar() {
     setOcupado(true)
     try {
-      const [{ reservas }, excel] = await Promise.all([exportar(), import('../lib/excelArchivo.ts')])
-      excel.descargar(await excel.armarArchivo(reservas), `reservas-${hoy}.xlsx`)
+      const [{ reservas }, excel] = await Promise.all([exportar(), cargar(() => import('../lib/excelArchivo.ts'))])
+      descargar(await excel.armarArchivo(reservas), `reservas-${hoy}.xlsx`)
       avisar(`Se descargaron ${reservas.length} reservas`)
     } catch (e) {
       avisar(`No se pudo exportar. ${mensajeDe(e)}`)
@@ -70,7 +72,7 @@ export function Reservas({ hoy }: { hoy: string }) {
                 {reservas.map((r) => (
                   <tr key={r.id}>
                     <td><Circulo habitacion={r.habitacion} /></td>
-                    <td className="wr"><b>{r.nombre}</b>{textoServicios(r).map((t) => <small key={t}>{t}</small>)}</td>
+                    <td className="wr"><b>{nombreCompleto(r)}</b>{r.grupo !== null && <small>Con otras habitaciones</small>}{textoServicios(r).map((t) => <small key={t}>{t}</small>)}</td>
                     <td>{r.telefono}</td>
                     <td>{corta(r.entrada)}</td>
                     <td>{corta(r.salida)}</td>
@@ -79,7 +81,7 @@ export function Reservas({ hoy }: { hoy: string }) {
                     <td className="n">{pesos(r.sena)}</td>
                     <td className={r.saldo > 0 ? 'n saldo' : 'n'}>{pesos(r.saldo)}</td>
                     <td><PastillaEstado estado={r.estado} />{r.atrasada && <Pastilla tono="dirty">Atrasada</Pastilla>}</td>
-                    <td><button type="button" className="btn sm" aria-label={`Abrir la reserva de ${r.nombre}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>Abrir</button></td>
+                    <td><button type="button" className="btn sm" aria-label={`Abrir la reserva de ${nombreCompleto(r)}${r.grupo === null ? '' : `, habitación ${r.habitacion}`}`} onClick={() => abrir({ tipo: 'detalle', id: r.id })}>Abrir</button></td>
                   </tr>
                 ))}
                 {!reservas.length && <tr><td colSpan={11} className="empty">No hay reservas con ese filtro.</td></tr>}

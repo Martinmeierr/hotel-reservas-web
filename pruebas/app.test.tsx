@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { sesion } from '../src/api/cliente.ts'
-import { HOY, montar } from './ayuda.tsx'
+import { cerrarComprobante, HOY, montar } from './ayuda.tsx'
 
 const dialogo = () => within(screen.getByRole('dialog'))
 
@@ -124,7 +124,7 @@ describe('alta de reserva', () => {
     await abrirAlta(t)
     const d = dialogo()
     await t.usuario.selectOptions(d.getByLabelText(/^Habitación/), '4')
-    await t.usuario.type(d.getByLabelText('Nombre y apellido'), 'Ana Prueba')
+    await t.usuario.type(d.getByLabelText('Nombre'), 'Ana Prueba')
     await t.usuario.type(d.getByLabelText('Monto total ($)'), '90000')
     await t.usuario.type(d.getByLabelText('Seña recibida ($)'), '30000')
     await t.usuario.selectOptions(d.getByLabelText('Medio de la seña'), 'transferencia')
@@ -135,17 +135,17 @@ describe('alta de reserva', () => {
       if (m === 'POST' && r === '/api/reservas') await espera
       return undefined as never
     }
-    const form = d.getByLabelText('Nombre y apellido').closest('form')
+    const form = d.getByLabelText('Nombre').closest('form')
     act(() => {
       form?.requestSubmit()
       form?.requestSubmit()
     })
     expect(await d.findByRole('button', { name: 'Guardando…' })).toBeDisabled()
     soltar()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await cerrarComprobante(t)
     const altas = t.pedidos.filter((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')
     expect(altas).toHaveLength(1)
-    expect(altas[0]?.cuerpo).toEqual({ habitacion: '4', nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-11', monto: 90000, sena: 30000, medio_sena: 'transferencia' })
+    expect(altas[0]?.cuerpo).toEqual({ habitacion: '4', nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-11', monto: 90000, sena: 30000, medio_sena: 'transferencia', hora_entrada: '14:00', hora_salida: '10:00' })
     expect(await screen.findByText('Ana Prueba')).toBeVisible()
   })
 
@@ -154,19 +154,19 @@ describe('alta de reserva', () => {
     await abrirAlta(t)
     const d = dialogo()
     await t.usuario.selectOptions(d.getByLabelText(/^Habitación/), '4')
-    await t.usuario.type(d.getByLabelText('Nombre y apellido'), 'Llega Tarde')
+    await t.usuario.type(d.getByLabelText('Nombre'), 'Llega Tarde')
     await t.usuario.type(d.getByLabelText('Monto total ($)'), '1000')
     await t.usuario.type(d.getByLabelText('Notas'), 'cama extra')
     // Otra persona reserva la misma habitación mientras tanto.
     t.reservar({ nombre: 'Se Adelantó' })
     await t.usuario.click(d.getByRole('button', { name: 'Guardar reserva' }))
     expect(await d.findByText(/La 4 ya está tomada del dom 10\/1 al mar 12\/1 \(Se Adelantó\)/)).toBeVisible()
-    expect(d.getByLabelText('Nombre y apellido')).toHaveValue('Llega Tarde')
+    expect(d.getByLabelText('Nombre')).toHaveValue('Llega Tarde')
     expect(d.getByLabelText('Notas')).toHaveValue('cama extra')
     expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()
     await t.usuario.selectOptions(d.getByLabelText(/^Habitación/), '5')
     await t.usuario.click(d.getByRole('button', { name: 'Guardar reserva' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await cerrarComprobante(t)
   })
 
   it('pide el nombre y pone el foco ahí', async () => {
@@ -175,8 +175,8 @@ describe('alta de reserva', () => {
     await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
     await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
-    expect(dialogo().getByText('Falta el nombre y apellido.')).toBeVisible()
-    expect(dialogo().getByLabelText('Nombre y apellido')).toHaveFocus()
+    expect(dialogo().getByText('Falta el nombre.')).toBeVisible()
+    expect(dialogo().getByLabelText('Nombre')).toHaveFocus()
   })
 })
 

@@ -114,6 +114,23 @@ describe('filas', () => {
     expect(filas[0]?.desayuno).toBe(v)
     expect('desayuno' in (filas[0] ?? {})).toBe(v !== undefined)
   })
+  it.each([['SI X 1', 1], ['si x 2', 2], ['SI', undefined], ['NO', undefined], [true, undefined]])('desayuno %j → para %j', (c, v) => {
+    const [f] = conExtras(c).filas
+    expect(f?.desayuno_personas).toBe(v)
+    expect('desayuno_personas' in (f ?? {})).toBe(v !== undefined)
+  })
+  it('más de 50 desayunos no es un dato creíble: se rechaza la fila', () => {
+    expect(conExtras('SI X 50').filas[0]?.desayuno_personas).toBe(50)
+    expect(conExtras('SI X 51').rechazadas[0]?.motivo).toBe('No se entiende el desayuno «SI X 51»')
+  })
+  it('el apellido en otra columna viaja separado; si es lo único que hay, es el nombre', () => {
+    const h: Hoja = [['Hab', 'Nombre', 'Apellido', 'Entrada', 'Salida'], [4, 'Ana', 'Gómez', '05/01/2027', '06/01/2027'], [5, 'Beto', null, '05/01/2027', '06/01/2027'], [6, null, 'Sosa', '05/01/2027', '06/01/2027']]
+    const r = leerFilas(h, 0, mapearColumnas(h[0] ?? []))
+    expect(r.filas).toEqual([{ fila: 2, habitacion: '4', nombre: 'Ana', apellido: 'Gómez', entrada: '2027-01-05', salida: '2027-01-06' }, { fila: 3, habitacion: '5', nombre: 'Beto', entrada: '2027-01-05', salida: '2027-01-06' }, { fila: 4, habitacion: '6', nombre: 'Sosa', entrada: '2027-01-05', salida: '2027-01-06' }])
+  })
+  it('la hora de entrada no se confunde con la fecha', () => {
+    expect(mapearColumnas(['Hora de entrada', 'Hora de salida', 'Fecha de entrada', 'Fecha de salida'])).toEqual({ entrada: 2, salida: 3 })
+  })
   it.each([
     ['SI A', 'auto'], ['SI AUTO', 'auto'], ['SI X 1A', 'auto'], ['SI X 2 AUTOS', 'auto'], ['Auto', 'auto'], ['SI M', 'moto'], ['Moto', 'moto'], ['SI C', 'camioneta'], ['Camioneta', 'camioneta'],
     ['SI', 'si'], ['SI X 1', 'si'], ['NO', 'no'], [true, 'si'], [false, 'no'], [null, undefined], ['-', undefined],
@@ -153,7 +170,8 @@ describe('filas', () => {
 
 const reserva = (r: Partial<Reserva>): Reserva => ({
   id: 1, habitacion: '4', nombre: 'Ana Prueba', telefono: '', documento: '', entrada: '2027-01-05', salida: '2027-01-08', noches: 3, monto: 50000, sena: 10000,
-  pagado: 10000, saldo: 40000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, ...r,
+  pagado: 10000, saldo: 40000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, grupo: null, comprobante: 1, apellido: '', fecha_nacimiento: null, patente: '', pax: null,
+  hora_entrada: null, hora_salida: null, desayuno_personas: null, ...r,
 })
 const leerHoja = async (f: File) => (await leerArchivo(f))[0]?.hoja ?? []
 const aFile = (b: Blob) => new File([b], 'reservas.xlsx')
@@ -166,17 +184,19 @@ describe('archivo .xlsx', () => {
   })
   it('lo exportado se puede volver a importar tal cual', async () => {
     const hoja = await leerHoja(aFile(await armarArchivo([
-      reserva({ telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp', desayuno: true, estacionamiento: 'camioneta' }),
+      reserva({ apellido: 'Gómez', desayuno_personas: 2, fecha_nacimiento: '1978-03-14', patente: 'AB123CD', pax: 3, hora_entrada: '14:00', hora_salida: '10:00', comprobante: 124, telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp', desayuno: true, estacionamiento: 'camioneta' }),
       reserva({ habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0, desayuno: false, estacionamiento: 'si' }),
       ...(['no', 'auto', 'moto', null] as const).map((estacionamiento, i) => reserva({ habitacion: String(5 + i), estacionamiento, desayuno: null })),
     ])))
-    expect(hoja[0]?.slice(0, 6)).toEqual(['Habitación', 'Nombre y apellido', 'Teléfono', 'Documento', 'Entrada', 'Salida'])
+    expect(hoja[0]?.slice(0, 6)).toEqual(['Habitación', 'Nombre', 'Apellido', 'Teléfono', 'Documento', 'Entrada'])
+    const de = (t: string) => hoja[1]?.[hoja[0]?.indexOf(t) ?? -1]
+    expect([de('Comprobante'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10), de('Patente'), de('Pax'), de('Hora de entrada'), de('Hora de salida'), de('Desayuno')]).toEqual([124, '1978-03-14', 'AB123CD', 3, '14:00', '10:00', 'Sí x 2'])
     expect(hoja[1]?.[hoja[0]?.indexOf('Notas') ?? -1]).toBe(`'=HYPERLINK("http://x","y")`)
     const i = buscarEncabezado(hoja)
     expect(leerFilas(hoja, i, mapearColumnas(hoja[i] ?? []))).toEqual({
       rechazadas: [],
       filas: [
-        { fila: 2, habitacion: '4', nombre: 'Ana Prueba', telefono: '+54 11 5555-0000', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, desayuno: true, estacionamiento: 'camioneta', origen: 'whatsapp', notas: '=HYPERLINK("http://x","y")' },
+        { fila: 2, habitacion: '4', nombre: 'Ana Prueba', apellido: 'Gómez', desayuno_personas: 2, telefono: '+54 11 5555-0000', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, desayuno: true, estacionamiento: 'camioneta', origen: 'whatsapp', notas: '=HYPERLINK("http://x","y")' },
         { fila: 3, habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0, desayuno: false, estacionamiento: 'si' },
         ...['no', 'auto', 'moto', undefined].map((estacionamiento, i) => ({ fila: 4 + i, habitacion: String(5 + i), nombre: 'Ana Prueba', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, ...(estacionamiento && { estacionamiento }) })),
       ],
@@ -187,7 +207,7 @@ describe('archivo .xlsx', () => {
       const entrada = sumarDias('2020-01-01', d)
       const salida = sumarDias(entrada, n)
       const hoja = await leerHoja(aFile(await armarArchivo([reserva({ entrada, salida })])))
-      expect([leerFecha(hoja[1]?.[4] ?? null), leerFecha(hoja[1]?.[5] ?? null)]).toEqual([entrada, salida])
+      expect([leerFecha(hoja[1]?.[5] ?? null), leerFecha(hoja[1]?.[6] ?? null)]).toEqual([entrada, salida])
     }), { numRuns: 60 })
   })
   it('una celda con error de fórmula rechaza la fila en vez de contar como vacía', async () => {

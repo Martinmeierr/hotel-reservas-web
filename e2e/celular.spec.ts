@@ -1,4 +1,4 @@
-import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { aviso, cerrarComprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
 test('ninguna pantalla desborda a lo ancho', async ({ page, api }) => {
   await api.vaciar('135')
@@ -29,9 +29,10 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Nueva reserva' }).tap()
   await habitacionAlta(page).selectOption('34')
-  await dialogo(page).getByLabel('Nombre y apellido').fill(nombre)
+  await dialogo(page).getByLabel('Nombre', { exact: true }).fill(nombre)
   await dialogo(page).getByLabel('Monto total ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
+  await cerrarComprobante(page)
   await page.getByRole('region', { name: 'Llegadas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
   const caja = await dialogo(page).boundingBox()
   expect(caja?.width).toBeLessThanOrEqual(390)
@@ -70,4 +71,41 @@ test('tipos de habitación desde el celular: entra en la pantalla y se maneja a 
   await fila.getByRole('button', { name: 'Borrar' }).tap()
   await d.getByRole('button', { name: 'Tocá de nuevo para confirmar' }).tap()
   await expect(fila).toHaveCount(0)
+})
+
+test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga de la pantalla', async ({ page, api }) => {
+  await api.vaciar('33', '34')
+  const nombre = unico('Grupo Celular')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  const d = dialogo(page)
+  const entra = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  }
+  const muestra = async (n: string) => { if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-${n}.png` }) }
+  await d.getByLabel('Entrada', { exact: true }).fill(api.dia(130))
+  await d.getByLabel('Salida', { exact: true }).fill(api.dia(132))
+  await habitacionAlta(page).selectOption('33')
+  await d.getByRole('button', { name: 'Agregar otra habitación' }).click()
+  await d.getByLabel('Habitación 2', { exact: true }).selectOption('34')
+  await muestra('alta')
+  await d.getByLabel('Nombre', { exact: true }).fill(nombre)
+  await d.getByLabel('Monto total ($)').fill('120000')
+  await d.getByText('Datos para el comprobante').click()
+  await entra()
+  await d.getByLabel('Patente').scrollIntoViewIfNeeded()
+  await muestra('alta-opcionales')
+  await d.getByRole('button', { name: 'Guardar reserva' }).click()
+  await expect(d.getByRole('article')).toContainText('33 · 34')
+  await entra()
+  await muestra('comprobante')
+  await cerrarComprobante(page)
+  await page.goto('/#/reservas')
+  await page.getByLabel('Buscar reservas').fill(nombre)
+  await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación 33` }).click()
+  await expect(d.getByText('Reservadas juntas')).toBeVisible()
+  await entra()
+  await d.getByText('Reservadas juntas').scrollIntoViewIfNeeded()
+  await muestra('detalle-grupo')
 })

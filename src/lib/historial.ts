@@ -7,6 +7,8 @@ type Fila = Record<string, unknown>
 
 const plata = (v: unknown) => (typeof v === 'number' ? pesos(v) : texto(v))
 const fecha = (v: unknown) => (typeof v === 'string' && esFecha(v.slice(0, 10)) ? numerica(v.slice(0, 10)) : texto(v))
+/** La base las guarda con segundos. */
+const hora = (v: unknown) => (typeof v === 'string' ? v.slice(0, 5) : texto(v))
 function texto(v: unknown): string {
   if (v === null || v === undefined || v === '') return 'vacío'
   if (typeof v === 'boolean') return v ? 'sí' : 'no'
@@ -15,17 +17,24 @@ function texto(v: unknown): string {
 
 const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['nombre', 'Nombre', texto],
+  ['apellido', 'Apellido', texto],
   ['telefono', 'Teléfono', texto],
   ['documento', 'Documento', texto],
+  ['fecha_nacimiento', 'Fecha de nacimiento', fecha],
+  ['patente', 'Patente', texto],
+  ['pax', 'Pax', texto],
   ['habitacion', 'Habitación', texto],
   ['entrada', 'Entrada', fecha],
   ['salida', 'Salida', fecha],
+  ['hora_entrada', 'Hora de entrada', hora],
+  ['hora_salida', 'Hora de salida', hora],
   ['monto', 'Monto', plata],
   ['importe', 'Importe', plata],
   ['medio', 'Medio', (v) => (typeof v === 'string' ? nombreMedio(v as Medio) : texto(v))],
   ['origen', 'Origen', (v) => (typeof v === 'string' && v ? nombreOrigen(v as Origen) : texto(v))],
   ['codigo_externo', 'Código externo', texto],
   ['desayuno', 'Desayuno', (v) => (v == null ? 'sin cargar' : texto(v))],
+  ['desayuno_personas', 'Desayuno para cuántos', texto],
   ['estacionamiento', 'Estacionamiento', (v) => (typeof v === 'string' ? nombreEstacionamiento(v as Estacionamiento).toLowerCase() : 'sin cargar')],
   ['notas', 'Notas', texto],
 ]

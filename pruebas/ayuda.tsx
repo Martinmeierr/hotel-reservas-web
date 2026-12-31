@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
 import { crearSimulado } from '../e2e/simulado/simulado.ts'
@@ -7,6 +7,13 @@ import { sesion } from '../src/api/cliente.ts'
 import { olvidarCobro } from '../src/api/cobrosPendientes.ts'
 
 export const HOY = '2027-01-10'
+
+/** Al guardar un alta se abre su comprobante. */
+export async function cerrarComprobante(t: { usuario: ReturnType<typeof userEvent.setup> }) {
+  const d = await screen.findByRole('dialog', { name: /^Comprobante/ })
+  await t.usuario.click(within(d).getByRole('button', { name: 'Cerrar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
 
 interface Interceptado { estado: number; cuerpo?: unknown }
 

@@ -4,6 +4,8 @@ import type { Barra, Habitacion, ReservaDetalle } from '../api/tipos.ts'
 export type Abierto =
   | { tipo: 'alta'; habitacion?: string; entrada?: string }
   | { tipo: 'edicion'; reserva: ReservaDetalle }
+  /** `volver`: al cerrarlo se vuelve al detalle. */
+  | { tipo: 'comprobante'; id: number; volver?: boolean }
   | { tipo: 'detalle'; id: number }
   | { tipo: 'verBloqueo'; barra: Barra }
   | { tipo: 'bloqueo'; habitacion?: string }

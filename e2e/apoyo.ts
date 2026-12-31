@@ -109,6 +109,13 @@ export const dialogo = (p: Page) => p.getByRole('dialog')
 export const aviso = (p: Page, texto: string | RegExp) => expect(p.locator('.toast').getByText(texto)).toBeVisible()
 export const habitacionAlta = (p: Page) => dialogo(p).getByLabel('Habitación (solo se pueden elegir')
 
+/** Al guardar un alta se abre su comprobante. */
+export const comprobante = (p: Page) => p.getByRole('dialog', { name: /^Comprobante/ })
+export async function cerrarComprobante(p: Page) {
+  await comprobante(p).getByRole('button', { name: 'Cerrar' }).click()
+  await expect(dialogo(p)).toHaveCount(0)
+}
+
 export async function abrirReserva(p: Page, nombre: string, estado?: string) {
   await p.goto('/#/reservas')
   if (estado) await p.getByLabel('Filtrar por estado').selectOption(estado)
