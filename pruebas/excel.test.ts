@@ -1,7 +1,8 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { Reserva } from '../src/api/tipos.ts'
-import { buscarEncabezado, leerFecha, leerFilas, leerHabitacion, leerImporte, leerTexto, mapearColumnas, textoSeguro, type Hoja } from '../src/lib/excel.ts'
+import { buscarEncabezado, columnaPorNoche, leerFecha, leerFilas, leerHabitacion, leerImporte, leerTexto, mapearColumnas, textoSeguro, type Hoja } from '../src/lib/excel.ts'
+import { unzipSync, zipSync } from 'fflate'
 import { armarArchivo, leerArchivo } from '../src/lib/excelArchivo.ts'
 import { sumarDias } from '../src/lib/fechas.ts'
 
@@ -17,6 +18,14 @@ describe('columnas', () => {
   })
   it('no usa «rango de fechas (desde - hasta)» como entrada', () => {
     expect(mapearColumnas(['Rango (desde hasta)', 'Hab', 'Nombre'])).toEqual({ habitacion: 1, nombre: 2 })
+  })
+  it('un precio por noche no es el monto total', () => {
+    for (const t of ['Precio por noche', 'Tarifa', 'Tarifa diaria', 'Monto x noche', 'Valor noche', 'Precio/noche', 'Total noches', 'Noches']) {
+      expect(mapearColumnas(['Hab', t]), t).toEqual({ habitacion: 0 })
+      expect(columnaPorNoche(['Hab', t]), t).toBe(t === 'Total noches' || t === 'Noches' ? -1 : 1)
+    }
+    expect(mapearColumnas(['Tarifa', 'Total noches', 'Total'])).toEqual({ monto: 2 })
+    expect(columnaPorNoche(['Precio', 'Monto total', 'Nombre'])).toBe(-1)
   })
   it('encuentra el encabezado debajo de un título', () => {
     expect(buscarEncabezado([['Reservas enero'], [null], ['Fila', 'Nombre y apellido', 'Entrada', 'Salida'], ['4', 'Ana', 1, 2]])).toBe(2)
@@ -70,6 +79,19 @@ describe('filas', () => {
     expect(rechazadas[0]?.motivo).toBe('Falta el nombre; la salida tiene que ser posterior a la entrada; no se entiende el monto «y»; no se entiende la seña «x»')
     expect(rechazadas[1]?.motivo).toBe('Falta la habitación; no se entiende la entrada «pronto»; falta la salida')
   })
+  it('canceladas y no-show no entran, y se informan', () => {
+    const h: Hoja = [['Hab', 'Nombre', 'Entrada', 'Salida', 'Estado'], ...['Cancelada', 'CANCELÓ', 'Anulada', 'No se presentó', 'No-show', 'no vino', 'Reservada', 'Confirmada', null].map((e) => [4, 'Ana', '05/01/2027', '06/01/2027', e])]
+    const r = leerFilas(h, 0, mapearColumnas(h[0] ?? []))
+    expect(r.filas.map((f) => f.fila)).toEqual([8, 9, 10])
+    expect(r.rechazadas.map((x) => x.motivo)).toEqual([...Array<string>(3).fill('Está cancelada: no se importa'), ...Array<string>(3).fill('No se presentó: no se importa')])
+  })
+  it('multiplica el precio por noche si se lo piden', () => {
+    const h: Hoja = [['Hab', 'Nombre', 'Entrada', 'Salida', 'Tarifa'], [4, 'Ana', '05/01/2027', '08/01/2027', 50000], [5, 'Beto', '05/01/2027', '06/01/2027', 'cara']]
+    const r = leerFilas(h, 0, mapearColumnas(h[0] ?? []), 4)
+    expect(r.filas[0]?.monto).toBe(150000)
+    expect(r.rechazadas[0]?.motivo).toMatch(/no se entiende el monto «cara»/i)
+    expect(leerFilas(h, 0, mapearColumnas(h[0] ?? [])).filas[0]).not.toHaveProperty('monto')
+  })
   it('ninguna fila con datos se pierde en silencio', async () => {
     const celda = fc.oneof(fc.constant(null), fc.string(), fc.double(), fc.boolean(), fc.date())
     await fc.assert(fc.property(fc.array(fc.array(celda, { minLength: 7, maxLength: 7 })), (datos) => {
@@ -85,6 +107,7 @@ const reserva = (r: Partial<Reserva>): Reserva => ({
   id: 1, habitacion: '4', nombre: 'Ana Prueba', telefono: '', documento: '', entrada: '2027-01-05', salida: '2027-01-08', noches: 3, monto: 50000, sena: 10000,
   pagado: 10000, saldo: 40000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, ...r,
 })
+const leerHoja = async (f: File) => (await leerArchivo(f))[0]?.hoja ?? []
 const aFile = (b: Blob) => new File([b], 'reservas.xlsx')
 
 describe('archivo .xlsx', () => {
@@ -94,7 +117,7 @@ describe('archivo .xlsx', () => {
     expect(textoSeguro('a\u0000b\u0007')).toBe('ab')
   })
   it('lo exportado se puede volver a importar tal cual', async () => {
-    const hoja = await leerArchivo(aFile(await armarArchivo([
+    const hoja = await leerHoja(aFile(await armarArchivo([
       reserva({ telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp' }),
       reserva({ habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0 }),
     ])))
@@ -113,9 +136,20 @@ describe('archivo .xlsx', () => {
     await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 20000 }), fc.integer({ min: 1, max: 90 }), async (d, n) => {
       const entrada = sumarDias('2020-01-01', d)
       const salida = sumarDias(entrada, n)
-      const hoja = await leerArchivo(aFile(await armarArchivo([reserva({ entrada, salida })])))
+      const hoja = await leerHoja(aFile(await armarArchivo([reserva({ entrada, salida })])))
       expect([leerFecha(hoja[1]?.[4] ?? null), leerFecha(hoja[1]?.[5] ?? null)]).toEqual([entrada, salida])
     }), { numRuns: 60 })
+  })
+  it('una celda con error de fórmula rechaza la fila en vez de contar como vacía', async () => {
+    const partes = unzipSync(new Uint8Array(await (await armarArchivo([reserva({ monto: 77001 }), reserva({ sena: 77002 }), reserva({ habitacion: '5' })])).arrayBuffer()))
+    const ruta = Object.keys(partes).find((k) => /worksheets\/sheet1\.xml$/.test(k)) ?? ''
+    const xml = new TextDecoder().decode(partes[ruta]).replace(/<c ([^>]*?)(?: t="n")?><v>7700[12]<\/v>/g, '<c $1 t="e"><f>1/0</f><v>#DIV/0!</v>')
+    expect(xml.match(/t="e"/g)).toHaveLength(2)
+    partes[ruta] = new TextEncoder().encode(xml)
+    const hoja = await leerHoja(aFile(new Blob([zipSync(partes)])))
+    const r = leerFilas(hoja, 0, mapearColumnas(hoja[0] ?? []))
+    expect(r.filas.map((f) => f.habitacion)).toEqual(['5'])
+    expect(r.rechazadas).toEqual([{ fila: 2, motivo: 'Monto: la celda tiene un error de Excel (#DIV/0!)' }, { fila: 3, motivo: 'Seña: la celda tiene un error de Excel (#DIV/0!)' }])
   })
   it('explica cuando el archivo no sirve', async () => {
     await expect(leerArchivo(new File(['hola'], 'x.xlsx'))).rejects.toThrow(/\.xlsx/)

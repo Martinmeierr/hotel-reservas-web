@@ -4,12 +4,17 @@ import { simularImportacion, useImportar } from '../api/consultas.ts'
 import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
-import { buscarEncabezado, CAMPOS, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
+import { buscarEncabezado, CAMPOS, columnaPorNoche, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
 
-interface Archivo { nombre: string; hoja: Hoja; encabezado: number }
+interface Archivo { nombre: string; hojas: { nombre: string; hoja: Hoja }[]; elegida: number; hoja: Hoja; encabezado: number }
+/** Qué hacer con una columna de precio por noche cuando no hay monto total. */
+type PorNoche = 'multiplicar' | 'ignorar' | null
+
+const precioNoche = (a: Archivo) => columnaPorNoche(a.hoja[a.encabezado] ?? [])
+const hayDuda = (a: Archivo, m: Mapeo) => m.monto === undefined && precioNoche(a) >= 0
 
 const letra = (i: number): string => (i < 26 ? '' : letra(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
 
@@ -28,6 +33,7 @@ function Rechazadas({ lista }: { lista: Rechazo[] }) {
 export function Importar({ alCerrar }: { alCerrar: () => void }) {
   const [archivo, setArchivo] = useState<Archivo | null>(null)
   const [mapeo, setMapeo] = useState<Mapeo>({})
+  const [porNoche, setPorNoche] = useState<PorNoche>(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState('')
   const [previa, setPrevia] = useState<ResultadoImportar | null>(null)
@@ -35,7 +41,8 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   const pedido = useRef(0)
   const importar = useImportar()
 
-  const lectura = useMemo(() => (archivo ? leerFilas(archivo.hoja, archivo.encabezado, mapeo) : null), [archivo, mapeo])
+  const leer = (a: Archivo, m: Mapeo, p: PorNoche) => leerFilas(a.hoja, a.encabezado, m, p === 'multiplicar' ? precioNoche(a) : undefined)
+  const lectura = useMemo(() => (archivo ? leer(archivo, mapeo, porNoche) : null), [archivo, mapeo, porNoche])
   const faltan = OBLIGATORIOS.filter((c) => mapeo[c] === undefined)
   const columnas = archivo ? Math.max(0, ...archivo.hoja.map((f) => f.length)) : 0
   const titulo = (i: number) => {
@@ -46,13 +53,13 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   /** Junta las filas que no se entienden acá con las que rechaza el servidor. */
   const juntar = (local: Rechazo[], r: ResultadoImportar): ResultadoImportar => ({ importadas: r.importadas, rechazadas: [...local, ...r.rechazadas].sort((a, b) => a.fila - b.fila) })
 
-  async function simular(a: Archivo, m: Mapeo) {
+  async function simular(a: Archivo, m: Mapeo, p: PorNoche) {
     const n = ++pedido.current
     setPrevia(null)
     setError('')
     setOcupado('')
-    if (OBLIGATORIOS.some((c) => m[c] === undefined)) return
-    const l = leerFilas(a.hoja, a.encabezado, m)
+    if (OBLIGATORIOS.some((c) => m[c] === undefined) || (hayDuda(a, m) && !p)) return
+    const l = leer(a, m, p)
     if (l.filas.length > MAX_FILAS) return setError(`Son ${l.filas.length} filas y el máximo es ${MAX_FILAS}. Partí el archivo en dos.`)
     if (!l.filas.length) return l.rechazadas.length ? setPrevia({ importadas: 0, rechazadas: l.rechazadas }) : setError('La hoja no tiene filas con datos.')
     setOcupado('Controlando las filas…')
@@ -75,20 +82,26 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
     setOcupado('Leyendo el archivo…')
     try {
       const { leerArchivo } = await import('../lib/excelArchivo.ts')
-      const hoja = await leerArchivo(f)
+      const hojas = await leerArchivo(f)
       if (n !== pedido.current) return
-      const encabezado = buscarEncabezado(hoja)
-      const a = { nombre: f.name, hoja, encabezado }
-      const m = encabezado >= 0 ? mapearColumnas(hoja[encabezado] ?? []) : {}
-      setArchivo(a)
-      setMapeo(m)
-      await simular(a, m)
+      await elegirHoja(f.name, hojas, Math.max(0, hojas.findIndex((h) => buscarEncabezado(h.hoja) >= 0)))
     } catch (e) {
       if (n === pedido.current) {
         setError(mensajeDe(e))
         setOcupado('')
       }
     }
+  }
+
+  async function elegirHoja(nombre: string, hojas: Archivo['hojas'], elegida: number) {
+    const hoja = hojas[elegida]?.hoja ?? []
+    const encabezado = buscarEncabezado(hoja)
+    const a = { nombre, hojas, elegida, hoja, encabezado }
+    const m = encabezado >= 0 ? mapearColumnas(hoja[encabezado] ?? []) : {}
+    setArchivo(a)
+    setMapeo(m)
+    setPorNoche(null)
+    await simular(a, m, null)
   }
 
   function confirmar() {
@@ -103,9 +116,15 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
     })
   }
 
-  const muestra = lectura?.filas.slice(0, 5) ?? []
+  const otras = archivo?.hojas.filter((_, i) => i !== archivo.elegida).map((h) => h.nombre) ?? []
+  const duda = archivo && hayDuda(archivo, mapeo) ? leerTexto(archivo.hoja[archivo.encabezado]?.[precioNoche(archivo)] ?? null) : ''
+  const resolver = (p: PorNoche) => {
+    setPorNoche(p)
+    if (archivo) void simular(archivo, mapeo, p)
+  }
+  const muestra = duda && !porNoche ? [] : lectura?.filas.slice(0, 5) ?? []
   return (
-    <Dialogo ancho titulo="Importar desde Excel" alCerrar={alCerrar}>
+    <Dialogo ancho titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
       <div className="db">
         {final ? (
           <>
@@ -126,6 +145,18 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                 />
               )}
             </Campo>
+            {archivo && archivo.hojas.length > 1 && (
+              <>
+                <Campo etiqueta="Hoja">
+                  {(id) => (
+                    <select id={id} value={archivo.elegida} disabled={importar.isPending} onChange={(e) => void elegirHoja(archivo.nombre, archivo.hojas, Number(e.target.value))}>
+                      {archivo.hojas.map((h, i) => <option key={i} value={i}>{h.nombre}</option>)}
+                    </select>
+                  )}
+                </Campo>
+                <div className="msg info"><b>Se importa una hoja por vez.</b> {otras.join(', ')} no {otras.length === 1 ? 'entra' : 'entran'} ahora: para cargarlas, repetí la importación.</div>
+              </>
+            )}
             {archivo && (
               <>
                 <h3>Columnas de «{archivo.nombre}»</h3>
@@ -141,7 +172,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                             if (e.target.value === '') delete m[c]
                             else m[c] = Number(e.target.value)
                             setMapeo(m)
-                            void simular(archivo, m)
+                            void simular(archivo, m, porNoche)
                           }}
                         >
                           <option value="">No está</option>
@@ -151,6 +182,16 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                     </Campo>
                   ))}
                 </div>
+                {duda && (
+                  <div className={porNoche ? 'msg info' : 'msg bad'} role="status">
+                    <b>No hay un monto total, pero sí «{duda}».</b> Parece el precio de una noche. ¿Qué hacemos? Si en realidad es el total, indicalo arriba en «Monto».
+                    <div className="botones">
+                      <button type="button" className="btn sm" aria-pressed={porNoche === 'multiplicar'} disabled={importar.isPending} onClick={() => resolver('multiplicar')}>Multiplicar por las noches</button>
+                      <button type="button" className="btn sm" aria-pressed={porNoche === 'ignorar'} disabled={importar.isPending} onClick={() => resolver('ignorar')}>Ignorar esa columna</button>
+                    </div>
+                  </div>
+                )}
+                {mapeo.monto === undefined && porNoche !== 'multiplicar' && (!duda || porNoche) && <div className="msg info"><b>Sin columna de monto.</b> Las reservas entran con monto {pesos(0)}.</div>}
                 {faltan.length > 0 && <div className="msg bad" role="status"><b>Falta indicar columnas:</b> {faltan.map((c) => CAMPOS[c]).join(', ')}.</div>}
                 {faltan.length === 0 && muestra.length > 0 && (
                   <div className="tw">
@@ -178,7 +219,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
           <button type="button" className="cta" onClick={alCerrar}>Listo</button>
         ) : (
           <>
-            <button type="button" className="btn" onClick={alCerrar}>Cancelar</button>
+            <button type="button" className="btn" disabled={importar.isPending} onClick={alCerrar}>Cancelar</button>
             <button type="button" className="cta" disabled={!previa?.importadas || importar.isPending} onClick={confirmar}>{previa?.importadas ? `Importar ${plural(previa.importadas, 'reserva')}` : 'Importar'}</button>
           </>
         )}

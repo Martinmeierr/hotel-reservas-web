@@ -1,7 +1,7 @@
 import { readSheet } from 'read-excel-file/node'
 import escribir from 'write-excel-file/node'
 import { leerFecha } from '../src/lib/excel.ts'
-import { numerica } from '../src/lib/fechas.ts'
+import { numerica, sumarDias } from '../src/lib/fechas.ts'
 import type { Reserva } from '../src/api/tipos.ts'
 import { dialogo, expect, test, unico } from './apoyo.ts'
 
@@ -87,4 +87,32 @@ test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', as
   const { reservas } = await api.pedir<{ reservas: Reserva[] }>('GET', '/api/exportar')
   expect(hoja.length - 1).toBeGreaterThan(0)
   expect(reservas.some((r) => r.nombre === nombre)).toBe(true)
+})
+
+/** Texto que casi no se comprime: con más de 300 kB por hoja, las librerías pasan a usar un worker, y la CSP no lo deja. */
+const largo = (n: number) => Array.from({ length: n }, () => Math.random().toString(36).slice(2, 10)).join(' ')
+
+test('importar 2000 filas con notas largas', async ({ page, api }) => {
+  test.slow()
+  const habitaciones = (await api.pedir<{ habitaciones: { numero: string }[] }>('GET', '/api/habitaciones')).habitaciones.map((h) => h.numero)
+  const filas = Array.from({ length: 2000 }, (_, i) => {
+    const entrada = sumarDias('2060-01-01', Math.floor(i / habitaciones.length) * 3)
+    return [{ value: habitaciones[i % habitaciones.length] ?? '' }, { value: `Huésped ${i}` }, fecha(entrada), fecha(sumarDias(entrada, 2)), { value: 1000 + i }, { value: largo(45) }]
+  })
+  const buffer = await escribir([['Habitación', 'Nombre', 'Entrada', 'Salida', 'Monto', 'Notas'].map((value) => ({ value })), ...filas], {}).toBuffer()
+  expect(buffer.length).toBeGreaterThan(512 * 1024)
+  await page.goto('/#/reservas')
+  await page.getByRole('button', { name: 'Importar Excel' }).click()
+  await dialogo(page).getByLabel('Archivo .xlsx con las reservas').setInputFiles({ name: 'grande.xlsx', mimeType: XLSX, buffer })
+  await expect(dialogo(page).getByText('Van a entrar 2000 reservas.')).toBeVisible({ timeout: 60_000 })
+})
+
+test('exportar 2000 reservas con notas largas', async ({ page, api }) => {
+  await api.vaciar('30')
+  const r = await api.reservar({ habitacion: '30', nombre: unico('Muchas') })
+  await page.route('**/api/exportar', (ruta) => ruta.fulfill({ json: { reservas: Array.from({ length: 2000 }, (_, i) => ({ ...r, id: i, notas: largo(45) })) }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await page.goto('/#/reservas')
+  const bajada = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar a Excel' }).click()
+  expect(await readSheet(await (await bajada).path())).toHaveLength(2001)
 })

@@ -1,5 +1,5 @@
 import type { FilaImportar, Rechazo, Reserva } from '../api/tipos.ts'
-import { esFecha } from './fechas.ts'
+import { diasEntre, esFecha } from './fechas.ts'
 import { leerPesos, TOPE } from './plata.ts'
 import { normalizar } from './texto.ts'
 import { ESTADOS, nombreOrigen } from './textos.ts'
@@ -18,9 +18,11 @@ export const CAMPOS = {
   monto: 'Monto',
   sena: 'Seña',
   notas: 'Notas',
+  estado: 'Estado (canceladas y no-show no entran)',
 } as const
 export type Campo = keyof typeof CAMPOS
 export const OBLIGATORIOS: Campo[] = ['habitacion', 'nombre', 'entrada', 'salida']
+const CON_ERROR: Campo[] = ['habitacion', 'nombre', 'apellido', 'entrada', 'salida', 'monto', 'sena', 'estado']
 /** Columna de cada campo, contada desde 0. */
 export type Mapeo = Partial<Record<Campo, number>>
 
@@ -36,11 +38,20 @@ const SINONIMOS: [Campo, string[]][] = [
   ['salida', ['salida', 'egreso', 'check out', 'checkout', 'hasta', 'sale']],
   ['nombre', ['nombre', 'nombre y apellido', 'apellido y nombre', 'huesped', 'pasajero', 'cliente', 'nombres']],
   ['apellido', ['apellido', 'apellidos']],
+  ['estado', ['estado', 'situacion', 'status']],
   ['notas', ['notas', 'nota', 'observaciones', 'observacion', 'comentarios', 'obs']],
 ]
 
+const titulo = (c: Celda) => (typeof c === 'string' ? normalizar(c) : '')
+/** «Precio por noche», «tarifa» o «total noches» no son lo que se cobra por la estadía. */
+const noEsTotal = (t: string) => /\b(noches?|tarifas?|diari[ao]|(por|x) dia)\b/.test(t)
+
+/** Columna con el precio de cada noche, o -1. */
+export const columnaPorNoche = (encabezado: Celda[]): number =>
+  encabezado.map(titulo).findIndex((t) => noEsTotal(t) && /\b(tarifas?|precio|monto|importe|valor|costo)\b/.test(t))
+
 export function mapearColumnas(encabezado: Celda[]): Mapeo {
-  const titulos = encabezado.map((c) => (typeof c === 'string' ? normalizar(c) : ''))
+  const titulos = encabezado.map(titulo)
   const mapeo: Mapeo = {}
   const usadas = new Set<number>()
   const tomar = (campo: Campo, prueba: (t: string) => boolean) => {
@@ -54,7 +65,7 @@ export function mapearColumnas(encabezado: Celda[]): Mapeo {
   for (const [campo, s] of SINONIMOS) tomar(campo, (t) => s.includes(t))
   for (const [campo, s] of SINONIMOS) {
     // «Rango de fechas (desde / hasta)» junta las dos: no sirve ni de entrada ni de salida.
-    tomar(campo, (t) => !t.startsWith('rango') && s.some((x) => ` ${t} `.includes(` ${x} `)))
+    tomar(campo, (t) => !t.startsWith('rango') && !(campo === 'monto' && noEsTotal(t)) && s.some((x) => ` ${t} `.includes(` ${x} `)))
   }
   return mapeo
 }
@@ -123,25 +134,45 @@ export function leerImporte(c: Celda): number | null | undefined {
   return t === '' || t === '-' ? undefined : leerPesos(t)
 }
 
+const ERROR_EXCEL = /^#(NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|SPILL!|CALC!|GETTING_DATA)$/
+const esError = (c: Celda) => typeof c === 'string' && ERROR_EXCEL.test(c)
+
+function motivoEstado(c: Celda): string | null {
+  const t = normalizar(leerTexto(c))
+  if (/^(cancel|anulad)/.test(t)) return 'Está cancelada: no se importa'
+  return /^(no (se )?(present|vino)|no ?show)/.test(t) ? 'No se presentó: no se importa' : null
+}
+
 export interface Lectura { filas: FilaImportar[]; rechazadas: Rechazo[] }
 
-/** `fila` es el número que muestra Excel al costado, para encontrarla rápido. */
-export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo): Lectura {
+/**
+ * `fila` es el número que muestra Excel al costado, para encontrarla rápido.
+ * `porNoche` es la columna con el precio de una noche: si no hay monto, se multiplica por las noches.
+ */
+export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche?: number): Lectura {
+  const multiplica = mapeo.monto === undefined && porNoche !== undefined
   const filas: FilaImportar[] = []
   const rechazadas: Rechazo[] = []
   hoja.forEach((celdas, i) => {
     if (i <= encabezado) return
     const de = (campo: Campo): Celda => {
-      const n = mapeo[campo]
+      const n = campo === 'monto' && multiplica ? porNoche : mapeo[campo]
       return n === undefined ? null : (celdas[n] ?? null)
     }
     if (celdas.every((c) => c === null || (typeof c === 'string' && c.trim() === ''))) return
     const fila = i + 1
+    const descarte = motivoEstado(de('estado'))
+    if (descarte) return void rechazadas.push({ fila, motivo: descarte })
+    // En teléfono y notas un error de fórmula no cambia nada: van vacíos.
+    const rotas = CON_ERROR.filter((c) => esError(de(c)))
+    if (rotas.length) return void rechazadas.push({ fila, motivo: rotas.map((c) => `${CAMPOS[c]}: la celda tiene un error de Excel (${leerTexto(de(c))})`).join('; ') })
     const habitacion = leerHabitacion(de('habitacion'))
     const nombre = [leerTexto(de('nombre')), leerTexto(de('apellido'))].filter(Boolean).join(' ')
     const entrada = leerFecha(de('entrada'))
     const salida = leerFecha(de('salida'))
-    const monto = leerImporte(de('monto'))
+    const precio = leerImporte(de('monto'))
+    const total = multiplica && typeof precio === 'number' && entrada && salida ? precio * diasEntre(entrada, salida) : precio
+    const monto = typeof total === 'number' && total > TOPE ? null : total
     const sena = leerImporte(de('sena'))
 
     const faltas: string[] = []
@@ -157,8 +188,7 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo): Lectura
       rechazadas.push({ fila, motivo: t.charAt(0).toUpperCase() + t.slice(1) })
       return
     }
-    const telefono = leerTexto(de('telefono'))
-    const notas = leerTexto(de('notas'))
+    const [telefono, notas] = [de('telefono'), de('notas')].map((c) => (esError(c) ? '' : leerTexto(c)))
     filas.push({
       fila, habitacion, nombre, entrada, salida,
       ...(telefono && { telefono }),
