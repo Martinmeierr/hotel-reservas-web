@@ -184,13 +184,13 @@ describe('archivo .xlsx', () => {
   })
   it('lo exportado se puede volver a importar tal cual', async () => {
     const hoja = await leerHoja(aFile(await armarArchivo([
-      reserva({ apellido: 'Gómez', desayuno_personas: 2, fecha_nacimiento: '1978-03-14', patente: 'AB123CD', pax: 3, hora_entrada: '14:00', hora_salida: '10:00', comprobante: 124, telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp', desayuno: true, estacionamiento: 'camioneta' }),
+      reserva({ apellido: 'Gómez', desayuno_personas: 2, fecha_nacimiento: '1978-03-14', patente: 'AB123CD', pax: 3, designacion: 'Doble Std', hora_entrada: '14:00', hora_salida: '10:00', comprobante: 124, telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp', desayuno: true, estacionamiento: 'camioneta' }),
       reserva({ habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0, desayuno: false, estacionamiento: 'si' }),
       ...(['no', 'auto', 'moto', null] as const).map((estacionamiento, i) => reserva({ habitacion: String(5 + i), estacionamiento, desayuno: null })),
     ])))
     expect(hoja[0]?.slice(0, 6)).toEqual(['Habitación', 'Nombre', 'Apellido', 'Teléfono', 'Documento', 'Entrada'])
     const de = (t: string) => hoja[1]?.[hoja[0]?.indexOf(t) ?? -1]
-    expect([de('Comprobante'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10), de('Patente'), de('Pax'), de('Hora de entrada'), de('Hora de salida'), de('Desayuno')]).toEqual([124, '1978-03-14', 'AB123CD', 3, '14:00', '10:00', 'Sí x 2'])
+    expect([de('Comprobante'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10), de('Patente'), de('Pax'), de('Designación'), de('Hora de entrada'), de('Hora de salida'), de('Desayuno')]).toEqual([124, '1978-03-14', 'AB123CD', 3, 'Doble Std', '14:00', '10:00', 'Sí x 2'])
     expect(hoja[1]?.[hoja[0]?.indexOf('Notas') ?? -1]).toBe(`'=HYPERLINK("http://x","y")`)
     const i = buscarEncabezado(hoja)
     expect(leerFilas(hoja, i, mapearColumnas(hoja[i] ?? []))).toEqual({

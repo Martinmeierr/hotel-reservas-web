@@ -24,7 +24,7 @@ npm run simulado -- --semilla
 |---|---|
 | `npm run typecheck` · `npm run lint` | Tipos y estilo |
 | `npm test` | Lógica y componentes (Vitest) |
-| `npm run e2e` | Flujos completos contra la **API real**: levanta `../hotel-reservas-api` con una base `hotel_e2e` recién creada. Otra carpeta: `HOTEL_API_DIR` |
+| `npm run e2e` | Flujos completos contra la **API real**: levanta `../hotel-reservas-api` con una base `hotel_e2e` recién creada. Otra carpeta: `HOTEL_API_DIR`. Con otra corrida en marcha: `HOTEL_PUERTO_API`, `HOTEL_PUERTO_WEB` y `HOTEL_BASE_E2E` |
 | `npm run e2e:simulado` | Los mismos flujos contra el servidor simulado |
 | `node e2e/capturas.ts <url> <carpeta>` | Pantallazos de todas las pantallas |
 
@@ -43,6 +43,7 @@ La API tiene que aceptar el origen de Pages en `HOTEL_ORIGENES`.
 
 - **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. Son dos: `hoy`, el día del hotel, que cambia a las 10:00, y `fecha`, la del calendario, que se usa sólo para la plata, la salida, la fecha de nacimiento y desde cuándo se puede hacer el check-in. El linter no deja usar el reloj del navegador.
 - **La plata** va en pesos enteros.
+- **El Pax** es un solo dato, el que imprime el comprobante, y en un grupo es el de todas las habitaciones. Al designar una habitación como otro tipo se completa con las personas de ese tipo (las que no se designan cuentan por su capacidad); lo que se escribe después a mano vale y sólo lo pisa designar de nuevo. Quitar la designación vacía el que había puesto ella. Se puede dejar vacío siempre. Las reglas están en `src/lib/pax.ts`.
 - **La validación de la pantalla es una ayuda**: la que vale es la de la base.
 - **Este repo es público**: nada de datos de huéspedes, claves ni direcciones internas.
 

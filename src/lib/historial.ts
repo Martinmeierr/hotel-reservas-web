@@ -23,6 +23,7 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['fecha_nacimiento', 'Fecha de nacimiento', fecha],
   ['patente', 'Patente', texto],
   ['pax', 'Pax', texto],
+  ['designacion', 'Designación', (v) => (v ? texto(v) : 'lo que es')],
   ['habitacion', 'Habitación', texto],
   ['entrada', 'Entrada', fecha],
   ['salida', 'Salida', fecha],

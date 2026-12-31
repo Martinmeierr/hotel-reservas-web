@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { larga } from '../src/lib/fechas.ts'
-import { dialogo, expect, test, unico } from './apoyo.ts'
+import { dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
 const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']
 
@@ -74,11 +74,11 @@ test('sin conexión: avisa y se recupera al reintentar', async ({ page, permitid
 
 for (const tema of ['light', 'dark'] as const) {
   test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api, tipoUnico }) => {
-    const { nombre: tipo } = await api.crearTipo(tipoUnico('Tipo'))
+    const { nombre: tipo } = await api.crearTipo(tipoUnico('Tipo'), 2)
     const habitacion = tema === 'light' ? '39' : '40'
     await api.vaciar(habitacion)
     const nombre = unico('Para Mirar')
-    const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo', desayuno: true, estacionamiento: 'auto' })
+    const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo', desayuno: true, estacionamiento: 'auto', designacion: tipo })
     await api.accion(r.id, 'checkin')
     await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
     const revisar = async (donde: string) => {
@@ -93,6 +93,12 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('/#/reservas')
     await page.getByRole('button', { name: 'Nueva reserva' }).click()
     await revisar('alta')
+    await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(220))
+    await habitacionAlta(page).selectOption(habitacion)
+    await dialogo(page).getByLabel('Designar como', { exact: true }).selectOption(tipo)
+    await dialogo(page).getByRole('button', { name: 'Agregar otra habitación' }).click()
+    await revisar('alta con designación')
+    if (process.env.MUESTRAS) await dialogo(page).screenshot({ path: `${process.env.MUESTRAS}/alta-${tema}.png` })
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
     await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
@@ -112,8 +118,9 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('/#/habitaciones')
     await page.getByRole('button', { name: 'Tipos de habitación' }).click()
     await dialogo(page).getByRole('button', { name: 'Agregar' }).click()
-    await dialogo(page).getByRole('listitem', { name: tipo, exact: true }).getByRole('button', { name: 'Renombrar' }).click()
+    await dialogo(page).getByRole('listitem', { name: tipo, exact: true }).getByRole('button', { name: 'Editar' }).click()
     await revisar('tipos')
+    if (process.env.MUESTRAS) await dialogo(page).screenshot({ path: `${process.env.MUESTRAS}/tipos-${tema}.png` })
     await page.reload()
     await page.getByRole('button', { name: `Editar la ${habitacion}`, exact: true }).click()
     await dialogo(page).getByRole('button', { name: 'Crear un tipo' }).click()

@@ -68,10 +68,11 @@ test('importar: columnas sin título se indican a mano, y un archivo cualquiera 
   await expect(d.getByText('Van a entrar 1 reserva.')).toBeVisible()
 })
 
-test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', async ({ page, api }) => {
+test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', async ({ page, api, tipoUnico }) => {
   await api.vaciar('30')
+  const { nombre: designacion } = await api.crearTipo(tipoUnico('Doble Std'), 2)
   const nombre = `=1+1 ${unico('Fórmula')}`
-  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000', desayuno: true, desayuno_personas: 2, estacionamiento: 'moto', apellido: 'Prueba', patente: 'ab123cd', pax: 2, fecha_nacimiento: '1978-03-14' })
+  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000', desayuno: true, desayuno_personas: 2, estacionamiento: 'moto', apellido: 'Prueba', patente: 'ab123cd', designacion, pax: 2, fecha_nacimiento: '1978-03-14' })
   await page.goto('/#/reservas')
   const bajada = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar a Excel' }).click()
@@ -84,7 +85,7 @@ test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', as
   expect(leerFecha(de('Entrada'))).toBe(api.dia(8))
   expect(leerFecha(de('Salida'))).toBe(api.dia(11))
   expect([de('Habitación'), de('Teléfono'), de('Monto'), de('Estado'), de('Desayuno'), de('Estacionamiento')]).toEqual(['30', '+54 11 5555-0000', 123_456, 'Reservada', 'Sí x 2', 'Moto'])
-  expect([de('Apellido'), de('Patente'), de('Pax'), de('Hora de entrada'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10)]).toEqual(['Prueba', 'AB123CD', 2, '14:00', '1978-03-14'])
+  expect([de('Apellido'), de('Patente'), de('Pax'), de('Designación'), de('Hora de entrada'), (de('Fecha de nacimiento') as Date).toISOString().slice(0, 10)]).toEqual(['Prueba', 'AB123CD', 2, designacion, '14:00', '1978-03-14'])
   const { reservas } = await api.pedir<{ reservas: Reserva[] }>('GET', '/api/exportar')
   expect(hoja.length - 1).toBeGreaterThan(0)
   expect(reservas.some((r) => r.nombre === nombre)).toBe(true)

@@ -93,19 +93,19 @@ test('tipos: crear, renombrar y que se vea en la habitación, y borrar', async (
   await expect(d.getByRole('alert')).toHaveCount(0)
   await api.ponerTipo('136', viejo)
 
-  await fila(viejo).getByRole('button', { name: 'Renombrar' }).click()
+  await fila(viejo).getByRole('button', { name: 'Editar' }).click()
   const campo = d.getByLabel(`Nombre nuevo de ${viejo}`)
   await expect(campo).toBeFocused()
   // Escape deja de renombrar, no cierra el diálogo.
   await page.keyboard.press('Escape')
-  await expect(fila(viejo).getByRole('button', { name: 'Renombrar' })).toBeFocused()
+  await expect(fila(viejo).getByRole('button', { name: 'Editar' })).toBeFocused()
   await page.keyboard.press('Enter')
   await campo.fill(nuevo)
   await campo.press('Enter')
   // En uso no se puede borrar, y dice dónde.
   await expect(fila(nuevo)).toContainText('136')
   await expect(fila(nuevo).getByRole('button', { name: 'Borrar' })).toBeDisabled()
-  await expect(fila(nuevo).getByRole('button', { name: 'Renombrar' })).toBeFocused()
+  await expect(fila(nuevo).getByRole('button', { name: 'Editar' })).toBeFocused()
   await d.getByRole('button', { name: 'Cerrar' }).click()
   const tarjeta = page.getByRole('article', { name: 'Habitación 136', exact: true })
   await expect(tarjeta).toContainText(nuevo)

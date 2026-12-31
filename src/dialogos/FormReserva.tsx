@@ -1,11 +1,13 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
-import { useAlta, useDisponibilidad, useEdicion } from '../api/consultas.ts'
+import { admiteDesignar, useAlta, useDisponibilidad, useEdicion, useHabitaciones, useTipos } from '../api/consultas.ts'
 import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
+import { vigentes } from '../lib/comprobante.ts'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
 import { diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
+import { AYUDA_PAX, ayudaPax, completarPax, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../lib/pax.ts'
 import { leerPesos, miles } from '../lib/plata.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { ESTACIONAMIENTOS, MEDIOS, ORIGENES, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
@@ -28,11 +30,13 @@ interface Borrador {
   habitacion: string
   /** Sólo en el alta: las que se reservan junto con `habitacion`. */
   otras: string[]
+  /** Una por habitación, en el orden de `habitacion` y `otras`. Vacía: se toma como lo que es. */
+  designaciones: string[]
   nombre: string
   apellido: string
   fecha_nacimiento: string
   patente: string
-  pax: string
+  pax: Pax
   hora_entrada: string
   hora_salida: string
   desayuno_personas: string
@@ -49,23 +53,22 @@ interface Borrador {
 
 const MAX_HABITACIONES = 10
 /** Los que la API no deja volver a vaciar una vez cargados. */
-const FIJOS = ['fecha_nacimiento', 'pax', 'hora_entrada', 'hora_salida', 'desayuno_personas'] as const
+const FIJOS = ['fecha_nacimiento', 'hora_entrada', 'hora_salida', 'desayuno_personas'] as const
 const persona = (t: string) => (/^\d{1,2}$/.test(t.trim()) ? Number(t) : 0)
 
 /** Qué corregir en los datos opcionales, y en qué campo. */
-function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, fecha: string, form: HTMLFormElement): { campo: string; que: string } | null {
+function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, fecha: string, paxFijo: boolean, form: HTMLFormElement): { campo: string; que: string } | null {
   for (const [campo, que] of [['fecha_nacimiento', 'la fecha de nacimiento'], ['hora_entrada', 'la hora de entrada'], ['hora_salida', 'la hora de salida']] as const) {
     // A medio escribir, el navegador lo entrega vacío: sin esto se perdería callado.
     const e = form.elements.namedItem(campo)
     if (e instanceof HTMLInputElement && e.validity.badInput) return { campo, que: `Terminá de escribir ${que}, o borrala.` }
   }
   if (d.fecha_nacimiento && (!esFecha(d.fecha_nacimiento) || d.fecha_nacimiento < '1900-01-01' || d.fecha_nacimiento > fecha)) return { campo: 'fecha_nacimiento', que: 'Revisá la fecha de nacimiento.' }
-  for (const [campo, que] of [['pax', 'Pax'], ['desayuno_personas', 'Desayuno para cuántos']] as const) {
-    if (campo === 'desayuno_personas' && d.desayuno !== 'si') continue
-    const n = persona(d[campo])
-    if (d[campo].trim() && (n < 1 || n > 50)) return { campo, que: `${que}: va un número de 1 a 50.` }
+  for (const [campo, que, texto] of [['pax', 'Pax', d.pax.texto], ['desayuno_personas', 'Desayuno para cuántos', d.desayuno === 'si' ? d.desayuno_personas : '']] as const) {
+    const n = persona(texto)
+    if (texto.trim() && (n < 1 || n > 50)) return { campo, que: `${que}: va un número de 1 a 50.` }
   }
-  const vaciado = r && FIJOS.find((c) => r[c] !== null && !d[c].trim() && !(c === 'desayuno_personas' && d.desayuno !== 'si'))
+  const vaciado = r && (paxFijo && r.pax !== null && !d.pax.texto.trim() ? 'pax' : FIJOS.find((c) => r[c] !== null && !d[c].trim() && !(c === 'desayuno_personas' && d.desayuno !== 'si')))
   return vaciado ? { campo: vaciado, que: 'Una vez cargado no se puede dejar vacío: corregilo o dejá el que estaba.' } : null
 }
 
@@ -95,11 +98,12 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     salida: r?.salida ?? sumarDias(entradaInicial ?? hoy, 1),
     habitacion: r?.habitacion ?? habInicial,
     otras: [],
+    designaciones: [r?.designacion ?? ''],
     nombre: r?.nombre ?? '',
     apellido: r?.apellido ?? '',
     fecha_nacimiento: r?.fecha_nacimiento ?? '',
     patente: r?.patente ?? '',
-    pax: String(r?.pax ?? ''),
+    pax: r ? paxGuardado(r) : { texto: '', modo: 'solo' },
     hora_entrada: r ? (r.hora_entrada ?? '') : '14:00',
     hora_salida: r ? (r.hora_salida ?? '') : '10:00',
     desayuno_personas: String(r?.desayuno_personas ?? ''),
@@ -151,6 +155,43 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const mensaje = error ?? (ocupadaPorEsa && revision.tono === 'bad' ? { ...revision, resto: `${revision.resto} ${PUEDE_SER_ESA}` } : revision)
   const guardando = alta.isPending || edicion.isPending
 
+  const [tipos, lasHabitaciones] = [useTipos(), useHabitaciones()]
+  // El Pax es el de todo el grupo: hay que saber cómo están designadas las otras.
+  const hermanas = vigentes(r?.grupo_reservas ?? []).filter((x) => x.id !== r?.id).map((x): Linea => ({ habitacion: x.habitacion, designacion: x.designacion ?? '' }))
+  const designable = tipos.isPending || admiteDesignar(tipos.data?.tipos)
+  const preparando = tipos.isPending || lasHabitaciones.isPending
+  const cuentaDe = (b: Borrador) =>
+    contar(
+      [...[b.habitacion, ...b.otras].map((habitacion, i) => ({ habitacion, designacion: b.designaciones[i] ?? '' })), ...hermanas],
+      tipos.data?.tipos ?? [], lasHabitaciones.data?.habitaciones ?? [],
+    )
+  const cuenta = cuentaDe(d)
+  /** Cambia habitaciones o designaciones, y con ellas el Pax si corresponde. */
+  function ponerHabitaciones(cambio: Partial<Pick<Borrador, 'habitacion' | 'otras' | 'designaciones'>>, designo = false) {
+    const despues = cuentaDe({ ...d, ...cambio })
+    poner({ ...cambio, pax: completarPax(d.pax, cuenta, despues, designo) })
+  }
+  const designar = (i: number) => {
+    const [n = '', valor = ''] = [todas[i], d.designaciones[i]]
+    const tipo = lasHabitaciones.data?.habitaciones.find((h) => h.numero === n)?.tipo ?? opciones.find((h) => h.numero === n)?.tipo
+    const otros = tipos.data?.tipos.filter((t) => !t.fijo && (t.nombre !== tipo || t.nombre === valor)) ?? []
+    if (!designable || (!preparando && !otros.length && !valor)) return null
+    return (
+      <Campo ancho etiqueta={i ? `Designar la habitación ${i + 1} como` : 'Designar como'}>
+        {(id) => (
+          <select
+            id={id} disabled={!n || preparando} value={valor}
+            onChange={(e) => ponerHabitaciones({ designaciones: d.designaciones.map((x, j) => (j === i ? e.target.value : x)) }, e.target.value !== '')}
+          >
+            <option value="">Lo que es{tipo && ` (${tipo})`}</option>
+            {valor && !otros.some((t) => t.nombre === valor) && <option value={valor}>{valor}</option>}
+            {otros.map((t) => <option key={t.id} value={t.nombre}>{t.nombre} · {t.personas ? plural(t.personas, 'persona') : 'sin personas cargadas'}</option>)}
+          </select>
+        )}
+      </Campo>
+    )
+  }
+
   function poner(cambio: Partial<Borrador>) {
     setError(null)
     setD((antes) => {
@@ -167,18 +208,26 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     ...(d.desayuno === 'si' && d.desayuno_personas.trim() && { desayuno_personas: persona(d.desayuno_personas) }),
     ...(d.estacionamiento && { estacionamiento: d.estacionamiento }),
     ...(d.fecha_nacimiento && { fecha_nacimiento: d.fecha_nacimiento }),
-    ...(d.pax.trim() && { pax: persona(d.pax) }),
     ...(d.hora_entrada && { hora_entrada: d.hora_entrada }),
     ...(d.hora_salida && { hora_salida: d.hora_salida }),
   }
 
+  const pax = d.pax.texto.trim() ? persona(d.pax.texto) : null
+
   function cambios(): EdicionReserva {
     if (!r) return {}
+    const designacion = d.designaciones[0] || null
+    const redesignada = designacion !== (r.designacion ?? null)
     const nuevo = {
       nombre: d.nombre.trim(), apellido: d.apellido.trim(), patente: d.patente.trim().toUpperCase(), telefono: d.telefono.trim(), documento: d.documento.trim(), codigo_externo: d.codigo_externo.trim(), notas: d.notas.trim(),
       entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }), ...opcionales,
     }
-    return Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle]))
+    return {
+      ...Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle])),
+      // Con la designación va siempre el Pax que se ve, aunque sea el que ya estaba: si no viaja, la API lo calcula y pisa el corregido.
+      ...((redesignada || pax !== r.pax) && { pax }),
+      ...(redesignada && { designacion }),
+    }
   }
 
   async function guardar(e: FormEvent<HTMLFormElement>) {
@@ -189,7 +238,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       nombre.current?.focus()
       return
     }
-    const falta = revisarOpcionales(d, r, fecha, e.currentTarget)
+    const falta = revisarOpcionales(d, r, fecha, !admiteDesignar(tipos.data?.tipos), e.currentTarget)
     if (falta) {
       setError({ tono: 'bad', fuerte: 'No se puede guardar.', resto: falta.que })
       const campo = e.currentTarget.elements.namedItem(falta.campo)
@@ -221,6 +270,9 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           ...(d.codigo_externo.trim() && { codigo_externo: d.codigo_externo.trim() }),
           ...(d.notas.trim() && { notas: d.notas.trim() }),
           ...opcionales,
+          ...(d.designaciones.some(Boolean)
+            ? { pax, ...(d.otras.length ? { designaciones: d.designaciones.map((x) => x || null) } : { designacion: d.designaciones[0] ?? null }) }
+            : pax !== null && { pax }),
         }
         guardada = await alta.mutateAsync(cuerpo)
       }
@@ -251,32 +303,33 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               ayuda={alojado || (variosTramos && !cerrada) ? 'Para pasarlo a otra, usá «Cambiar de habitación» en la reserva.' : undefined}
             >
               {(id) => (
-                <select id={id} disabled={alojado || cerrada || variosTramos} value={d.habitacion} onChange={(e) => poner({ habitacion: e.target.value })}>
+                <select id={id} disabled={alojado || cerrada || variosTramos} value={d.habitacion} onChange={(e) => ponerHabitaciones({ habitacion: e.target.value })}>
                   <option value="">Elegir habitación…</option>
                   {d.habitacion && !elegida && <option value={d.habitacion}>{d.habitacion}</option>}
                   {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre || d.otras.includes(h.numero)}>{opcionHabitacion(h)}</option>)}
                 </select>
               )}
             </Campo>
-            {d.otras.map((n, i) => {
-              const cambiar = (l: string[]) => poner({ otras: [...d.otras.slice(0, i), ...l, ...d.otras.slice(i + 1)] })
-              return (
-                <Campo key={i} ancho etiqueta={`Habitación ${i + 2}`}>
+            {designar(0)}
+            {d.otras.map((n, i) => (
+              <Fragment key={i}>
+                <Campo ancho etiqueta={`Habitación ${i + 2}`}>
                   {(id) => (
                     <div className="con-boton">
-                      <select id={id} value={n} onChange={(e) => cambiar([e.target.value])}>
+                      <select id={id} value={n} onChange={(e) => ponerHabitaciones({ otras: d.otras.map((x, j) => (j === i ? e.target.value : x)) })}>
                         <option value="">Elegir habitación…</option>
                         {n && !opciones.some((h) => h.numero === n) && <option value={n}>{n}</option>}
                         {opciones.map((h) => <option key={h.numero} value={h.numero} disabled={!h.libre || (h.numero !== n && todas.includes(h.numero))}>{opcionHabitacion(h)}</option>)}
                       </select>
-                      <button type="button" className="btn" aria-label={`Quitar la habitación ${i + 2}`} onClick={() => cambiar([])}>Quitar</button>
+                      <button type="button" className="btn" aria-label={`Quitar la habitación ${i + 2}`} onClick={() => ponerHabitaciones({ otras: d.otras.filter((_, j) => j !== i), designaciones: d.designaciones.filter((_, j) => j !== i + 1) })}>Quitar</button>
                     </div>
                   )}
                 </Campo>
-              )
-            })}
+                {designar(i + 1)}
+              </Fragment>
+            ))}
             {!r && d.habitacion && !todas.includes('') && todas.length < MAX_HABITACIONES && (
-              <div className="w"><button type="button" className="enlace" onClick={() => poner({ otras: [...d.otras, ''] })}>Agregar otra habitación</button></div>
+              <div className="w"><button type="button" className="enlace" onClick={() => ponerHabitaciones({ otras: [...d.otras, ''], designaciones: [...d.designaciones, ''] })}>Agregar otra habitación</button></div>
             )}
             <Campo etiqueta="Nombre">
               {(id) => <input ref={nombre} id={id} autoComplete="off" required maxLength={200} value={d.nombre} onChange={(e) => poner({ nombre: e.target.value })} />}
@@ -287,8 +340,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             <Campo etiqueta="Teléfono">
               {(id) => <input id={id} type="tel" autoComplete="off" maxLength={60} value={d.telefono} onChange={(e) => poner({ telefono: e.target.value })} />}
             </Campo>
-            <Campo etiqueta="Pax" ayuda="Cuántas personas se alojan. Sale en el comprobante.">
-              {(id) => <input id={id} name="pax" inputMode="numeric" autoComplete="off" maxLength={2} value={d.pax} onChange={(e) => poner({ pax: e.target.value })} />}
+            <Campo etiqueta="Pax" ayuda={preparando ? AYUDA_PAX : ayudaPax(d.pax, cuenta)}>
+              {(id) => <input id={id} name="pax" inputMode="numeric" autoComplete="off" maxLength={2} value={d.pax.texto} onChange={(e) => poner({ pax: escribirPax(e.target.value) })} />}
             </Campo>
             <CampoPesos etiqueta="Monto total ($)" disabled={cerrada} valor={montoTexto} alCambiar={(v) => { setError(null); setMonto(v) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}

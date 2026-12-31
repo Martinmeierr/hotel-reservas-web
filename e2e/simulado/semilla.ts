@@ -2,7 +2,7 @@
 import { sumarDias } from '../../src/lib/fechas.ts'
 import type { Simulado } from './simulado.ts'
 
-const TIPOS: [string, number, number][] = [['Doble', 2, 48000], ['Matrimonial', 2, 52000], ['Triple', 3, 64000], ['Doble', 2, 48000], ['Cuádruple', 4, 78000]]
+const TIPOS: [tipo: string, personas: number, tarifa: number][] = [['Doble', 2, 48000], ['Matrimonial', 2, 52000], ['Triple', 3, 64000], ['Doble', 2, 48000], ['Cuádruple', 4, 78000]]
 const NOMBRES = 'Patricia Carlos María José Silvia Rafael Tatiana Juan Milagros Andrea Lorena Ángel Graciela Pablo Carmen Viviana Thiago Marcela Fabricio Romina Claudio Stella Mario Laura Jaqueline Valeria Manuel Eduardo Leandro Érica Omar Enrique'.split(' ')
 const APELLIDOS = 'Gómez Fernández Rodríguez López Sosa Acosta Benítez Medina Herrera Ruiz Aguirre Giménez Molina Castro Ortiz Núñez Luna Cabrera Ríos Vera Ojeda Peralta Godoy Villalba'.split(' ')
 const SERVICIOS = [{}, { desayuno: true, estacionamiento: 'auto' }, { desayuno: false, estacionamiento: 'no' }, { desayuno: true, estacionamiento: 'moto' }, { desayuno: true }]
@@ -19,7 +19,7 @@ export function sembrar(s: Simulado, hoy: string, token: string) {
   const api = (m: string, r: string, c?: unknown) => s.atender(m, r, c, token).cuerpo as { id: number } | undefined
   api('POST', '/api/bloqueos', { habitacion: '13', desde: sumarDias(hoy, -1), hasta: sumarDias(hoy, 3), motivo: 'Pintura' })
   api('POST', '/api/bloqueos', { habitacion: '136', desde: sumarDias(hoy, 5), hasta: sumarDias(hoy, 9), motivo: 'Arreglo del aire' })
-  for (const nombre of new Set(TIPOS.map(([t]) => t))) api('POST', '/api/tipos', { nombre })
+  for (const [nombre, personas] of new Map(TIPOS.map(([t, p]) => [t, p]))) api('POST', '/api/tipos', { nombre, personas })
   s.datos.habitaciones.forEach((h, i) => {
     const [tipo, capacidad, tarifa] = TIPOS[i % 5] ?? ['Doble', 2, 48000]
     Object.assign(h, { tipo, capacidad, tarifa_base: tarifa })

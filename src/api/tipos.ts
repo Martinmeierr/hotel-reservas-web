@@ -35,6 +35,10 @@ export interface Reserva {
   fecha_nacimiento: string | null
   patente: string
   pax: number | null
+  /** Como qué tipo se toma la habitación. null: como lo que es. Ausente si la API es anterior. */
+  designacion?: string | null
+  /** El Pax lo puso la designación, y nadie lo corrigió. */
+  pax_calculado?: boolean
   /** HH:MM */
   hora_entrada: string | null
   hora_salida: string | null
@@ -44,7 +48,7 @@ export interface Reserva {
 
 export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean }
 
-export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'monto' | 'sena' | 'pagado' | 'saldo'>
+export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'designacion' | 'monto' | 'sena' | 'pagado' | 'saldo'>
 
 export interface ReservaDetalle extends Reserva {
   tramos: Tramo[]
@@ -58,8 +62,8 @@ export interface ReservaDetalle extends Reserva {
 
 export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
 
-/** `fijo`: «Sin definir», que no se edita ni se borra. */
-export interface TipoHabitacion { id: number; nombre: string; habitaciones: string[]; fijo: boolean }
+/** `fijo`: «Sin definir», que no se edita ni se borra. `personas` falta si la API es anterior a las designaciones. */
+export interface TipoHabitacion { id: number; nombre: string; habitaciones: string[]; fijo: boolean; personas?: number | null }
 
 export interface Habitacion {
   numero: string
@@ -161,12 +165,16 @@ export interface AltaReserva {
   apellido?: string
   fecha_nacimiento?: string
   patente?: string
-  pax?: number
+  /** null: vacío a propósito, aunque haya designación. */
+  pax?: number | null
+  designacion?: string | null
+  /** Una por cada una de `habitaciones`, en el mismo orden. */
+  designaciones?: (string | null)[]
   hora_entrada?: string
   hora_salida?: string
   desayuno_personas?: number
 }
-export type EdicionReserva = Partial<Omit<AltaReserva, 'habitaciones' | 'sena' | 'medio_sena'>>
+export type EdicionReserva = Partial<Omit<AltaReserva, 'habitaciones' | 'designaciones' | 'sena' | 'medio_sena'>>
 
 export interface FilaImportar {
   fila: number

@@ -111,6 +111,8 @@ export const useCobros = () => useQuery({ queryKey: ['cobros'], queryFn: ({ sign
 export const useHabitaciones = () =>
   useQuery({ queryKey: ['habitaciones'], queryFn: ({ signal }) => pedir<{ habitaciones: Habitacion[] }>('GET', '/api/habitaciones', { signal }) })
 export const useTipos = () => useQuery({ queryKey: ['tipos'], queryFn: ({ signal }) => pedir<{ tipos: TipoHabitacion[] }>('GET', '/api/tipos', { signal }) })
+/** Una API anterior no manda las personas de cada tipo, y tampoco acepta designaciones. */
+export const admiteDesignar = (tipos: TipoHabitacion[] | undefined): boolean => !!tipos?.some((t) => t.personas !== undefined)
 export const useBloqueos = () => useQuery({ queryKey: ['bloqueos'], queryFn: ({ signal }) => pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos', { signal }) })
 
 export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/exportar', { limite: LARGO })
@@ -168,11 +170,12 @@ export const useEdicionHabitacion = () =>
 /** La lista se corrige en el acto: si no, hasta que llega el refresco se ve el nombre anterior. */
 const enTipos = (cliente: QueryClient, cambiar: (t: TipoHabitacion[]) => TipoHabitacion[]) =>
   cliente.setQueryData<{ tipos: TipoHabitacion[] }>(['tipos'], (d) => d && { tipos: cambiar(d.tipos) })
+export interface DatosTipo { nombre: string; personas?: number | null }
 export const useNuevoTipo = () =>
-  useCambio((nombre: string) => pedir<TipoHabitacion>('POST', '/api/tipos', { cuerpo: { nombre } }), (c, t) => enTipos(c, (l) => [...l.filter((x) => x.id !== t.id), t]))
-export const useRenombrarTipo = () =>
+  useCambio((d: DatosTipo) => pedir<TipoHabitacion>('POST', '/api/tipos', { cuerpo: d }), (c, t) => enTipos(c, (l) => [...l.filter((x) => x.id !== t.id), t]))
+export const useEdicionTipo = () =>
   useCambio(
-    ({ id, nombre }: { id: number; nombre: string }) => pedir<TipoHabitacion>('PATCH', `/api/tipos/${id}`, { cuerpo: { nombre } }),
+    ({ id, ...d }: Partial<DatosTipo> & { id: number }) => pedir<TipoHabitacion>('PATCH', `/api/tipos/${id}`, { cuerpo: d }),
     (c, t) => enTipos(c, (l) => l.map((x) => (x.id === t.id ? t : x))),
   )
 export const useBorrarTipo = () => useCambio((id: number) => pedir<void>('DELETE', `/api/tipos/${id}`), (c, _, id) => enTipos(c, (l) => l.filter((x) => x.id !== id)))

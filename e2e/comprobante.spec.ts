@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { numeroComprobante } from '../src/lib/comprobante.ts'
 import { numerica } from '../src/lib/fechas.ts'
-import { abrirReserva, aviso, comprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
+import { abrirReserva, type Api, aviso, comprobante, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
 /* En orden y con habitaciones que ningún otro archivo usa: «vaciar» cancela lo que haya, también lo de otra prueba en marcha. */
 test.describe.configure({ mode: 'default' })
@@ -29,7 +29,7 @@ function leerPdf(ruta: string) {
 const mm = (n: number) => (n / 25.4) * 72
 
 /** Imprime de verdad y baja el PDF; los dos tienen que decir lo mismo. */
-async function sacar(page: Page, muestra: string, textos: string[], { paginas = 1, alto = 99 } = {}) {
+async function sacar(page: Page, muestra: string, textos: (string | RegExp)[], { paginas = 1, alto = 99 } = {}) {
   await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeEnabled()
   await page.evaluate(() => document.fonts.ready)
   const impreso = test.info().outputPath('impreso.pdf')
@@ -45,7 +45,10 @@ async function sacar(page: Page, muestra: string, textos: string[], { paginas = 
     expect.soft(Math.abs(p.ancho - mm(210)), `${ruta} ancho ${p.ancho}`).toBeLessThan(1.5)
     expect.soft(Math.abs(p.alto - mm(altoHoja)), `${ruta} alto ${p.alto}`).toBeLessThan(1.5)
     // Según el sistema, el espaciado entre letras llega como espacios: «PAG AD O».
-    for (const t of textos) expect.soft(p.texto.replace(/\s/g, ''), ruta).toContain(t.replace(/\s/g, ''))
+    for (const t of textos) {
+      if (typeof t === 'string') expect.soft(p.texto.replace(/\s/g, ''), ruta).toContain(t.replace(/\s/g, ''))
+      else expect.soft(p.texto, ruta).toMatch(t)
+    }
     for (const t of ['Tablero', 'Cerrar', 'Imprimir', 'Papel']) expect.soft(p.texto, ruta).not.toContain(t)
     expect.soft(p.fuentes.join('\n')).toMatch(/LibreBaskerville/)
     expect.soft(p.fuentes.join('\n')).toMatch(/SourceSans3/)
@@ -389,4 +392,182 @@ test('si se publicó una versión nueva con la pestaña abierta, dice que recarg
   await page.context().setOffline(true)
   await comprobante(page).getByRole('button', { name: 'Descargar PDF' }).click()
   await expect(comprobante(page).getByRole('alert')).toContainText('No hay conexión. Revisá internet')
+})
+
+/* ---------- Designar como otro tipo: de ahí sale el Pax ---------- */
+test.describe('designación', () => {
+  const designar = (page: Page, n = 1) => dialogo(page).getByLabel(n === 1 ? 'Designar como' : `Designar la habitación ${n} como`, { exact: true })
+  const pax = (page: Page) => dialogo(page).getByLabel('Pax', { exact: true })
+  const guardar = (page: Page) => dialogo(page).getByRole('button', { name: 'Guardar reserva' }).click()
+  const paxImpreso = (page: Page) => hoja(page).locator('.cmp-head').getByText('PAX', { exact: true }).locator('xpath=..')
+  const editar = async (page: Page) => {
+    await dialogo(page).getByRole('button', { name: 'Editar', exact: true }).click()
+    await expect(designar(page)).toBeEnabled()
+  }
+  /** La 130 y la 139, de a cuatro personas, y dos tipos para designarlas. */
+  const preparar = async (api: Api, tipoUnico: (n: string) => string) => {
+    await api.vaciar('130', '139')
+    const cuadruple = await api.crearTipo(tipoUnico('Cuádruple Superior'), 4)
+    for (const h of ['130', '139']) await api.pedir('PATCH', `/api/habitaciones/${h}`, { tipo: cuadruple.nombre, capacidad: 4 })
+    return { cuadruple: cuadruple.nombre, doble: (await api.crearTipo(tipoUnico('Doble Std'), 2)).nombre, triple: (await api.crearTipo(tipoUnico('Triple'), 3)).nombre }
+  }
+
+  test('designar una cuádruple como doble: el comprobante dice PAX 2; después se corrige y se quita', async ({ page, api, tipoUnico }) => {
+    const { cuadruple, doble, triple } = await preparar(api, tipoUnico)
+    const nombre = nombreDe('Dora Designada')
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Nueva reserva' }).click()
+    const d = dialogo(page)
+    await d.getByLabel('Entrada', { exact: true }).fill(api.dia(160))
+    await d.getByLabel('Salida', { exact: true }).fill(api.dia(162))
+    await expect(designar(page)).toBeDisabled()
+    await habitacionAlta(page).selectOption('130')
+    await expect(designar(page).locator('option:checked')).toHaveText(`Lo que es (${cuadruple})`)
+    await expect(designar(page).locator(`option[value="${doble}"]`)).toHaveText(`${doble} · 2 personas`)
+    await designar(page).selectOption(doble)
+    await expect(pax(page)).toHaveValue('2')
+    await d.getByLabel('Nombre', { exact: true }).fill(nombre)
+    await d.getByLabel('Monto total ($)').fill('90000')
+    if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'alta-designada.png') })
+    await guardar(page)
+    await expect(paxImpreso(page)).toHaveText(/PAX\s*2/)
+    await expect(hoja(page)).not.toContainText(doble)
+    await sacar(page, 'designada', [nombre, /PAX[^]*\b130\s+2$/m])
+    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+
+    await abrirReserva(page, nombre)
+    await expect(d.getByText('Designada como', { exact: true }).locator('+ dd')).toHaveText(doble)
+    if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'detalle-designada.png') })
+    // A mano: vale lo escrito, aunque la designación diga otra cosa.
+    await editar(page)
+    await pax(page).fill('3')
+    await expect(d.getByText('Según la designación serían 2. Vale lo escrito.')).toBeVisible()
+    await guardar(page)
+    await d.getByRole('button', { name: 'Ver comprobante' }).click()
+    await expect(paxImpreso(page)).toHaveText(/PAX\s*3/)
+    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+    // Quitarla no toca lo escrito a mano.
+    await editar(page)
+    await designar(page).selectOption('')
+    await expect(pax(page)).toHaveValue('3')
+    // Y volver a designar completa otra vez: vale lo último.
+    await designar(page).selectOption(triple)
+    await expect(pax(page)).toHaveValue('3')
+    await designar(page).selectOption(doble)
+    await expect(pax(page)).toHaveValue('2')
+    await guardar(page)
+    await expect(d.getByText('Pax', { exact: true }).locator('+ dd')).toHaveText('2')
+    // Quitarla vacía el Pax que había puesto.
+    await editar(page)
+    await designar(page).selectOption('')
+    await expect(pax(page)).toHaveValue('')
+    await guardar(page)
+    await expect(d.getByText('Designada como')).toHaveCount(0)
+    await d.getByRole('button', { name: 'Ver comprobante' }).click()
+    await expect(paxImpreso(page)).not.toHaveText(/\d/)
+    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+    await d.getByRole('button', { name: 'Ver historial de cambios' }).click()
+    await expect(d.getByText(new RegExp(`Designación.*${doble}.*lo que es`)).first()).toBeVisible()
+  })
+
+  test('dos habitaciones con designaciones distintas: se suman, y editar una deja bien el comprobante desde las dos', async ({ page, api, tipoUnico }) => {
+    const { doble, triple } = await preparar(api, tipoUnico)
+    const nombre = nombreDe('Gina Grupo')
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Nueva reserva' }).click()
+    const d = dialogo(page)
+    await d.getByLabel('Entrada', { exact: true }).fill(api.dia(170))
+    await d.getByLabel('Salida', { exact: true }).fill(api.dia(172))
+    await habitacionAlta(page).selectOption('130')
+    await designar(page).selectOption(doble)
+    await d.getByRole('button', { name: 'Agregar otra habitación' }).click()
+    await d.getByLabel('Habitación 2', { exact: true }).selectOption('139')
+    await expect(pax(page)).toHaveValue('6')
+    await designar(page, 2).selectOption(triple)
+    await expect(pax(page)).toHaveValue('5')
+    await expect(d.getByText('Según la designación (2 + 3). Se puede corregir.')).toBeVisible()
+    await d.getByLabel('Nombre', { exact: true }).fill(nombre)
+    await d.getByLabel('Monto total ($)').fill('200000')
+    if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'alta-dos-designadas.png') })
+    await guardar(page)
+    await expect(paxImpreso(page)).toHaveText(/PAX\s*5/)
+    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+
+    await page.goto('/#/reservas')
+    await page.getByLabel('Buscar reservas').fill(nombre)
+    await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación 139` }).click()
+    await expect(d.getByText('Designada como', { exact: true }).locator('+ dd')).toHaveText(triple)
+    await editar(page)
+    await designar(page).selectOption(doble)
+    await expect(pax(page)).toHaveValue('4')
+    await guardar(page)
+    for (const otra of ['130', '139']) {
+      await d.getByRole('button', { name: 'Ver comprobante' }).click()
+      await expect(paxImpreso(page)).toHaveText(/PAX\s*4/)
+      await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+      if (otra === '130') await d.getByRole('button', { name: 'Ver la 130' }).click()
+      await expect(d.getByRole('heading', { name: 'Habitación 130' })).toBeVisible()
+    }
+  })
+
+  test('un tipo sin personas no completa el Pax y dice por qué', async ({ page, api, tipoUnico }) => {
+    await preparar(api, tipoUnico)
+    const { nombre: vacio } = await api.crearTipo(tipoUnico('Depto'))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Nueva reserva' }).click()
+    await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(180))
+    await habitacionAlta(page).selectOption('130')
+    await designar(page).selectOption(vacio)
+    await expect(pax(page)).toHaveValue('')
+    await expect(dialogo(page).getByText(`No se completa solo: falta cargar las personas de «${vacio}».`)).toBeVisible()
+    if (MUESTRAS) await dialogo(page).screenshot({ path: join(MUESTRAS, 'alta-tipo-sin-personas.png') })
+  })
+
+  test('editar una de antes sin tocar nada no le cambia el Pax ni manda nada', async ({ page, api, tipoUnico }) => {
+    await preparar(api, tipoUnico)
+    for (const [h, p] of [['130', 3], ['139', undefined]] as const) {
+      const nombre = nombreDe(`Vieja ${h}`)
+      const r = await api.reservar({ habitacion: h, nombre, entrada: api.dia(190), salida: api.dia(192), ...(p && { pax: p }) })
+      const cambios: string[] = []
+      page.on('request', (x) => { if (x.method() === 'PATCH') cambios.push(x.url()) })
+      await abrirReserva(page, nombre)
+      await editar(page)
+      await expect(pax(page)).toHaveValue(p ? String(p) : '')
+      await guardar(page)
+      await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
+      expect(cambios).toEqual([])
+      expect((await api.ver(r.id)).pax).toBe(p ?? null)
+      await page.keyboard.press('Escape')
+      await expect(dialogo(page)).toHaveCount(0)
+    }
+  })
+
+  test('las personas de un tipo se cambian en Tipos y no tocan lo ya reservado', async ({ page, api, tipoUnico }) => {
+    const { doble } = await preparar(api, tipoUnico)
+    const r = await api.reservar({ habitacion: '130', nombre: nombreDe('Ya Reservada'), entrada: api.dia(200), salida: api.dia(202), designacion: doble })
+    expect(r).toMatchObject({ designacion: doble, pax: 2 })
+    await page.goto('/#/habitaciones')
+    await page.getByRole('button', { name: 'Tipos de habitación' }).click()
+    const fila = dialogo(page).getByRole('listitem', { name: doble, exact: true })
+    await expect(fila).toContainText('2 personas')
+    if (MUESTRAS) await dialogo(page).screenshot({ path: join(MUESTRAS, 'tipos.png') })
+    await fila.getByRole('button', { name: 'Editar' }).click()
+    if (MUESTRAS) await dialogo(page).screenshot({ path: join(MUESTRAS, 'tipos-editar.png') })
+    await fila.getByLabel('Personas').fill('1')
+    await fila.getByLabel('Personas').press('Enter')
+    await expect(fila).toContainText('1 persona')
+    expect(await api.ver(r.id)).toMatchObject({ designacion: doble, pax: 2 })
+  })
+
+  test('un tipo designado no se borra, y dice en cuántas reservas está', async ({ page, api, tipoUnico, permitidos }) => {
+    permitidos.push(/409/)
+    const { doble } = await preparar(api, tipoUnico)
+    await api.reservar({ habitacion: '139', nombre: nombreDe('Con Designación'), entrada: api.dia(210), salida: api.dia(212), designacion: doble })
+    await page.goto('/#/habitaciones')
+    await page.getByRole('button', { name: 'Tipos de habitación' }).click()
+    const fila = dialogo(page).getByRole('listitem', { name: doble, exact: true })
+    await fila.getByRole('button', { name: 'Borrar' }).click()
+    await dialogo(page).getByRole('button', { name: 'Tocá de nuevo para confirmar' }).click()
+    await expect(fila.getByRole('alert')).toContainText(/1 reserva/)
+  })
 })

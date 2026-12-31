@@ -132,6 +132,7 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .pay { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .pay .f { flex: 1 1 140px; }
+.pay .f.corto { flex: 0 1 84px; }
 .hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
 .hist li { display: grid; grid-template-columns: 118px 1fr; gap: 12px; }
 .hist time { color: var(--muted); font-size: 12.5px; padding-top: 1px; }

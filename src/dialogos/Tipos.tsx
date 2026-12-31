@@ -1,13 +1,23 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { esIncierto, mensajeDe } from '../api/cliente.ts'
-import { useBorrarTipo, useNuevoTipo, useRenombrarTipo, useTipos } from '../api/consultas.ts'
+import { admiteDesignar, useBorrarTipo, useEdicionTipo, useNuevoTipo, useTipos, type DatosTipo } from '../api/consultas.ts'
 import type { TipoHabitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { BotonConfirmar, Campo, Datos, Dialogo } from '../componentes/Partes.tsx'
+import { MAX_PAX } from '../lib/pax.ts'
+import { plural } from '../lib/texto.ts'
 
 const MAX = 60
 const limpio = (s: string) => s.replace(/\s+/g, ' ').trim()
 const explicar = (e: unknown) => (esIncierto(e) ? 'No sabemos si se guardó. Fijate en la lista antes de repetirlo.' : mensajeDe(e))
+
+const PERSONAS_MAL = `Las personas van de 1 a ${MAX_PAX}, o vacío si no se sabe.`
+/** Vacío es null; undefined, si no se entiende. */
+function leerPersonas(t: string): number | null | undefined {
+  if (!t.trim()) return null
+  const n = /^\d{1,2}$/.test(t.trim()) ? Number(t) : 0
+  return n >= 1 && n <= MAX_PAX ? n : undefined
+}
 
 /** Enter y Escape de un campo suelto. Sin cancelar la tecla, Enter envía el formulario de afuera y Escape cierra el diálogo. */
 const teclas = (enter: () => void, escape?: () => void) => (e: KeyboardEvent) => {
@@ -32,9 +42,17 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
   const nuevo = useNuevoTipo()
   const enviando = useRef(false)
   const [error, setError] = useState('')
+  const [personas, setPersonas] = useState('')
+  const cuantas = useRef<HTMLInputElement>(null)
+  const conPersonas = admiteDesignar(useTipos().data?.tipos)
 
   async function crear() {
     if (enviando.current || bloqueado) return
+    const n = leerPersonas(personas)
+    if (limpio(texto) && n === undefined) {
+      cuantas.current?.focus()
+      return setError(PERSONAS_MAL)
+    }
     campo.current?.focus()
     const nombre = limpio(texto)
     if (!nombre) return setError('Escribí un nombre.')
@@ -42,7 +60,8 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
     alOcupar(true)
     setError('')
     try {
-      const t = await nuevo.mutateAsync(nombre)
+      const t = await nuevo.mutateAsync({ nombre, ...(n && { personas: n }) })
+      setPersonas('')
       avisar(`Se creó el tipo ${t.nombre}`)
       alCrear(t)
     } catch (e) {
@@ -53,6 +72,7 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
     }
   }
   const ocupado = nuevo.isPending || bloqueado
+  const alTeclear = (e: KeyboardEvent) => teclas(() => void crear(), alCancelar && (() => !enviando.current && alCancelar()))(e)
   return (
     <div>
       <div className="pay">
@@ -64,10 +84,24 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
                 setError('')
                 alCambiar(e.target.value)
               }}
-              onKeyDown={teclas(() => void crear(), alCancelar && (() => !enviando.current && alCancelar()))}
+              onKeyDown={alTeclear}
             />
           )}
         </Campo>
+        {conPersonas && (
+          <Campo corto etiqueta="Personas">
+            {(id) => (
+              <input
+                ref={cuantas} id={id} inputMode="numeric" maxLength={2} autoComplete="off" readOnly={nuevo.isPending} value={personas}
+                onChange={(e) => {
+                  setError('')
+                  setPersonas(e.target.value)
+                }}
+                onKeyDown={alTeclear}
+              />
+            )}
+          </Campo>
+        )}
         <button type="button" className="btn" disabled={ocupado} onClick={() => void crear()}>{accion}</button>
         {alCancelar && <button type="button" className="btn" disabled={ocupado} onClick={alCancelar}>No crear</button>}
       </div>
@@ -78,15 +112,19 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
 
 interface Fallo { id: number; texto: string }
 
-function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
+function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
   t: TipoHabitacion
   ocupado: boolean
   fallo: string | undefined
-  renombrar: (nombre: string) => Promise<boolean>
+  editar: (cambios: Partial<DatosTipo>) => Promise<boolean>
   borrar: () => void
   limpiar: () => void
 }) {
   const [texto, setTexto] = useState<string | null>(null)
+  const [personas, setPersonas] = useState('')
+  const [mal, setMal] = useState(false)
+  const cuantas = useRef<HTMLInputElement>(null)
+  const conPersonas = t.personas !== undefined
   const editando = texto !== null
   const uso = useId()
   const campo = useRef<HTMLInputElement>(null)
@@ -98,7 +136,7 @@ function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
     campo.current?.focus()
     campo.current?.select()
   }, [editando])
-  // Al terminar, el foco vuelve a «Renombrar», que mientras se guarda está deshabilitado.
+  // Al terminar, el foco vuelve a «Editar», que mientras se guarda está deshabilitado.
   useEffect(() => {
     if (editando || ocupado || !volver.current) return
     volver.current = false
@@ -108,14 +146,21 @@ function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
   function terminar() {
     volver.current = true
     limpiar()
+    setMal(false)
     setTexto(null)
   }
   async function guardar() {
     if (ocupado || texto === null) return
-    campo.current?.focus()
-    if (limpio(texto) === t.nombre) return terminar()
-    if (await renombrar(limpio(texto))) terminar()
+    const n = leerPersonas(personas)
+    if (n === undefined) {
+      cuantas.current?.focus()
+      return setMal(true)
+    }
+    if (document.activeElement !== cuantas.current) campo.current?.focus()
+    const cambios: Partial<DatosTipo> = { ...(limpio(texto) !== t.nombre && { nombre: limpio(texto) }), ...(conPersonas && n !== t.personas && { personas: n }) }
+    if (!Object.keys(cambios).length || await editar(cambios)) terminar()
   }
+  const alTeclear = (e: KeyboardEvent) => teclas(() => void guardar(), () => !ocupado && terminar())(e)
   return (
     <li aria-label={t.nombre}>
       {editando
@@ -129,10 +174,25 @@ function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
                     limpiar()
                     setTexto(e.target.value)
                   }}
-                  onKeyDown={teclas(() => void guardar(), () => !ocupado && terminar())}
+                  onKeyDown={alTeclear}
                 />
               )}
             </Campo>
+            {conPersonas && (
+              <Campo corto etiqueta="Personas">
+                {(id) => (
+                  <input
+                    ref={cuantas} id={id} inputMode="numeric" maxLength={2} autoComplete="off" readOnly={ocupado} value={personas}
+                    onChange={(e) => {
+                      limpiar()
+                      setMal(false)
+                      setPersonas(e.target.value)
+                    }}
+                    onKeyDown={alTeclear}
+                  />
+                )}
+              </Campo>
+            )}
             <button type="button" className="btn sm" disabled={ocupado} onClick={() => void guardar()}>Guardar</button>
             <button type="button" className="btn sm" disabled={ocupado} onClick={terminar}>Cancelar</button>
           </div>
@@ -141,6 +201,7 @@ function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
           <div className="fila-tipo">
             <div>
               <b>{t.nombre}</b>
+              {conPersonas && !t.fijo && <small>{t.personas ? plural(t.personas, 'persona') : 'Personas sin cargar'}</small>}
               <small id={uso}>
                 {t.habitaciones.length ? `${t.habitaciones.length === 1 ? 'Habitación' : 'Habitaciones'}: ${t.habitaciones.join(', ')}` : 'Sin habitaciones'}
                 {t.fijo && '. No se edita ni se borra.'}
@@ -148,20 +209,20 @@ function Fila({ t, ocupado, fallo, renombrar, borrar, limpiar }: {
             </div>
             {!t.fijo && (
               <div className="botones">
-                <button ref={boton} type="button" className="btn sm" disabled={ocupado} onClick={() => setTexto(t.nombre)}>Renombrar <span className="sr">{t.nombre}</span></button>
+                <button ref={boton} type="button" className="btn sm" disabled={ocupado} onClick={() => { setPersonas(String(t.personas ?? '')); setTexto(t.nombre) }}>Editar <span className="sr">{t.nombre}</span></button>
                 <BotonConfirmar className="btn sm warn" descripcion={uso} disabled={ocupado || t.habitaciones.length > 0} alConfirmar={borrar}>Borrar <span className="sr">{t.nombre}</span></BotonConfirmar>
               </div>
             )}
           </div>
         )}
-      {fallo && <p className="hint saldo" role="alert">{fallo}</p>}
+      {(mal || fallo) && <p className="hint saldo" role="alert">{mal ? PERSONAS_MAL : fallo}</p>}
     </li>
   )
 }
 
 export function Tipos({ alCerrar }: { alCerrar: () => void }) {
   const consulta = useTipos()
-  const renombrar = useRenombrarTipo()
+  const editar = useEdicionTipo()
   const borrar = useBorrarTipo()
   const [nuevo, setNuevo] = useState('')
   const [creando, setCreando] = useState(false)
@@ -169,7 +230,7 @@ export function Tipos({ alCerrar }: { alCerrar: () => void }) {
   const enviando = useRef(false)
   const campo = useRef<HTMLInputElement>(null)
   const lista = useRef<HTMLUListElement>(null)
-  const ocupado = renombrar.isPending || borrar.isPending
+  const ocupado = editar.isPending || borrar.isPending
 
   /** De a un cambio por vez, aunque se insista. */
   async function hacer(id: number, accion: () => Promise<unknown>): Promise<boolean> {
@@ -204,13 +265,14 @@ export function Tipos({ alCerrar }: { alCerrar: () => void }) {
               {tipos.map((t) => (
                 <Fila
                   key={t.id} t={t} ocupado={ocupado || creando} fallo={fallo?.id === t.id ? fallo.texto : undefined} limpiar={() => setFallo(null)}
-                  renombrar={(nombre) => hacer(t.id, () => renombrar.mutateAsync({ id: t.id, nombre }))} borrar={() => void quitar(t)}
+                  editar={(cambios) => hacer(t.id, () => editar.mutateAsync({ id: t.id, ...cambios }))} borrar={() => void quitar(t)}
                 />
               ))}
             </ul>
           )}
         </Datos>
-        <p className="hint">Un tipo en uso no se puede borrar: primero cambiá el tipo de esas habitaciones, con «Editar».</p>
+        {admiteDesignar(consulta.data?.tipos) && <p className="hint">Las personas completan el Pax cuando una habitación se designa como ese tipo. Cambiarlas no toca las reservas ya cargadas.</p>}
+        <p className="hint">Un tipo en uso no se puede borrar: primero cambiá el tipo de esas habitaciones, o la designación de esas reservas.</p>
       </div>
     </Dialogo>
   )

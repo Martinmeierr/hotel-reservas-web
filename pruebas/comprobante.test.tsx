@@ -301,10 +301,10 @@ describe('campos nuevos', () => {
   })
   it('lo que la API no deja vaciar no se pierde en silencio', async () => {
     const t = montar()
-    t.reservar({ pax: 2 })
+    t.reservar({ desayuno: true, desayuno_personas: 2 })
     await abrirDetalle(t)
     await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
-    await t.usuario.clear(await screen.findByLabelText('Pax'))
+    await t.usuario.clear(await screen.findByLabelText('Desayuno para cuántos'))
     await guardar(t)
     expect(dialogo().getByText(/Una vez cargado no se puede dejar vacío/)).toBeVisible()
     expect(cambio(t)).toBeUndefined()

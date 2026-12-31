@@ -11,7 +11,7 @@ const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30
 
 interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
 interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; ocupada_dia?: string; liberada_el: number | null; libero_dia: string | null; libero_fecha: string | null }
-interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null; grupo: number | null; comprobante: number; apellido: string; fecha_nacimiento: string | null; patente: string; pax: number | null; hora_entrada: string | null; hora_salida: string | null; desayuno_personas: number | null }
+interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null; grupo: number | null; comprobante: number; apellido: string; fecha_nacimiento: string | null; patente: string; pax: number | null; designacion: string | null; hora_entrada: string | null; hora_salida: string | null; desayuno_personas: number | null }
 interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
 interface L { habitacion: string; dia: string; fecha: string; tipo: Tarea['tipo']; orden: number }
 type Cuerpo = Record<string, unknown>
@@ -70,11 +70,11 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
   let serie = 1
   let orden = 1
 
-  const tipos: { id: number; nombre: string }[] = [{ id: 0, nombre: 'Sin definir' }]
+  const tipos: { id: number; nombre: string; personas: number | null }[] = [{ id: 0, nombre: 'Sin definir', personas: null }]
   const claveTipo = (s: string) => sinAcentos(s).replace(/\s+/g, '')
   const buscarTipo = (n: string) => tipos.find((t) => claveTipo(t.nombre) === claveTipo(n))
   const usan = (nombre: string) => habitaciones.filter((h) => h.tipo === nombre).map((h) => h.numero)
-  const aTipo = (t: { id: number; nombre: string }): TipoHabitacion => ({ ...t, habitaciones: usan(t.nombre), fijo: t.id === 0 })
+  const aTipo = (t: (typeof tipos)[number]): TipoHabitacion => ({ ...t, habitaciones: usan(t.nombre), fijo: t.id === 0 })
   const tipoEditable = (id: number) => {
     const t = tipos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese tipo no existe.')
     if (t.id === 0) no(409, 'tipo_fijo', '«Sin definir» no se edita ni se borra.')
@@ -86,6 +86,24 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     const otro = buscarTipo(n)
     if (otro && otro.id !== propio) no(409, 'tipo_repetido', `Ya existe el tipo «${otro.nombre}».`)
     return n
+  }
+  const personasTipo = (c: Cuerpo): number | null => {
+    const n = entero(c, 'personas') ?? null
+    return n === null || (n >= 1 && n <= 50) ? n : no(400, 'dato_invalido', 'Las personas van de 1 a 50.')
+  }
+  /** El nombre del tipo tal como está cargado. Vacío o null: se toma como lo que es. */
+  const leerDesignacion = (v: unknown): string | null => {
+    if (v === null || v === undefined || v === '') return null
+    const t = typeof v === 'string' ? buscarTipo(v) : no(422, 'cuerpo_invalido', 'La designación no es un texto.')
+    if (!t) return no(400, 'tipo_desconocido', 'No existe ese tipo de habitación.')
+    return t.id === 0 ? no(400, 'dato_invalido', '«Sin definir» no se puede designar.') : t.nombre
+  }
+  /** La misma cuenta que hace el formulario, para quien no manda el Pax. */
+  const paxDe = (l: { habitacion: string; designacion: string | null }[]): number | null => {
+    if (!l.some((x) => x.designacion)) return null
+    const partes = l.map((x) => (x.designacion ? tipos.find((t) => t.nombre === x.designacion)?.personas : hab(x.habitacion).capacidad) ?? null)
+    const total = partes.reduce<number>((s, n) => s + (n ?? 0), 0)
+    return partes.includes(null) || total > 50 ? null : total
   }
   const hab = (n: string): Hab => habitaciones.find((h) => h.numero === n) ?? no(404, 'no_existe', `La habitación ${n} no existe.`)
   const res = (id: number): R => reservas.find((r) => r.id === id) ?? no(404, 'no_existe', 'Esa reserva no existe.')
@@ -134,7 +152,7 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     const actual = ts.find((t) => t.ocupada_el && !t.liberada_el) ?? ts.find((t) => t.entrada <= hoy() && hoy() < t.salida) ?? primero
     const suma = pagado(r.id)
     return {
-      ...r, habitacion: actual.habitacion, entrada: primero.entrada, salida: ultimo.salida, noches: diasEntre(primero.entrada, ultimo.salida),
+      ...r, pax_calculado: calculados.has(r.comprobante), habitacion: actual.habitacion, entrada: primero.entrada, salida: ultimo.salida, noches: diasEntre(primero.entrada, ultimo.salida),
       sena: pagos.filter((p) => p.reserva_id === r.id && p.es_sena && !p.anulado_el).reduce((s, p) => s + p.importe, 0), pagado: suma, saldo: r.monto - suma,
       atrasada: (r.estado === 'alojado' && ultimo.salida < hoy()) || (r.estado === 'reservada' && primero.entrada < hoy() && hoy() < ultimo.salida),
     }
@@ -149,7 +167,7 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       pagos: pagos.filter((p) => p.reserva_id === r.id).map(({ anulado_el, reserva_id: _, ...p }): Pago => ({ ...p, anulado: anulado_el !== null })),
       puede_checkin: motivo === null,
       motivo_no_checkin: r.estado === 'reservada' ? motivo : null,
-      grupo_reservas: r.grupo === null ? [] : reservas.filter((x) => x.grupo === r.grupo).map(aReserva).map(({ id, habitacion, entrada, salida, estado, monto, sena, pagado, saldo }) => ({ id, habitacion, entrada, salida, estado, monto, sena, pagado, saldo })),
+      grupo_reservas: r.grupo === null ? [] : reservas.filter((x) => x.grupo === r.grupo).map(aReserva).map(({ id, habitacion, entrada, salida, estado, designacion = null, monto, sena, pagado, saldo }) => ({ id, habitacion, entrada, salida, estado, designacion, monto, sena, pagado, saldo })),
       mudanza_pendiente: futuro && (r.estado === 'alojado' || r.estado === 'reservada') ? { habitacion: futuro.habitacion, desde: futuro.entrada } : null,
     }
   }
@@ -213,9 +231,17 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     const parte = (total: number, i: number) => Math.floor(total / hs.length) + (i < total % hs.length ? 1 : 0)
     const grupo = serie++
     const numero = proximoComprobante()
-    const l = hs.map((habitacion, i) => alta({ ...c, habitacion, monto: parte(monto, i), sena: parte(sena, i) }, undefined, { grupo, comprobante: numero }))
+    if (c.designacion != null) no(400, 'dato_invalido', 'Con varias habitaciones va `designaciones`.')
+    const ds = (c.designaciones ?? hs.map(() => null)) as unknown[]
+    if (!Array.isArray(ds) || ds.length !== hs.length) return no(400, 'dato_invalido', 'Va una designación por habitación.')
+    const designaciones = ds.map(leerDesignacion)
+    const pax = 'pax' in c ? c.pax : paxDe(hs.map((habitacion, i) => ({ habitacion, designacion: designaciones[i] ?? null })))
+    if (pax !== null && pax === paxDe(hs.map((habitacion, i) => ({ habitacion, designacion: designaciones[i] ?? null })))) calculados.add(numero)
+    const l = hs.map((habitacion, i) => alta({ ...c, pax, designacion: designaciones[i], habitacion, monto: parte(monto, i), sena: parte(sena, i) }, undefined, { grupo, comprobante: numero }))
     return l[0] ?? no(500, 'interno', 'Grupo vacío')
   }
+  /** Comprobantes cuyo Pax puso la designación y nadie corrigió. */
+  const calculados = new Set<number>()
   const proximoComprobante = () => Math.max(0, ...reservas.map((r) => r.comprobante)) + 1
   function alta(c: Cuerpo, forzarEstado?: Estado, grupo?: Pick<R, 'grupo' | 'comprobante'>): R {
     const habitacion = texto(c, 'habitacion') ?? ''
@@ -229,13 +255,15 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     rango(entrada, salida)
     exigirLibre(habitacion, entrada, salida)
     if (sena > monto) no(400, 'supera_saldo', 'La seña no puede superar el monto.')
+    const designacion = leerDesignacion(c.designacion)
     const r: R = {
       id: serie++, nombre, telefono: texto(c, 'telefono') ?? '', documento: texto(c, 'documento') ?? '', monto, estado: forzarEstado ?? 'reservada',
       origen: (texto(c, 'origen') as Origen | undefined) ?? null, codigo_externo: texto(c, 'codigo_externo') ?? '', notas: texto(c, 'notas') ?? '',
       desayuno: null, estacionamiento: null, ...servicios(c),
-      ...(grupo ?? { grupo: null, comprobante: proximoComprobante() }), apellido: '', fecha_nacimiento: null, patente: '', pax: null, hora_entrada: '14:00', hora_salida: '10:00', desayuno_personas: null, ...deComprobante(c),
+      ...(grupo ?? { grupo: null, comprobante: proximoComprobante() }), apellido: '', fecha_nacimiento: null, patente: '', designacion, pax: 'pax' in c ? null : paxDe([{ habitacion, designacion }]), hora_entrada: '14:00', hora_salida: '10:00', desayuno_personas: null, ...deComprobante(c),
     }
     if (r.desayuno === false) r.desayuno_personas = null
+    if (r.pax !== null && r.pax === paxDe([{ habitacion, designacion }])) calculados.add(r.comprobante)
     reservas.push(r)
     anotar(r.id, 'reserva', null, r)
     const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null, libero_fecha: null }
@@ -270,10 +298,28 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       anotar(r.id, 'tramo', antes, ultimo)
     }
     const antes = { ...r }
+    const designacion = 'designacion' in c ? leerDesignacion(c.designacion) : r.designacion
+    const redesigna = designacion !== r.designacion
+    const grupo = r.grupo === null ? [r] : reservas.filter((x) => x.grupo === r.grupo)
+    const cuenta = () => paxDe(grupo.filter((x) => x.estado !== 'cancelada' && x.estado !== 'no_show').map((x) => ({ habitacion: aReserva(x).habitacion, designacion: x.designacion })))
     Object.assign(r, {
       nombre: texto(c, 'nombre') ?? r.nombre, telefono: texto(c, 'telefono') ?? r.telefono, documento: texto(c, 'documento') ?? r.documento, monto,
-      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c), ...deComprobante(c),
+      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c), ...deComprobante(c), designacion,
+      ...(c.pax === null && { pax: null }),
     })
+    if (redesigna) {
+      const nuevo = cuenta()
+      if (!('pax' in c) && (calculados.has(r.comprobante) || r.pax === null || (designacion !== null && nuevo !== null))) r.pax = nuevo
+      if (r.pax !== null && r.pax === nuevo) calculados.add(r.comprobante)
+      else if ('pax' in c || r.pax === null) calculados.delete(r.comprobante)
+    } else if (r.pax !== antes.pax) calculados.delete(r.comprobante)
+    // El Pax es uno por comprobante: queda igual en todo el grupo.
+    for (const x of redesigna || r.pax !== antes.pax ? grupo : []) {
+      if (x === r || x.pax === r.pax) continue
+      const previo = { ...x }
+      x.pax = r.pax
+      anotar(x.id, 'reserva', previo, x)
+    }
     if (r.desayuno === false) r.desayuno_personas = null
     if (JSON.stringify(antes) !== JSON.stringify(r)) anotar(r.id, 'reserva', antes, r)
   }
@@ -583,20 +629,25 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       }
       case 'GET tipos': return ok({ tipos: [...tipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(aTipo) })
       case 'POST tipos': {
-        const t = { id: serie++, nombre: nombreTipo(c) }
+        const t = { id: serie++, nombre: nombreTipo(c), personas: personasTipo(c) }
         tipos.push(t)
         return ok(aTipo(t), 201)
       }
       case 'PATCH tipos/x': {
         const t = tipoEditable(id)
-        const nombre = nombreTipo(c, t.id)
+        if (!('nombre' in c) && !('personas' in c)) no(400, 'dato_invalido', 'No hay nada para cambiar.')
+        const nombre = 'nombre' in c ? nombreTipo(c, t.id) : t.nombre
+        if ('personas' in c) t.personas = personasTipo(c)
         for (const h of habitaciones) if (h.tipo === t.nombre) h.tipo = nombre
+        for (const r of reservas) if (r.designacion === t.nombre) r.designacion = nombre
         t.nombre = nombre
         return ok(aTipo(t))
       }
       case 'DELETE tipos/x': {
         const t = tipoEditable(id)
         if (usan(t.nombre).length) no(409, 'tipo_en_uso', `Lo usan estas habitaciones: ${usan(t.nombre).join(', ')}.`)
+        const designadas = reservas.filter((r) => r.designacion === t.nombre).length
+        if (designadas) no(409, 'tipo_en_uso', `Está designado en ${designadas} ${designadas === 1 ? 'reserva' : 'reservas'}.`)
         tipos.splice(tipos.indexOf(t), 1)
         return nada
       }

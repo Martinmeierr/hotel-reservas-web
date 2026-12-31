@@ -2,17 +2,20 @@ import { defineConfig, devices } from '@playwright/test'
 
 /**
  * Por defecto corre contra la API real: levanta el repo de la API con una base propia (hotel_e2e) recién creada.
+ *   HOTEL_BASE_E2E  otro nombre para la base, para correr dos a la vez
  *   HOTEL_API_DIR   carpeta del repo de la API (../hotel-reservas-api)
+ *   HOTEL_PUERTO_API, HOTEL_PUERTO_WEB   otros puertos, si los de siempre están ocupados
  *   HOTEL_E2E=simulado   contra el servidor simulado, para desarrollar sin base
  */
 const simulado = process.env.HOTEL_E2E === 'simulado'
 // El reloj del simulado queda en las 15:00 de hoy en Argentina: así las pruebas dan igual a cualquier hora y en cualquier huso.
 const ahora = process.env.HOTEL_AHORA ?? `${new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)}T15:00:00-03:00`
-const puertoApi = simulado ? 8093 : 8092
-const puertoWeb = simulado ? 5193 : 5192
+const puertoApi = Number(process.env.HOTEL_PUERTO_API ?? (simulado ? 8093 : 8092))
+const puertoWeb = Number(process.env.HOTEL_PUERTO_WEB ?? (simulado ? 5193 : 5192))
 const api = `http://127.0.0.1:${puertoApi}`
 const web = `http://127.0.0.1:${puertoWeb}`
 process.env.HOTEL_API_URL = api
+const base = (process.env.HOTEL_BASE_E2E ??= 'hotel_e2e')
 
 const pagina = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
 const conSesion = { storageState: 'e2e/.sesion/estado.json' }
@@ -50,7 +53,7 @@ export default defineConfig({
           command: './scripts/dev.sh --limpiar',
           cwd: process.env.HOTEL_API_DIR ?? '../hotel-reservas-api',
           url: `${api}/salud`,
-          env: { HOTEL_BASE: 'hotel_e2e', PORT: String(puertoApi), HOTEL_ORIGENES: web, HOTEL_CLAVE_INICIAL: '12345', HOTEL_ENTORNO: 'local' },
+          env: { HOTEL_BASE: base, PORT: String(puertoApi), HOTEL_ORIGENES: web, HOTEL_CLAVE_INICIAL: '12345', HOTEL_ENTORNO: 'local' },
           timeout: 300_000,
           reuseExistingServer: false,
           stdout: 'pipe',

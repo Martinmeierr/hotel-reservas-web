@@ -302,6 +302,7 @@ export const COLUMNAS: Columna[] = [
   { titulo: 'Desayuno', ancho: 11, tipo: 'texto', valor: (r) => (r.desayuno && r.desayuno_personas ? `Sí x ${r.desayuno_personas}` : nombreDesayuno(r.desayuno)) },
   { titulo: 'Estacionamiento', ancho: 17, tipo: 'texto', valor: (r) => nombreEstacionamiento(r.estacionamiento) },
   { titulo: 'Pax', ancho: 7, tipo: 'numero', valor: (r) => r.pax },
+  { titulo: 'Designación', ancho: 22, tipo: 'texto', valor: (r) => r.designacion ?? '' },
   { titulo: 'Hora de entrada', ancho: 15, tipo: 'texto', valor: (r) => r.hora_entrada },
   { titulo: 'Hora de salida', ancho: 14, tipo: 'texto', valor: (r) => r.hora_salida },
   { titulo: 'Fecha de nacimiento', ancho: 19, tipo: 'fecha', valor: (r) => r.fecha_nacimiento },

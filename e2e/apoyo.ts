@@ -47,7 +47,7 @@ export class Api {
   reservar = (d: { habitacion: string; nombre: string; entrada?: string; salida?: string; monto?: number } & Record<string, unknown>) =>
     this.pedir<ReservaDetalle>('POST', '/api/reservas', { entrada: this.hoy, salida: this.dia(2), monto: 100_000, ...d })
   tipos = async () => (await this.pedir<{ tipos: TipoHabitacion[] }>('GET', '/api/tipos')).tipos
-  crearTipo = (nombre: string) => this.pedir<TipoHabitacion>('POST', '/api/tipos', { nombre })
+  crearTipo = (nombre: string, personas?: number) => this.pedir<TipoHabitacion>('POST', '/api/tipos', { nombre, ...(personas && { personas }) })
   ponerTipo = (habitacion: string, tipo: string) => this.pedir('PATCH', `/api/habitaciones/${habitacion}`, { tipo })
   accion = (id: number, a: string) => this.pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`)
   ver = (id: number) => this.pedir<ReservaDetalle>('GET', `/api/reservas/${id}`)
@@ -59,7 +59,7 @@ export class Api {
   async retroceder(id: number) {
     if (process.env.HOTEL_E2E === 'simulado') return void (await fetch(`${API}/_prueba/retroceder/${id}`, { method: 'POST' }))
     const servidor = process.env.HOTEL_PG ?? `postgres://${userInfo().username}@127.0.0.1:5432`
-    execFileSync('psql', [`${servidor}/hotel_e2e`, '-qv', 'ON_ERROR_STOP=1', '-c', `update tramo set entrada = entrada - 1, salida = salida - 1, ocupada_el = ocupada_el - interval '1 day' where reserva_id = ${Number(id)}`])
+    execFileSync('psql', [`${servidor}/${process.env.HOTEL_BASE_E2E ?? 'hotel_e2e'}`, '-qv', 'ON_ERROR_STOP=1', '-c', `update tramo set entrada = entrada - 1, salida = salida - 1, ocupada_el = ocupada_el - interval '1 day' where reserva_id = ${Number(id)}`])
   }
 
   /** Un huésped que entró ayer y se va hoy. */
@@ -73,6 +73,12 @@ export class Api {
 
 /** Sufijo para que los nombres no se repitan entre corridas. */
 export const unico = (nombre: string) => `${nombre} ${Math.random().toString(36).slice(2, 7)}`
+
+/** Un tipo designado en alguna reserva no se puede borrar. */
+async function sinDesignar(api: Api, tipo: string) {
+  const { reservas } = await api.pedir<{ reservas: Reserva[] }>('GET', '/api/exportar')
+  for (const r of reservas.filter((x) => x.designacion === tipo)) await api.crudo('PATCH', `/api/reservas/${r.id}`, { designacion: null })
+}
 
 export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => string; permitidos: RegExp[]; vigia: void }>({
   api: async ({}, usar) => {
@@ -91,6 +97,7 @@ export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => strin
     })
     for (const t of (await api.tipos()).filter((x) => usados.includes(x.nombre))) {
       for (const h of t.habitaciones) await api.ponerTipo(h, 'Sin definir')
+      await sinDesignar(api, t.nombre)
       await api.pedir('DELETE', `/api/tipos/${t.id}`)
     }
   },

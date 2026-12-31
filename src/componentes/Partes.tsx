@@ -68,13 +68,13 @@ export function Datos<T>({ de, children }: { de: Consulta<T>; children: (d: T) =
   )
 }
 
-export function Campo({ etiqueta, ancho, children, ayuda }: { etiqueta: string; ancho?: boolean; ayuda?: string | undefined; children: (id: string) => ReactNode }) {
+export function Campo({ etiqueta, ancho, corto, children, ayuda }: { etiqueta: string; ancho?: boolean; corto?: boolean; ayuda?: string | undefined; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
-    <div className={ancho ? 'f w' : 'f'}>
+    <div className={ancho ? 'f w' : corto ? 'f corto' : 'f'}>
       <label htmlFor={id}>{etiqueta}</label>
       {children(id)}
-      {ayuda && <p className="hint">{ayuda}</p>}
+      {ayuda && <p className="hint" aria-live="polite">{ayuda}</p>}
     </div>
   )
 }

@@ -64,7 +64,7 @@ test('tipos de habitación desde el celular: entra en la pantalla y se maneja a 
   await page.getByRole('button', { name: 'Tipos de habitación' }).tap()
   const d = dialogo(page)
   const fila = d.getByRole('listitem', { name: nombre, exact: true })
-  await fila.getByRole('button', { name: 'Renombrar' }).tap()
+  await fila.getByRole('button', { name: 'Editar' }).tap()
   await expect(d.getByLabel(`Nombre nuevo de ${nombre}`)).toBeFocused()
   expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
   await fila.getByRole('button', { name: 'Cancelar' }).tap()
@@ -73,7 +73,8 @@ test('tipos de habitación desde el celular: entra en la pantalla y se maneja a 
   await expect(fila).toHaveCount(0)
 })
 
-test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga de la pantalla', async ({ page, api }) => {
+test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga de la pantalla', async ({ page, api, tipoUnico }) => {
+  const [doble, triple] = [await api.crearTipo(tipoUnico('Doble Std'), 2), await api.crearTipo(tipoUnico('Triple Con Vista Al Patio'), 3)]
   await api.vaciar('33', '34')
   const nombre = unico('Grupo Celular')
   await page.goto('/')
@@ -89,6 +90,10 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   await habitacionAlta(page).selectOption('33')
   await d.getByRole('button', { name: 'Agregar otra habitación' }).click()
   await d.getByLabel('Habitación 2', { exact: true }).selectOption('34')
+  await d.getByLabel('Designar como', { exact: true }).selectOption(doble.nombre)
+  await d.getByLabel('Designar la habitación 2 como').selectOption(triple.nombre)
+  await expect(d.getByLabel('Pax', { exact: true })).toHaveValue('5')
+  await entra()
   await muestra('alta')
   await d.getByLabel('Nombre', { exact: true }).fill(nombre)
   await d.getByLabel('Monto total ($)').fill('120000')
