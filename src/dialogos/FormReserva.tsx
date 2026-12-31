@@ -287,6 +287,9 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             <Campo etiqueta="Teléfono">
               {(id) => <input id={id} type="tel" autoComplete="off" maxLength={60} value={d.telefono} onChange={(e) => poner({ telefono: e.target.value })} />}
             </Campo>
+            <Campo etiqueta="Pax" ayuda="Cuántas personas se alojan. Sale en el comprobante.">
+              {(id) => <input id={id} name="pax" inputMode="numeric" autoComplete="off" maxLength={2} value={d.pax} onChange={(e) => poner({ pax: e.target.value })} />}
+            </Campo>
             <CampoPesos etiqueta="Monto total ($)" disabled={cerrada} valor={montoTexto} alCambiar={(v) => { setError(null); setMonto(v) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}
             {!r && (
@@ -344,9 +347,6 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               </Campo>
               <Campo etiqueta="Fecha de nacimiento">
                 {(id) => <input id={id} name="fecha_nacimiento" type="date" autoComplete="off" min="1900-01-01" max={fecha} value={d.fecha_nacimiento} onChange={(e) => poner({ fecha_nacimiento: e.target.value })} />}
-              </Campo>
-              <Campo etiqueta="Pax">
-                {(id) => <input id={id} name="pax" inputMode="numeric" autoComplete="off" maxLength={2} value={d.pax} onChange={(e) => poner({ pax: e.target.value })} />}
               </Campo>
               <Campo etiqueta="Patente">
                 {(id) => <input id={id} name="patente" autoComplete="off" maxLength={20} value={d.patente} onChange={(e) => poner({ patente: e.target.value })} />}

@@ -45,7 +45,7 @@ function Ficha({ r }: { r: ReservaDetalle }) {
       <dt>Teléfono</dt><dd>{r.telefono || SIN_CARGAR}</dd>
       {r.documento && <><dt>Documento</dt><dd>{r.documento}</dd></>}
       {r.fecha_nacimiento && <><dt>Fecha de nacimiento</dt><dd>{numerica(r.fecha_nacimiento)}</dd></>}
-      {r.pax !== null && <><dt>Pax</dt><dd>{r.pax}</dd></>}
+      <dt>Pax</dt><dd>{r.pax ?? SIN_CARGAR}</dd>
       <dt>Estadía</dt><dd>{corta(r.entrada)} a {corta(r.salida)} · {plural(r.noches, 'noche')}</dd>
       {r.tramos.length > 1 && (
         <><dt>Habitaciones</dt><dd>{r.tramos.map((t) => <div key={t.id}>{t.habitacion}: {corta(t.entrada)} a {corta(t.salida)}{t.liberada ? ' (ya la dejó)' : ''}</div>)}</dd></>

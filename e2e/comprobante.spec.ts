@@ -90,10 +90,11 @@ for (const tema of ['light', 'dark'] as const) {
     await d.getByLabel('Desayuno', { exact: true }).selectOption('Sí')
     await d.getByLabel('Desayuno para cuántos').fill('1')
     await d.getByLabel('Estacionamiento').selectOption('Auto')
+    // A la vista, sin abrir los datos opcionales.
+    await d.getByLabel('Pax').fill('1')
     await d.getByText('Datos para el comprobante').click()
     await d.getByLabel('Documento').fill('12345678')
     await d.getByLabel('Fecha de nacimiento').fill('1978-03-14')
-    await d.getByLabel('Pax').fill('1')
     await d.getByLabel('Patente').fill('ab 123 cd')
     await expect(d.getByLabel('Hora de entrada')).toHaveValue('14:00')
     await d.getByRole('button', { name: 'Guardar reserva' }).click()
