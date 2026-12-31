@@ -400,7 +400,7 @@ test.describe('en un monitor de recepción', () => {
     await expect(pregunta(page)).toHaveCount(0)
     soltar()
     // Lo que sigue (el comprobante) nace minimizado: no tapa lo que se está mirando.
-    await expect(restaurar(page)).toHaveAccessibleName(/Comprobante N°.*Hab\. 5/)
+    await expect(restaurar(page)).toHaveAccessibleName(new RegExp(`Comprobante - ${nombre} - \\d\\d-\\d\\d-\\d{4}`))
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => (window as unknown as { vistos: string[] }).vistos)).toEqual(['Reserva guardada: habitación 5, 1 noche'])
     expect(pedidos).toBe(1)
@@ -417,7 +417,7 @@ test.describe('en un monitor de recepción', () => {
       () => boton(page, 'Cancelar').click(),
       () => page.keyboard.press('Escape'),
     ]
-    // Sin tocar nada, ni con lo que propone el casillero o la tarifa.
+    // Sin tocar nada, ni con lo que propone el casillero.
     for (const cerrar of cierres) {
       await casillero(page, '6', 2)
       await campo(page, 'Nombre').focus()
