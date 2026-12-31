@@ -77,7 +77,7 @@ describe('ingreso', () => {
     expect(within(d).getByRole('alert')).toHaveTextContent('no coinciden')
     await t.usuario.type(otra, 's')
     await t.usuario.click(guardar)
-    await waitFor(() => expect(within(d).getByRole('alert')).toHaveTextContent('Contraseña incorrecta'))
+    await waitFor(() => expect(within(d).getByRole('alert')).toHaveTextContent('La contraseña actual no es correcta'))
     await t.usuario.clear(actual)
     await t.usuario.type(actual, '12345')
     await t.usuario.click(guardar)
@@ -154,6 +154,7 @@ describe('alta de reserva', () => {
     const d = dialogo()
     await t.usuario.selectOptions(d.getByLabelText(/^Habitación/), '4')
     await t.usuario.type(d.getByLabelText('Nombre y apellido'), 'Llega Tarde')
+    await t.usuario.type(d.getByLabelText('Monto total ($)'), '1000')
     await t.usuario.type(d.getByLabelText('Notas'), 'cama extra')
     // Otra persona reserva la misma habitación mientras tanto.
     t.reservar({ nombre: 'Se Adelantó' })
@@ -171,6 +172,7 @@ describe('alta de reserva', () => {
     const t = montar()
     await abrirAlta(t)
     await t.usuario.selectOptions(dialogo().getByLabelText(/^Habitación/), '4')
+    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
     expect(dialogo().getByText('Falta el nombre y apellido.')).toBeVisible()
     expect(dialogo().getByLabelText('Nombre y apellido')).toHaveFocus()
@@ -205,7 +207,7 @@ describe('detalle', () => {
     expect(dialogo().getByText('Tiene saldo pendiente.')).toBeVisible()
     await t.usuario.click(dialogo().getByRole('button', { name: 'Hacer check-out' }))
     expect(t.pedidos.some((p) => p.ruta.endsWith('/checkout'))).toBe(false)
-    await t.usuario.click(dialogo().getByRole('button', { name: /Confirmar: quedan \$\s50\.000 sin cobrar/ }))
+    await t.confirmar(/Confirmar: quedan \$\s50\.000 sin cobrar/)
     expect(await dialogo().findByText('Finalizada')).toBeVisible()
   })
 
@@ -222,39 +224,6 @@ describe('detalle', () => {
       expect(boton).toBeDisabled()
       expect(dialogo().getByText(m)).toBeVisible()
     }
-  })
-
-  it.each([['se corta la red', 0], ['el servidor falla', 503]])('cobro sin respuesta (%s): reintentar repite la operación y queda un solo pago', async (_, estado) => {
-    const t = montar()
-    const { id } = t.reservar({})
-    await abrirDetalle(t)
-    const cobrar = async (v: string) => {
-      const campo = dialogo().getByLabelText('Registrar pago ($)')
-      await t.usuario.clear(campo)
-      await t.usuario.type(campo, v)
-      await t.usuario.click(dialogo().getByRole('button', { name: 'Registrar pago' }))
-    }
-    const cobros = () => t.pedidos.filter((p) => p.metodo === 'POST' && p.ruta.endsWith('/pagos')).map((p) => p.cuerpo as { operacion: string; importe: number })
-    // El pago entra, pero la respuesta no vuelve.
-    t.control.interceptar = (metodo, ruta) => {
-      if (metodo !== 'POST' || !ruta.endsWith('/pagos')) return undefined
-      t.control.interceptar = undefined
-      t.llamar(metodo, ruta, cobros()[0])
-      if (estado === 0) throw new TypeError('Failed to fetch')
-      return { estado, cuerpo: { error: 'base_no_disponible', mensaje: 'Probá de nuevo.' } }
-    }
-    await cobrar('20000')
-    // El saldo ya se actualizó y el formulario se rearmó.
-    await waitFor(() => expect(dialogo().getByLabelText('Registrar pago ($)')).toHaveValue('30.000'))
-    await cobrar('20000')
-    expect(await screen.findByText(/Pago registrado/)).toBeInTheDocument()
-    expect(cobros()[1]?.operacion).toBe(cobros()[0]?.operacion)
-    expect(t.llamar<{ pagado: number }>('GET', `/api/reservas/${id}`).pagado).toBe(20000)
-
-    // Después de un éxito, el mismo importe es otro cobro.
-    await cobrar('20000')
-    await waitFor(() => expect(t.llamar<{ pagado: number }>('GET', `/api/reservas/${id}`).pagado).toBe(40000))
-    expect(cobros()[2]?.operacion).not.toBe(cobros()[0]?.operacion)
   })
 
   it('un check-in rechazado explica por qué y queda deshabilitado', async () => {

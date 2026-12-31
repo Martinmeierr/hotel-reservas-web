@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorApi, mensajeDe } from '../api/cliente.ts'
 import { useAccion, useAnularPago, useHistorial, usePago, useReserva, type Accion } from '../api/consultas.ts'
+import { olvidarCobro, useCobroPendiente, type Cobro } from '../api/cobrosPendientes.ts'
 import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
@@ -56,31 +57,62 @@ function FilaPago({ p }: { p: Pago }) {
   )
 }
 
-function NuevoPago({ r }: { r: ReservaDetalle }) {
+function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; registrar: (importe: number, medio: Medio) => void; ocupado: boolean; alCambiar: () => void }) {
   const [texto, setTexto] = useState(miles(r.saldo))
   const [medio, setMedio] = useState<Medio>('efectivo')
-  const pago = usePago(r.id)
   const importe = leerPesos(texto)
   const problema = importe === null || importe <= 0 ? 'Ingresá un importe en pesos enteros.' : importe > r.saldo ? `El pago no puede superar el saldo (${pesos(r.saldo)}).` : ''
 
-  function registrar(e: FormEvent) {
+  function enviar(e: FormEvent) {
     e.preventDefault()
-    if (problema || importe === null || pago.isPending) return
-    pago.mutate({ importe, medio }, { onSuccess: () => avisar(`Pago registrado: ${pesos(importe)}`) })
+    if (problema || importe === null || ocupado) return
+    registrar(importe, medio)
   }
   return (
-    <form onSubmit={registrar} noValidate aria-label="Registrar pago">
+    <form onSubmit={enviar} noValidate aria-label="Registrar pago">
       <div className="pay">
-        <CampoPesos etiqueta="Registrar pago ($)" valor={texto} alCambiar={(v) => { setTexto(v); pago.reset() }} />
+        <CampoPesos etiqueta="Registrar pago ($)" valor={texto} alCambiar={(v) => { setTexto(v); alCambiar() }} />
         <Campo etiqueta="Medio">
           {(id) => <select id={id} value={medio} onChange={(e) => setMedio(e.target.value as Medio)}>{MEDIOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
         </Campo>
-        <button className="btn" disabled={problema !== '' || pago.isPending}>{pago.isPending ? 'Registrando…' : 'Registrar pago'}</button>
+        <button className="btn" disabled={problema !== '' || ocupado}>Registrar pago</button>
       </div>
-      <div role="status">{(pago.isError || (problema && texto !== '')) && <p className="hint saldo">{pago.isError ? mensajeDe(pago.error) : problema}</p>}</div>
+      <div role="status">{problema && texto !== '' && <p className="hint saldo">{problema}</p>}</div>
     </form>
   )
 }
+
+/** Mientras haya un cobro en duda no se puede cargar otro: primero hay que saber qué pasó con ése. */
+function Cobrar({ r }: { r: ReservaDetalle }) {
+  const pago = usePago(r.id)
+  const pendiente = useCobroPendiente(r.id)
+  const enviar = (c: Cobro) =>
+    void pago.mutateAsync(c).then(() => avisar(`Pago registrado: ${pesos(c.importe)}`), () => undefined)
+
+  if (pendiente && pendiente.estado !== 'nuevo') {
+    const { cobro, estado } = pendiente
+    const que = `${pesos(cobro.importe)} por ${nombreMedio(cobro.medio)}`
+    if (estado === 'verificando') return <div className="msg info" role="status"><b>Registrando el pago de {que}…</b></div>
+    return (
+      <div className="msg bad" role="alert">
+        <b>No sabemos si el pago de {que} se registró.</b>
+        <div>«Verificar y registrar» es seguro: si ya había entrado, no lo cobra de nuevo. Antes de descartarlo, mirá la lista de pagos: si ya figura, está cobrado.</div>
+        <div className="botones">
+          <button type="button" className="btn sm" onClick={() => enviar(cobro)}>Verificar y registrar</button>
+          <BotonConfirmar className="btn sm warn" confirmar="¿Miraste la lista? Tocá de nuevo" alConfirmar={() => { pago.reset(); olvidarCobro(r.id) }}>Descartar</BotonConfirmar>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <>
+      {/* La clave rearma el importe sugerido cuando cambia el saldo. */}
+      {cobrable(r) && <NuevoPago key={r.saldo} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio) => enviar({ importe, medio, operacion: crypto.randomUUID() })} />}
+      {pago.isError && <p className="hint saldo" role="alert">{mensajeDe(pago.error)}</p>}
+    </>
+  )
+}
+const cobrable = (r: ReservaDetalle) => r.saldo > 0 && r.estado !== 'cancelada' && r.estado !== 'no_show'
 
 function Historial({ id }: { id: number }) {
   const [abierto, setAbierto] = useState(false)
@@ -138,8 +170,7 @@ function Contenido({ r, hoy, editar, cambiar }: { r: ReservaDetalle; hoy: string
         )}
         {(pagos.length > 0 || r.saldo > 0) && <h3>Pagos</h3>}
         {pagos.length > 0 && <div className="tw pagos"><table aria-label="Pagos"><tbody>{pagos.map((p) => <FilaPago key={p.id} p={p} />)}</tbody></table></div>}
-        {/* La clave rearma el importe sugerido cuando cambia el saldo. */}
-        {r.saldo > 0 && (reservada || alojado || r.estado === 'finalizada') && <NuevoPago key={r.saldo} r={r} />}
+        <Cobrar r={r} />
         {alojado && r.saldo > 0 && <div className="msg info"><b>Tiene saldo pendiente.</b> Conviene cobrarlo antes del check-out.</div>}
         <Historial id={r.id} />
         {accion.isError && <div className="msg bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}

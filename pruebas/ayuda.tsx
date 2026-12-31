@@ -1,9 +1,10 @@
-import { render } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { crearSimulado } from '../e2e/simulado/simulado.ts'
 import { App } from '../src/App.tsx'
 import { sesion } from '../src/api/cliente.ts'
+import { olvidarCobro } from '../src/api/cobrosPendientes.ts'
 
 export const HOY = '2027-01-10'
 
@@ -34,11 +35,20 @@ export function montar({ ruta = '#/tablero', ingresado = true } = {}) {
   }
   const reservar = (d: object) => llamar<{ id: number }>('POST', '/api/reservas', { nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-12', habitacion: '4', monto: 50000, ...d })
 
+  const usuario = userEvent.setup()
+
   return {
     api, reloj, pedidos, control, llamar, reservar, token,
-    usuario: userEvent.setup(),
+    usuario,
+    /** El segundo toque de una acción de riesgo, que recién vale pasado un momento. */
+    async confirmar(nombre: RegExp) {
+      const boton = await screen.findByRole('button', { name: nombre })
+      await waitFor(() => expect(boton).not.toHaveAttribute('aria-disabled', 'true'))
+      await usuario.click(boton)
+    },
     abrir() {
       localStorage.clear()
+      for (let id = 1; id < 20; id++) olvidarCobro(id)
       sesion.poner(null)
       if (ingresado) sesion.poner(token)
       location.hash = ruta

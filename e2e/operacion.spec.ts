@@ -186,7 +186,7 @@ test('mudanza planificada: se avisa ese día y se hace desde la reserva', async 
   await expect(d.getByRole('heading', { name: 'Habitación 36' })).toBeVisible()
 })
 
-test('cobro con la respuesta perdida: se reintenta y queda un solo pago', async ({ page, api, permitidos }) => {
+test('cobro con la respuesta perdida: queda en duda, y verificarlo no lo duplica', async ({ page, api, permitidos }) => {
   permitidos.push(/ERR_FAILED/)
   await api.vaciar('37')
   const nombre = unico('Paga Una Vez')
@@ -201,13 +201,22 @@ test('cobro con la respuesta perdida: se reintenta y queda un solo pago', async 
     expect((await ruta.fetch()).status()).toBe(201)
     await ruta.abort()
   })
-  const campo = d.getByLabel('Registrar pago ($)')
-  await campo.fill('40000')
+  await d.getByLabel('Registrar pago ($)').fill('40000')
+  await d.getByLabel('Medio').selectOption('tarjeta')
   await d.getByRole('button', { name: 'Registrar pago' }).click()
-  await expect(campo).toHaveValue('50.000')
-  await campo.fill('40000')
-  await d.getByRole('button', { name: 'Registrar pago' }).click()
+  const duda = /No sabemos si el pago de \$\s40\.000 por .+ se registró/
+  await expect(d.getByText(duda)).toBeVisible()
+  // El saldo ya se actualizó, y aun así no se puede cargar otro cobro: ni ahora, ni al volver, ni al recargar.
+  await expect(d.getByText(/\$\s50\.000/).first()).toBeVisible()
+  await expect(d.getByLabel('Registrar pago ($)')).toHaveCount(0)
+  await d.getByRole('button', { name: 'Cerrar' }).click()
+  await page.reload()
+  await abrirReserva(page, nombre)
+  await expect(d.getByText(duda)).toBeVisible()
+  await expect(d.getByLabel('Registrar pago ($)')).toHaveCount(0)
+  await d.getByRole('button', { name: 'Verificar y registrar' }).click()
   await aviso(page, 'Pago registrado')
+  await expect(d.getByLabel('Registrar pago ($)')).toHaveValue('50.000')
   expect(operaciones[1]).toBe(operaciones[0])
   const v = await api.ver(r.id)
   expect([v.pagos.length, v.pagado, v.saldo]).toEqual([1, 40_000, 50_000])

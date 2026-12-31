@@ -21,6 +21,9 @@ export class ErrorApi extends Error {
 
 export const mensajeDe = (e: unknown): string => (e instanceof Error ? e.message : 'Algo salió mal. Probá de nuevo.')
 
+/** No llegó una respuesta clara: el cambio pudo haberse guardado igual. */
+export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorApi) || e.estado === 0 || e.estado === 408 || e.estado >= 500
+
 /* ---------- Token ---------- */
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach((f) => f())
@@ -33,11 +36,15 @@ function leerGuardado(): string | null {
   }
 }
 let token = leerGuardado()
+let vencida = false
 
 export const sesion = {
   token: () => token,
-  poner: (t: string | null) => {
+  /** La última sesión no se cerró desde acá: la rechazó el servidor. */
+  vencida: () => vencida,
+  poner: (t: string | null, rechazada = false) => {
     if (t === token) return
+    vencida = rechazada
     token = t
     try {
       if (t) localStorage.setItem(CLAVE_TOKEN, t)
@@ -56,6 +63,7 @@ export const sesion = {
 addEventListener('storage', (e) => {
   if (e.key === CLAVE_TOKEN || e.key === null) {
     token = leerGuardado()
+    vencida = false
     avisar()
   }
 })
@@ -88,7 +96,21 @@ async function leerError(r: Response): Promise<ErrorApi> {
 
 export async function pedir<T>(metodo: Metodo, ruta: string, { cuerpo, signal, sinCerrar, limite: tope = ESPERA_MAX }: Opciones = {}): Promise<T> {
   const usado = token
-  const limite = AbortSignal.timeout(tope)
+  // A mano y no con AbortSignal.any, que falta en Safari anterior a 17.4.
+  const corte = new AbortController()
+  const cortar = () => corte.abort()
+  const reloj = setTimeout(cortar, tope)
+  signal?.addEventListener('abort', cortar)
+  if (signal?.aborted) cortar()
+  try {
+    return await enviar<T>(metodo, ruta, { cuerpo, signal, sinCerrar, corte: corte.signal, usado })
+  } finally {
+    clearTimeout(reloj)
+    signal?.removeEventListener('abort', cortar)
+  }
+}
+
+async function enviar<T>(metodo: Metodo, ruta: string, { cuerpo, signal, sinCerrar, corte, usado }: { [K in keyof Opciones]: Opciones[K] | undefined } & { corte: AbortSignal; usado: string | null }): Promise<T> {
   let r: Response
   try {
     r = await fetch(BASE + ruta, {
@@ -98,7 +120,7 @@ export async function pedir<T>(metodo: Metodo, ruta: string, { cuerpo, signal, s
         ...(cuerpo !== undefined && { 'Content-Type': 'application/json' }),
       },
       ...(cuerpo !== undefined && { body: JSON.stringify(cuerpo) }),
-      signal: signal ? AbortSignal.any([signal, limite]) : limite,
+      signal: corte,
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
@@ -110,7 +132,7 @@ export async function pedir<T>(metodo: Metodo, ruta: string, { cuerpo, signal, s
   if (!r.ok) {
     const error = await leerError(r)
     // Si mientras tanto se volvió a ingresar, este 401 es del token viejo.
-    if (r.status === 401 && !sinCerrar && usado === token) sesion.poner(null)
+    if (r.status === 401 && !sinCerrar && usado === token) sesion.poner(null, true)
     throw error
   }
   if (r.status === 204) return undefined as T

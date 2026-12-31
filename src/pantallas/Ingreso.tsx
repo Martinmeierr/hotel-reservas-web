@@ -42,7 +42,8 @@ export function Ingreso() {
     } catch (err) {
       setEnviando(false)
       setClave('')
-      if (err instanceof ErrorApi && err.estado === 429) esperar(err.espera ?? 60)
+      // El quinto fallo es un 401 que ya trae la espera.
+      if (err instanceof ErrorApi && (err.espera || err.estado === 429)) esperar(err.espera ?? 60)
       else setError(mensajeDe(err))
       campo.current?.focus()
     }
@@ -65,7 +66,9 @@ export function Ingreso() {
         <div id="ingreso-error" role="alert">
           {falta > 0
             ? <div className="msg bad"><b>Demasiados intentos.</b> Vas a poder probar de nuevo en <span role="timer" aria-live="off">{reloj(falta)}</span>.</div>
-            : error && <div className="msg bad"><b>{error}</b></div>}
+            : error
+              ? <div className="msg bad"><b>{error}</b></div>
+              : sesion.vencida() && <div className="msg info"><b>La sesión venció o se cerró desde otro dispositivo.</b></div>}
         </div>
       </form>
     </main>

@@ -1,8 +1,9 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { rangoUtil } from '../lib/fechas.ts'
-import { consulta, ErrorApi, pedir } from './cliente.ts'
+import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
+import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
-  AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Medio, Planilla, Reserva, ReservaDetalle,
+  AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
   ResultadoImportar, Tablero, Tarea,
 } from './tipos.ts'
 
@@ -90,21 +91,23 @@ export const useAccion = (id: number) => useCambio((a: Accion) => pedir<ReservaD
 export const useCambioHabitacion = (id: number) =>
   useCambio((d: { habitacion: string; desde: string }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/cambio`, { cuerpo: d }))
 
-/**
- * Cobro sin confirmar de cada reserva. Si la respuesta se perdió, el pago pudo haber entrado: reintentar lo mismo
- * repite la `operacion` y la API no cobra dos veces. Vive fuera del componente porque el formulario se rearma cuando
- * cambia el saldo, y justamente cambia si el pago perdido había entrado.
- */
-const cobros = new Map<number, { importe: number; medio: Medio; operacion: string }>()
-export const usePago = (id: number) =>
-  useCambio(async (d: { importe: number; medio: Medio }) => {
-    const previo = cobros.get(id)
-    const cobro = previo?.importe === d.importe && previo.medio === d.medio ? previo : { ...d, operacion: crypto.randomUUID() }
-    cobros.set(id, cobro)
+/** Manda un cobro nuevo o repite, con la misma `operacion`, uno que quedó en duda: así la API no cobra dos veces. */
+async function cobrar(id: number, cobro: Cobro): Promise<ReservaDetalle> {
+  const repetido = cobroPendiente(id)?.cobro.operacion === cobro.operacion
+  anotarCobro(id, cobro, repetido ? 'verificando' : 'nuevo')
+  try {
     const r = await pedir<ReservaDetalle>('POST', `/api/reservas/${id}/pagos`, { cuerpo: cobro })
-    cobros.delete(id)
+    olvidarCobro(id)
     return r
-  })
+  } catch (e) {
+    // Al repetir, un 401 o un 429 no dicen nada del primer intento.
+    const enDuda = esIncierto(e) || (repetido && e instanceof ErrorApi && (e.estado === 401 || e.estado === 429))
+    if (enDuda) anotarCobro(id, cobro, 'duda')
+    else olvidarCobro(id)
+    throw e
+  }
+}
+export const usePago = (id: number) => useCambio((cobro: Cobro) => cobrar(id, cobro))
 export const useAnularPago = () => useCambio((id: number) => pedir<ReservaDetalle>('POST', `/api/pagos/${id}/anular`))
 export const useMarcarLimpieza = () =>
   useCambio((d: { habitacion: string; lista: boolean }) => pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`))
