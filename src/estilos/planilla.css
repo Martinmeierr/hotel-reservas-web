@@ -68,7 +68,7 @@
   .app, .panel, main { display: block; margin: 0; padding: 0; border-radius: 0; min-height: 0; overflow: visible; }
   .hoja { display: block; page: planilla; }
   .hoja .vh, .hoja:has(.pl-hoja) .pl-wrap { display: none; }
-  .pl-hoja { break-inside: avoid; }
+  .pl-hoja { break-inside: avoid; text-rendering: geometricPrecision; }
   .pl-hoja + .pl-hoja { break-before: page; }
   .pl-titulo { width: 282mm; display: flex; align-items: center; gap: 5mm; height: 5mm; margin-bottom: 1.5mm; font-size: 8pt; line-height: 1; white-space: nowrap; }
   .pl-titulo b { font-size: 11pt; font-weight: 600; }
