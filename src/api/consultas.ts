@@ -49,7 +49,9 @@ export function useCambioDeDia(s: Sesion | undefined) {
     if (dia === undefined || anterior.current === dia) return
     const habia = anterior.current !== undefined
     anterior.current = dia
-    if (habia) void cliente.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'sesion' })
+    // Se corta lo que está en camino, igual que en useCambio: traería el día anterior.
+    const filtro = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'sesion' }
+    if (habia) void cliente.cancelQueries(filtro).then(() => cliente.invalidateQueries(filtro))
   }, [cliente, dia])
 }
 
@@ -62,7 +64,8 @@ export const useLimpieza = () =>
 export const usePlanilla = (desde: string, hasta: string) =>
   useQuery({
     queryKey: ['planilla', desde, hasta],
-    queryFn: ({ signal }) => pedir<Planilla>('GET', `/api/planilla${consulta({ desde, hasta })}`, { signal }),
+    // Una API anterior al rango no dice qué días manda.
+    queryFn: async ({ signal }): Promise<Planilla> => ({ desde, hasta, ...await pedir<Omit<Planilla, 'desde' | 'hasta'>>('GET', `/api/planilla${consulta({ desde, hasta })}`, { signal }) }),
     placeholderData: keepPreviousData,
   })
 

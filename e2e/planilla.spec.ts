@@ -275,6 +275,34 @@ test('habitaciones, meses y días quedan fijos al desplazarse, y el nombre del m
   expect(febrero.x - (m.x + 58)).toBeGreaterThan(4)
 })
 
+test('los feriados se ven en la grilla y abajo dice cuáles son', async ({ page }) => {
+  await abrir(page, '2027-02-01', '2027-03-31')
+  const dias = marco(page).locator('.c.fer')
+  await expect(dias).toHaveText([/^8/, /^9/, /^24/, /^25/, /^26/])
+  await expect(dias.first()).toHaveAttribute('title', 'Carnaval')
+  await expect(marco(page).locator('.pl-cols .fer')).toHaveCount(5)
+  const lista = page.locator('.feriados')
+  await expect(lista).toContainText('lun 8/2 Carnaval · mar 9/2 Carnaval · mié 24/3 Memoria, Verdad y Justicia · jue 25/3 Jueves Santo (no laborable) · vie 26/3 Viernes Santo.')
+  await expect(lista).toContainText('Faltan los días puente de 2027')
+  for (const tema of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+    expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`)), tema).toEqual([])
+    if (MUESTRAS) await page.screenshot({ path: join(MUESTRAS, `feriados-${tema}.png`) })
+  }
+  await abrir(page, '2027-01-02', '2027-02-07')
+  await expect(lista).toContainText('ninguno en estos días')
+
+  // Los 45 días con más feriados: impresos, la lista entra igual en la hoja.
+  await abrir(page, '2026-03-20', '2026-05-03')
+  await seVe(page, '2026-03-20', '2026-05-03')
+  await page.emulateMedia({ media: 'print', colorScheme: 'light' })
+  const hoja = page.locator('.pl-hoja')
+  await expect(hoja.locator('.feriados')).toContainText('lun 23/3 Puente turístico')
+  await expect(hoja.locator('.feriados')).toContainText('vie 1/5 Día del Trabajador')
+  expect((await caja(hoja)).height).toBeLessThanOrEqual((191 * 96) / 25.4)
+})
+
 test('accesibilidad de la planilla en los dos temas', async ({ page }) => {
   await abrir(page, '2027-01-20', '2027-03-20')
   for (const colorScheme of ['light', 'dark'] as const) {

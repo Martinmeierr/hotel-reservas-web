@@ -65,6 +65,35 @@ test('a las 10 en punto todo pasa al día nuevo, sin recargar y sin perder el fo
   await expect(barra).toHaveAccessibleName(/reservada, entra hoy/)
 })
 
+test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pasa sola al día nuevo', async ({ page }) => {
+  const e = await conReloj(page, '2027-01-05T09:30:00')
+  await page.clock.install()
+  await page.goto('/#/tablero')
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  const [entrada, salida] = ['Entrada', 'Salida'].map((n) => dialogo(page).getByLabel(n, { exact: true })) as [ReturnType<Page['locator']>, ReturnType<Page['locator']>]
+  await expect(entrada).toHaveValue('2027-01-04')
+  await dialogo(page).getByRole('button', { name: /^Poner entrada el/ }).click()
+  await expect(entrada).toHaveValue('2027-01-05')
+  await expect(salida).toHaveValue('2027-01-06')
+  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('link', { name: 'Habitaciones' }).click()
+  await page.getByRole('button', { name: 'Bloquear por fechas' }).click()
+  await expect(dialogo(page).locator('input[type=date]').first()).toHaveValue('2027-01-05')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Nueva reserva' }).click()
+  await dialogo(page).getByLabel('Nombre', { exact: true }).fill('Sin Tocar Fechas')
+  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toBeVisible()
+  e.reloj.ahora = '2027-01-05T10:00:00'
+  await page.clock.fastForward(61_000)
+  await expect(entrada).toHaveValue('2027-01-05')
+  await expect(salida).toHaveValue('2027-01-06')
+  await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('Sin Tocar Fechas')
+  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
+})
+
 test('la planilla abierta cambia de día sola y no se mueve', async ({ page }) => {
   const e = await conReloj(page, '2027-01-05T09:59:00')
   e.reservar('4', 'Entra El Cinco', '2027-01-05', '2027-01-08')
@@ -87,8 +116,10 @@ test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como ent
   e.reservar('4', 'Entra Temprano', '2027-01-05', '2027-01-07')
   e.reloj.ahora = '2027-01-05T08:00:00'
   await page.clock.install()
-  await page.goto('/#/reservas')
-  await page.getByRole('button', { name: 'Abrir la reserva de Madruga' }).click()
+  await page.goto('/#/tablero')
+  const seVan = page.getByRole('region', { name: 'Se van esta mañana' })
+  await expect(seVan).toContainText('faltan salir 1 de 1')
+  await seVan.getByRole('button', { name: /Madruga/ }).click()
   await dialogo(page).getByRole('button', { name: 'Hacer check-out' }).click()
   const confirmar = dialogo(page).getByRole('button', { name: /^Confirmar/ })
   await expect(confirmar).toHaveText(/sin cobrar$/)
@@ -101,6 +132,7 @@ test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como ent
 
   // El que entra el 5 no tiene que esperar a las 10: alcanza con que esté limpia.
   await page.getByRole('link', { name: 'Tablero' }).click()
+  await expect(seVan).toContainText('ya salió')
   const proximas = page.getByRole('region', { name: 'Entran después de las 10' })
   const fila = proximas.getByRole('button', { name: /Entra Temprano/ })
   await expect(proximas).toContainText('faltan entrar 1 de 1')

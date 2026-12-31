@@ -12,6 +12,7 @@
 .legend .l-alojado { background: var(--aloj); }
 .legend .l-finalizada { background: color-mix(in srgb, var(--ink) 12%, var(--panel)); }
 .legend .l-bloqueo { background: repeating-linear-gradient(135deg, var(--block) 0 2px, transparent 2px 5px); }
+.legend .l-feriado { background: color-mix(in srgb, var(--dirty) 30%, var(--panel)); }
 .pl-wrap { overflow: auto; max-height: max(420px, calc(100vh - 400px)); border: 1.5px solid var(--line); border-radius: 18px; background: var(--panel); }
 .pl-wrap.viejo { opacity: 0.6; }
 .pl { position: relative; width: max-content; --w: 34px; --h: 32px; --lab: 58px; --corte: color-mix(in srgb, var(--ink) 28%, transparent); }
@@ -23,8 +24,10 @@
 .pl-head .corte { box-shadow: -1px 0 0 var(--corte), inset 1px 0 0 var(--corte); }
 .pl-head .c { width: var(--w); flex: none; text-align: center; font-weight: 500; font-size: 12.5px; line-height: 1.2; padding: 7px 0; }
 .pl-head .c small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+.pl-head .c.fer, .pl-head .c.fer small { color: color-mix(in srgb, var(--dirty) 72%, var(--ink)); font-weight: 700; }
+.pl-head .c.fer { background: color-mix(in srgb, var(--dirty) 14%, var(--panel)); }
 .pl-head .c.hoy { background: color-mix(in srgb, var(--accent) var(--lleno), #000); color: #fff; border-radius: 8px; }
-.pl-head .c.hoy small { color: inherit; }
+.pl-head .c.hoy, .pl-head .c.hoy small { color: #fff; }
 .pl-lab { width: var(--lab); flex: none; position: sticky; left: 0; z-index: 5; background: var(--panel); border-right: 1.5px solid var(--line); font-weight: 500; font-size: 13px; display: flex; align-items: center; justify-content: center; }
 .pl-head .pl-lab { font-size: 11px; color: var(--muted); z-index: 7; }
 .pl-row { display: flex; height: var(--h); border-bottom: 1px solid var(--line); }
@@ -33,6 +36,7 @@
 .pl-cols { position: absolute; top: 0; bottom: 0; left: var(--lab); pointer-events: none; }
 .pl-cols i { position: absolute; top: 0; bottom: 0; left: calc(var(--w) * var(--i)); width: var(--w); }
 .pl-cols i.we { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+.pl-cols i.fer { background: color-mix(in srgb, var(--dirty) 11%, transparent); }
 .pl-cols i.hoy { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .pl-cols i.mb { left: calc(var(--w) * var(--i) - 1px); width: 2px; background: var(--corte); }
 .bar { position: absolute; top: 5px; left: calc(var(--w) * var(--a) + 1px); width: calc(var(--w) * var(--n) - 3px); height: 22px; border-radius: 7px; border: 0; color: var(--ink); font-size: 11.5px; font-weight: 500; padding: 0 7px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; z-index: 2; }
@@ -68,8 +72,9 @@
   .pl-hoja + .pl-hoja { break-before: page; }
   .pl-titulo { width: 282mm; display: flex; align-items: center; gap: 5mm; height: 5mm; margin-bottom: 1.5mm; font-size: 8pt; line-height: 1; white-space: nowrap; }
   .pl-titulo b { font-size: 11pt; font-weight: 600; }
+  .pl-hoja .feriados { width: 282mm; margin-top: 1mm; font-size: 6.5pt; line-height: 1.2; color: var(--ink); }
   .hoja .legend { font-size: 7pt; flex-wrap: nowrap; }
-  .pl { --w: var(--w-hoja, 34px); --h: 3.85mm; --lab: 11mm; border: 0.3mm solid var(--line); }
+  .pl { --w: var(--w-hoja, 34px); --h: 3.77mm; --lab: 11mm; border: 0.3mm solid var(--line); }
   .pl-meses .m { font-size: 7.5pt; line-height: 3.4mm; min-height: 4mm; height: 4mm; padding: 0.4mm 0 0; }
   .pl-meses .m span { position: static; padding-left: 1mm; }
   .pl-head, .pl-lab { position: static; }

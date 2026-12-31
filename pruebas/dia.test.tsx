@@ -232,7 +232,9 @@ describe('la aplicación entre la medianoche y las 10', () => {
     expect(grupo('Entran después de las 10')).toBeNull()
     expect(screen.queryByText(/El día cambia a las 10/)).toBeNull()
     expect(dialogo().getByLabelText('Nombre')).toHaveValue('A Medio Cargar')
-    expect(dialogo().getByLabelText('Entrada')).toHaveValue('2027-01-09')
+    // Nadie tocó las fechas: proponen el día nuevo, no la noche que ya terminó.
+    expect(dialogo().getByLabelText('Entrada')).toHaveValue('2027-01-10')
+    expect(dialogo().getByLabelText('Salida')).toHaveValue('2027-01-11')
   })
 
   it('al cambiar el día se pide de nuevo también lo que no se refresca solo', async () => {
