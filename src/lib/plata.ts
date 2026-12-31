@@ -19,3 +19,6 @@ export function leerPesos(texto: string): number | null {
   const n = Number(m[1].replaceAll('.', ''))
   return n <= TOPE ? n : null
 }
+
+/** Lo escrito o pegado en un campo de la pantalla: ahí no va ningún decimal, ni «,00». La importación de Excel sigue con `leerPesos`. */
+export const leerImporte = (texto: string): number | null => (texto.includes(',') ? null : leerPesos(texto))

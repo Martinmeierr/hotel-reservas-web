@@ -42,7 +42,7 @@ function Dialogos({ d, hoy, fecha, seguir }: { d: Abierto; hoy: string; fecha: s
         alVer={(id) => seguir({ tipo: 'detalle', id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
       />
     )
-    case 'comprobante': return <VerComprobante id={d.id} alCerrar={() => (d.volver ? volver({ tipo: 'detalle', id: d.id }) : cerrar())} />
+    case 'comprobante': return <VerComprobante id={d.id} fecha={fecha} alCerrar={() => (d.volver ? volver({ tipo: 'detalle', id: d.id }) : cerrar())} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo desde={fecha} alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />

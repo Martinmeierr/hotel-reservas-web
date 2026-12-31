@@ -31,6 +31,7 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['hora_salida', 'Hora de salida', hora],
   ['monto', 'Monto', plata],
   ['importe', 'Importe', plata],
+  ['fecha', 'Fecha del pago', fecha],
   ['medio', 'Medio', (v) => (typeof v === 'string' ? nombreMedio(v as Medio) : texto(v))],
   ['origen', 'Origen', (v) => (typeof v === 'string' && v ? nombreOrigen(v as Origen) : texto(v))],
   ['codigo_externo', 'Código externo', texto],
@@ -57,7 +58,8 @@ function titulo(entidad: string, antes: Fila | null, despues: Fila | null): stri
   if (entidad === 'pago') {
     const que = (despues ?? antes)?.es_sena ? 'la seña' : 'un pago'
     if (!antes) return `Se registró ${que}`
-    return despues?.anulado_el && !antes.anulado_el ? `Se anuló ${que}` : `Se cambió ${que}`
+    if (despues?.anulado_el && !antes.anulado_el) return despues.es_sena ? 'Se quitó la seña' : 'Se anuló un pago'
+    return `Se cambió ${que}`
   }
   if (entidad === 'tramo') {
     if (!antes) return 'Se asignó la habitación'
@@ -83,6 +85,10 @@ export function legible(c: Cambio): CambioLegible {
       const v = (despues ?? antes)?.[campo]
       if (v !== null && v !== undefined && v !== '') detalles.push(`${nombre}: ${ver(v)}`)
     }
+  }
+  // Quitar la seña no cambia ningún dato del pago: sin esto no se vería cuánto era.
+  if (c.entidad === 'pago' && antes?.es_sena && despues?.anulado_el && !antes.anulado_el) {
+    detalles.push(`Importe: ${plata(antes.importe)} → sin seña`, `Fecha del pago: ${fecha(antes.fecha)}`, `Medio: ${nombreMedio(antes.medio as Medio)}`)
   }
   return { fecha: c.fecha, titulo: titulo(c.entidad, antes, despues), detalles }
 }

@@ -26,6 +26,7 @@ Todos usan `src/componentes/Dialogo.tsx`: cabecera y pie fijos, y el cuerpo (`.m
 - Hay una sola ventana. Con algo cargado, guardando, o siendo un alta cuando se pide otra, no se reemplaza: se restaura y, si se pidió otra cosa, un aviso lo dice.
 - Guardar y ver el comprobante no pregunta. «Editar», «Ver comprobante», «Cambiar de habitación», otra habitación del grupo y «Volver» preguntan si descartarían algo a medio cargar.
 - «Salir» con una ventana abierta hace la misma pregunta; si está guardando, avisa y no sale. Si vence la sesión, se cierra sin preguntar.
+- La seña se edita dentro de la ventana del detalle, sin otra encima. Lo escrito cuenta como cargado: no lo pisa un refresco, y mientras guarda no se cierra.
 - Con un check-in, check-out, cancelación, pago, anulación, mudanza o cambio de habitación en camino, el diálogo no se cierra ni se reemplaza hasta la respuesta. Un pago que quedó en duda sí se puede cerrar: queda guardado aparte.
 - Un guardado sin respuesta deja su aviso en el pie y en la barra hasta que otro guardado tenga respuesta, y la pregunta de descartar dice que no se sabe si se guardó.
 - El cambio de día no corre las fechas elegidas a mano o desde la planilla.

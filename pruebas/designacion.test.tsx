@@ -29,7 +29,7 @@ async function abrirAlta(t: T) {
   await screen.findByText(/habitaciones libres/)
   await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana')
-  await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+  await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
 }
 async function abrirDetalle(t: T, fila = 0) {
   t.abrir()
@@ -53,7 +53,7 @@ describe('designar en el alta', () => {
     expect(dialogo().getByText('Según la designación. Se puede corregir.')).toBeVisible()
     await guardar(t)
     const papel = await screen.findByRole('article')
-    expect(papel).toHaveTextContent(/PAX\s*2/i)
+    expect(papel).not.toHaveTextContent(/PAX/i)
     // El comprobante no dice como qué se la designó.
     expect(papel).not.toHaveTextContent('Doble Std')
     expect(alta(t)).toMatchObject({ habitacion: '4', designacion: 'Doble Std', pax: 2 })
@@ -121,7 +121,7 @@ describe('designar en el alta', () => {
     expect(designar(2)).toHaveTextContent('Triple · 3 personas')
     expect(pax()).toHaveValue('5')
     await guardar(t)
-    expect(await screen.findByRole('article')).toHaveTextContent(/PAX\s*5/i)
+    expect(await screen.findByRole('article')).not.toHaveTextContent(/PAX/i)
     expect(alta(t)).toMatchObject({ habitaciones: ['4', '6'], designaciones: ['Doble Std', 'Triple'], pax: 5 })
     expect(alta(t)).not.toHaveProperty('designacion')
   })

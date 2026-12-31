@@ -6,6 +6,8 @@ import type {
   Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea, TipoHabitacion,
 } from '../../src/api/tipos.ts'
 import { diasDelMes, diasEntre, esFecha, esMes, mesDe, sumarDias } from '../../src/lib/fechas.ts'
+import { miles } from '../../src/lib/plata.ts'
+import { FIRMA_INVENTADA } from './firma.ts'
 
 const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
 
@@ -219,6 +221,36 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     const p: P = { id: serie++, reserva_id: r.id, importe, fecha: dia, medio, es_sena, anulado_el: null }
     pagos.push(p)
     anotar(r.id, 'pago', null, p)
+  }
+  /** La seña es el pago `es_sena` vigente: se corrige en la misma fila, en 0 se anula y sin seña se crea. */
+  function editarSena(id: number, c: Cuerpo) {
+    const r = reservas.find((x) => x.id === id) ?? no(404, 'no_existe', 'No existe esa reserva')
+    const enPesos = (n: number) => `$ ${miles(n)}`
+    const entre = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1_000_000_000_000
+    if (c.anterior === undefined || c.anterior === null) no(400, 'dato_invalido', 'Falta el dato «anterior»')
+    if (!entre(c.anterior)) no(400, 'dato_invalido', 'El dato «anterior» no es un número válido')
+    const medio = (c.medio || undefined) as Medio | undefined
+    if (medio && !['efectivo', 'transferencia', 'tarjeta', 'mercado_pago', 'otro'].includes(medio)) no(400, 'dato_invalido', 'El dato «medio» no es una opción válida')
+    const dia = (c.fecha || undefined) as string | undefined
+    if (dia && !esFecha(dia)) no(400, 'dato_invalido', 'La fecha «fecha» no es válida')
+    const importe = entre(c.importe) ? c.importe : no(400, 'dato_invalido', 'Ingresá un monto válido')
+    if (importe > 0 && !medio) no(400, 'dato_invalido', 'Elegí el medio de pago')
+    if (dia && dia > calendario()) no(400, 'fechas_invalidas', 'La fecha del pago no puede ser futura')
+    const s = pagos.find((p) => p.reserva_id === id && p.es_sena && !p.anulado_el)
+    const actual = s?.importe ?? 0
+    // Ya está como se pide: un reintento contesta bien y no duplica.
+    if (importe === actual && (importe === 0 || (s?.medio === medio && s?.fecha === (dia ?? s?.fecha)))) return r
+    if (c.anterior !== actual) no(409, 'sena_cambiada', `La seña cambió mientras la editabas: ahora es de ${enPesos(actual)}. Revisala y volvé a guardar.`)
+    const maximo = r.monto - (pagado(id) - actual)
+    if (importe > maximo) no(409, 'supera_saldo', `La seña supera lo que falta pagar. Máximo: ${enPesos(maximo)}`)
+    if (!s) agregarPago(r, importe, medio as Medio, true, dia)
+    else {
+      const antes = { ...s }
+      if (importe === 0) s.anulado_el = `${calendario()}T12:00:00Z`
+      else Object.assign(s, { importe, medio, fecha: dia ?? s.fecha })
+      anotar(id, 'pago', antes, s)
+    }
+    return r
   }
   /** Una por habitación, todas o ninguna. El total se reparte parejo y lo que sobra, de a un peso, va a las primeras. */
   function altaGrupo(c: Cuerpo): R {
@@ -588,6 +620,8 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
         if (operacion !== undefined) operaciones.set(operacion, { reserva: r.id, importe: entero(c, 'importe') ?? 0 })
         return ok(detalle(r), 201)
       }
+      case 'PUT reservas/x/sena': return ok(detalle(editarSena(id, c)))
+      case 'GET firma': return ok({ imagen: FIRMA_INVENTADA })
       case 'POST pagos/x/anular': {
         const pago = pagos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese pago no existe.')
         if (pago.anulado_el) no(409, 'ya_anulado', 'Ese pago ya estaba anulado.')

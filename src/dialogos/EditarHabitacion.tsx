@@ -7,7 +7,7 @@ import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
 import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
-import { leerPesos, miles } from '../lib/plata.ts'
+import { leerImporte, miles } from '../lib/plata.ts'
 import { CrearTipo } from './Tipos.tsx'
 
 export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () => void }) {
@@ -45,7 +45,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
       if (c !== h.capacidad) cambios.capacidad = c
     }
     if (tarifa.trim() || h.tarifa_base !== null) {
-      const p = leerPesos(tarifa)
+      const p = leerImporte(tarifa)
       if (p === null) return setAviso('La tarifa va en pesos enteros, por ejemplo 48.000.')
       if (p !== h.tarifa_base) cambios.tarifa_base = p
     }
@@ -91,7 +91,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
             <Campo etiqueta="Capacidad (personas)">{(id) => <input id={id} inputMode="numeric" maxLength={2} autoComplete="off" value={capacidad} onChange={(e) => setCapacidad(e.target.value)} />}</Campo>
             <CampoPesos etiqueta="Tarifa por noche ($)" valor={tarifa} alCambiar={setTarifa} />
           </div>
-          <p className="hint">La tarifa sirve para sugerir el monto en reservas nuevas. No cambia las ya cargadas.</p>
+          <p className="hint">La tarifa es una referencia interna: el precio de cada reserva se escribe a mano.</p>
         </div>
         <div className="mdl-f">
           {aviso && <div className="mdl-sum bad" role="alert"><b>No se guardó.</b> {aviso}</div>}

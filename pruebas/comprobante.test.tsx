@@ -3,7 +3,7 @@ import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReservaDetalle, Tramo } from '../src/api/tipos.ts'
 import { cargar } from '../src/lib/cargar.ts'
-import { comprobantes as armar, letraHabitacion } from '../src/lib/comprobante.ts'
+import { comprobantes as armar, tituloComprobante } from '../src/lib/comprobante.ts'
 import { legible } from '../src/lib/historial.ts'
 import { nombreCompleto } from '../src/lib/textos.ts'
 import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
@@ -19,39 +19,36 @@ const reserva = (r: Partial<ReservaDetalle> = {}): ReservaDetalle => ({
   tramos: [tramo('2', '2026-12-26', '2026-12-30')], pagos: [], puede_checkin: false, motivo_no_checkin: null, mudanza_pendiente: null, grupo: null, grupo_reservas: [], ...r,
 })
 /** Abierta desde la primera, salvo que se diga otra cosa. */
-const comprobantes = (g: ReservaDetalle[], id = g[0]!.id, vaciados: Record<number, string[]> = {}) => armar(g, id, vaciados)
+const EMITIDO = '2026-12-31'
+const comprobantes = (g: ReservaDetalle[], id = g[0]!.id, vaciados: Record<number, string[]> = {}) => armar(g, id, EMITIDO, vaciados)
 const uno = (r: Partial<ReservaDetalle> = {}) => llano(comprobantes([reserva(r)])[0]!)
 
 describe('datos del comprobante', () => {
-  it('el ejemplo de la especificación', () => {
+  it('el ejemplo de la especificación: sin número de comprobante, habitación, pax, nacimiento, patente ni precio por noche', () => {
     expect(llano(comprobantes([reserva()]))).toEqual([{
-      numero: '000124', habitacion: '2', pax: '1', nombre: 'Carlos', apellido: 'Gómez', nacimiento: '14/03/1978', documento: '12.345.678', telefono: '11 5555-0142', patente: 'AB 123 CD',
-      entrada: '26/12/2026', horaEntrada: '14:00', salida: '30/12/2026', horaSalida: '10:00', desayuno: { texto: 'Sí (1)', importe: 'incluido' }, estacionamiento: { texto: 'Sí', importe: 'incluido' },
-      precio: { texto: '4 noches × $ 65.000', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '', sinContar: '',
+      titulo: 'Comprobante - Carlos Gómez - 26-12-2026', nombre: 'Carlos', apellido: 'Gómez', documento: '12.345.678', telefono: '11 5555-0142',
+      entrada: '26/12/2026', horaEntrada: '14:00', salida: '30/12/2026', horaSalida: '10:00', desayuno: { texto: 'Sí', importe: 'incluido' }, estacionamiento: { texto: 'Sí', importe: 'incluido' },
+      precio: { texto: '4 noches', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '', sinContar: '', emitido: '31/12/2026',
     }])
   })
   it('sin seña: $ 0 y el saldo es el total', () => {
     expect(uno({ sena: 0, pagado: 0, saldo: 260_000 })).toMatchObject({ sena: '$ 0', saldo: '$ 260.000', pagado: false })
   })
-  it('pagado por completo; un monto 0 no es «pagado»', () => {
+  it('pagado por completo; un total 0 no es «pagado»', () => {
     expect(uno({ pagado: 260_000, saldo: 0 })).toMatchObject({ saldo: '$ 0', pagado: true })
     expect(uno({ monto: 0, sena: 0, pagado: 0, saldo: 0 })).toMatchObject({ total: '$ 0', pagado: false })
   })
   it('el saldo es el de la API, aunque haya pagos que no son seña', () => {
     expect(uno({ sena: 80_000, pagado: 100_000, saldo: 160_000 })).toMatchObject({ sena: '$ 80.000', saldo: '$ 160.000' })
   })
-  it('noches × precio sólo si da exacto', () => {
-    expect(uno({ monto: 100_000, salida: '2026-12-29' }).precio).toEqual({ texto: '3 noches', importe: '$ 100.000' })
-    // Con siete cifras por noche no entra con margen en todos los sistemas.
-    expect(uno({ monto: 1_250_000, salida: '2026-12-27' }).precio).toEqual({ texto: '1 noche', importe: '$ 1.250.000' })
-    expect(uno({ monto: 3_552_000 }).precio.texto).toBe('4 noches × $ 888.000')
-    // Ni si no entra en su renglón: cortado diría otra plata.
-    expect(uno({ monto: 4_000_000 }).precio).toEqual({ texto: '4 noches', importe: '$ 4.000.000' })
+  it('nunca hay un valor por noche, divida o no', () => {
+    for (const monto of [260_000, 100_001, 4_000_000]) expect(uno({ monto }).precio.texto).toBe('4 noches')
+    expect(uno({ salida: '2026-12-27' }).precio.texto).toBe('1 noche')
   })
   it.each([[null], [false]])('desayuno %s: «No» y sin importe', (desayuno) => {
-    expect(uno({ desayuno, desayuno_personas: null }).desayuno).toEqual({ texto: 'No', importe: '' })
+    expect(uno({ desayuno }).desayuno).toEqual({ texto: 'No', importe: '' })
   })
-  it('desayuno sin cantidad', () => expect(uno({ desayuno_personas: null }).desayuno).toEqual({ texto: 'Sí', importe: 'incluido' }))
+  it('el desayuno no dice para cuántos: sería mostrar el pax', () => expect(uno({ desayuno_personas: 3 }).desayuno).toEqual({ texto: 'Sí', importe: 'incluido' }))
   it.each([['si', 'Sí'], ['auto', 'Sí'], ['moto', 'Sí'], ['camioneta', 'Sí'], ['no', 'No'], [null, 'No']] as const)('estacionamiento %s → %s', (e, texto) => {
     expect(uno({ estacionamiento: e }).estacionamiento).toEqual({ texto, importe: texto === 'Sí' ? 'incluido' : '' })
   })
@@ -59,106 +56,120 @@ describe('datos del comprobante', () => {
     expect(uno({ documento: d }).documento).toBe(v)
   })
   it('lo que falta queda vacío, para completar a mano', () => {
-    expect(uno({ apellido: '', documento: '', telefono: '', patente: '', fecha_nacimiento: null, pax: null, hora_entrada: null, hora_salida: null })).toMatchObject({
-      apellido: '', documento: '', telefono: '', patente: '', nacimiento: '', pax: '', horaEntrada: '', horaSalida: '',
-    })
+    expect(uno({ apellido: '', documento: '', telefono: '', hora_entrada: null, hora_salida: null })).toMatchObject({ apellido: '', documento: '', telefono: '', horaEntrada: '', horaSalida: '' })
   })
   it('sólo la cancelada va marcada', () => {
     expect(uno({ estado: 'cancelada' }).cancelada).toBe(true)
     for (const estado of ['reservada', 'alojado', 'finalizada', 'no_show'] as const) expect(uno({ estado }).cancelada).toBe(false)
   })
-  it('si ya terminó no pone precio por noche: pudo haber salido antes', () => {
-    expect(uno({ estado: 'finalizada', noches: 2, salida: '2026-12-28' }).precio).toEqual({ texto: '2 noches', importe: '$ 260.000' })
+})
+
+describe('nombre del archivo y título', () => {
+  const de = (n: string, a = '') => tituloComprobante(n, a, '2026-12-26')
+  it('nombre, apellido y fecha de entrada, con acentos y ñ', () => {
+    expect(de('Martin', 'Meier')).toBe('Comprobante - Martin Meier - 26-12-2026')
+    expect(de('Begoña', 'Ñúñez Güemes')).toBe('Comprobante - Begoña Ñúñez Güemes - 26-12-2026')
+    // Escrito con los acentos sueltos queda igual que con ellos puestos.
+    expect(de('Jose\u0301')).toBe('Comprobante - José - 26-12-2026')
   })
-  it('un número de más de seis cifras no se corta', () => expect(uno({ comprobante: 1_234_567 }).numero).toBe('1234567'))
+  it('sin apellido, sólo el nombre', () => expect(de('Martin')).toBe('Comprobante - Martin - 26-12-2026'))
+  it('quita lo que no puede ir en un nombre de archivo y los espacios de más', () => {
+    expect(de('  Ana / María \\ : * ? " < > | ', '  O\tBrien\n')).toBe('Comprobante - Ana María O Brien - 26-12-2026')
+    expect(de('Ana\u202egnp.exe')).toBe('Comprobante - Anagnp.exe - 26-12-2026')
+  })
+  it('sin puntos ni espacios al principio o al final del nombre', () => {
+    expect(de('..Ana', 'Sosa. . ')).toBe('Comprobante - Ana Sosa - 26-12-2026')
+  })
+  it('si no queda nada del nombre, no deja guiones sueltos', () => {
+    for (const n of ['', '   ', '???', '...', '/\\|']) expect(de(n)).toBe('Comprobante - 26-12-2026')
+  })
+  it('un nombre larguísimo se corta sin partir letras y entra en cualquier sistema de archivos', () => {
+    for (const n of ['a'.repeat(400), 'ñ'.repeat(400), '🏨'.repeat(200), `${'a'.repeat(179)}. resto`]) {
+      const t = `${de(n, n)}.pdf`
+      expect(new TextEncoder().encode(t).length).toBeLessThanOrEqual(255)
+      expect(t).not.toMatch(/[. ] - 26-12-2026|\ufffd/)
+      expect(t).not.toMatch(/\p{Surrogate}/u)
+    }
+  })
+  it('para cualquier texto: sin caracteres prohibidos, acotado y con el mismo final', async () => {
+    await fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 300 }), fc.string({ unit: 'binary', maxLength: 300 }), (n, a) => {
+      const t = de(n, a)
+      expect(t).not.toMatch(/[\\/:*?"<>|\p{Cc}]/u)
+      expect(t.startsWith('Comprobante - ') && t.endsWith('26-12-2026')).toBe(true)
+      expect(new TextEncoder().encode(`${t}.pdf`).length).toBeLessThanOrEqual(255)
+    }), { numRuns: 500 })
+  })
 })
 
 describe('cambio de habitación', () => {
-  it('uno por tramo, con su habitación y sus fechas; los importes son los de toda la estadía y lo dicen', () => {
+  it('un solo papel con toda la estadía, sin aclaración', () => {
     const l = llano(comprobantes([reserva({ tramos: [tramo('2', '2026-12-26', '2026-12-28'), tramo('129', '2026-12-28', '2026-12-30')] })]))
-    expect(l.map((c) => [c.numero, c.habitacion, c.entrada, c.horaEntrada, c.salida, c.horaSalida])).toEqual([
-      ['000124-A', '2', '26/12/2026', '14:00', '28/12/2026', ''], ['000124-B', '129', '28/12/2026', '', '30/12/2026', '10:00'],
-    ])
-    for (const c of l) expect(c).toMatchObject({ precio: { texto: '4 noches × $ 65.000', importe: '$ 260.000' }, total: '$ 260.000', saldo: '$ 180.000', aclaracion: 'Importes de toda la estadía (A y B): se cobran una sola vez' })
-  })
-  it('los seguidos en la misma habitación se juntan', () => {
-    const [c, ...mas] = comprobantes([reserva({ tramos: [tramo('2', '2026-12-26', '2026-12-28'), tramo('2', '2026-12-28', '2026-12-30')] })])
-    expect(mas).toEqual([])
-    expect(c).toMatchObject({ numero: '000124', entrada: '26/12/2026', salida: '30/12/2026', aclaracion: '' })
-  })
-  it('si va y vuelve a la misma, son tres', () => {
-    const l = comprobantes([reserva({ tramos: [tramo('2', '2026-12-26', '2026-12-27'), tramo('5', '2026-12-27', '2026-12-28'), tramo('2', '2026-12-28', '2026-12-30')] })])
-    expect(l.map((c) => c.numero)).toEqual(['000124-A', '000124-B', '000124-C'])
-    expect(l[0]?.aclaracion).toContain('(A, B y C)')
-  })
-  it('para cualquier reparto, los tramos cubren la estadía sin huecos ni repetidos', async () => {
-    await fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom('2', '5', '129'), fc.integer({ min: 1, max: 5 })), { minLength: 1, maxLength: 5 }), (partes) => {
-      let dia = 1
-      const f = (n: number) => `2027-01-${String(n).padStart(2, '0')}`
-      const tramos = partes.map(([h, n]) => tramo(h, f(dia), f((dia += n))))
-      const l = comprobantes([reserva({ tramos, entrada: f(1), salida: f(dia) })])
-      expect(l[0]?.entrada).toBe('01/01/2027')
-      expect(l.at(-1)?.salida).toBe(f(dia).split('-').reverse().join('/'))
-      l.slice(1).forEach((c, i) => {
-        expect(c.entrada).toBe(l[i]?.salida)
-        expect(c.habitacion).not.toBe(l[i]?.habitacion)
-      })
-      expect(new Set(l.map((c) => c.numero)).size).toBe(l.length)
-      expect(l.every((c) => (c.aclaracion !== '') === l.length > 1)).toBe(true)
-    }), { numRuns: 200 })
+    expect(l).toHaveLength(1)
+    expect(l[0]).toMatchObject({ entrada: '26/12/2026', horaEntrada: '14:00', salida: '30/12/2026', horaSalida: '10:00', precio: { texto: '4 noches' }, aclaracion: '' })
   })
 })
 
 describe('grupo', () => {
-  const de = (habitacion: string, r: Partial<ReservaDetalle> = {}) => {
-    const x = { id: Number(habitacion), habitacion, monto: 130_000, sena: 40_000, pagado: 40_000, saldo: 90_000, grupo: 7, ...r }
-    return reserva({ tramos: [tramo(habitacion, x.entrada ?? '2026-12-26', x.salida ?? '2026-12-30')], ...x })
-  }
-  it('uno solo, con las habitaciones juntas y los importes sumados', () => {
+  const de = (habitacion: string, r: Partial<ReservaDetalle> = {}) =>
+    reserva({ id: Number(habitacion), habitacion, monto: 130_000, sena: 40_000, pagado: 40_000, saldo: 90_000, grupo: 7, ...r })
+  it('con las mismas fechas, uno solo, con los importes sumados', () => {
     const l = llano(comprobantes([de('130'), de('131')]))
     expect(l).toHaveLength(1)
-    expect(l[0]).toMatchObject({ numero: '000124', habitacion: '130 · 131', precio: { texto: '4 noches × $ 65.000', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', aclaracion: '' })
-  })
-  it('total impar: no se inventa un precio por noche', () => {
-    expect(llano(comprobantes([de('130', { monto: 50_001 }), de('131', { monto: 50_000 })]))[0]?.precio).toEqual({ texto: '4 noches', importe: '$ 100.001' })
+    expect(l[0]).toMatchObject({ precio: { texto: '4 noches', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', aclaracion: '' })
   })
   it('la cancelada y la que no se presentó no cuentan', () => {
     const [c, ...mas] = llano(comprobantes([de('130'), de('131', { estado: 'cancelada' }), de('132', { estado: 'no_show' })]))
     expect(mas).toEqual([])
-    expect(c).toMatchObject({ numero: '000124', habitacion: '130', total: '$ 130.000', saldo: '$ 90.000', cancelada: false })
+    expect(c).toMatchObject({ total: '$ 130.000', saldo: '$ 90.000', cancelada: false })
   })
   it('si no queda ninguna, van todas y dice cancelada', () => {
-    expect(llano(comprobantes([de('130', { estado: 'cancelada' }), de('131', { estado: 'cancelada' })]))[0]).toMatchObject({ habitacion: '130 · 131', total: '$ 260.000', cancelada: true })
+    expect(llano(comprobantes([de('130', { estado: 'cancelada' }), de('131', { estado: 'cancelada' })]))[0]).toMatchObject({ total: '$ 260.000', cancelada: true })
   })
-  it('con fechas distintas, uno por habitación, con los importes del grupo aclarados', () => {
-    const l = llano(comprobantes([de('130'), de('131', { salida: '2026-12-28', noches: 2 })]))
-    expect(l.map((c) => [c.numero, c.habitacion, c.entrada, c.horaEntrada, c.salida, c.horaSalida])).toEqual([['000124-A', '130', '26/12/2026', '14:00', '30/12/2026', '10:00'], ['000124-B', '131', '26/12/2026', '14:00', '28/12/2026', '10:00']])
-    for (const c of l) expect(c).toMatchObject({ precio: { texto: '2 habitaciones', importe: '$ 260.000' }, total: '$ 260.000', aclaracion: 'Importes del grupo completo (A y B): se cobran una sola vez' })
+  it('uno por cada par de fechas distinto, con los importes del grupo aclarados', () => {
+    const corta = { salida: '2026-12-28', hora_salida: '09:00' }
+    const l = llano(comprobantes([de('130'), de('131', corta), de('132'), de('133', corta), de('134', { entrada: '2026-12-27' })]))
+    expect(l.map((c) => [c.entrada, c.salida, c.precio.texto, c.horaSalida])).toEqual([
+      ['26/12/2026', '30/12/2026', '4 noches', '10:00'], ['26/12/2026', '28/12/2026', '2 noches', '09:00'], ['27/12/2026', '30/12/2026', '3 noches', '10:00'],
+    ])
+    for (const c of l) expect(c).toMatchObject({ total: '$ 650.000', precio: { importe: '$ 650.000' }, aclaracion: 'Importes del grupo completo: se cobran una sola vez' })
+    expect(new Set(l.map((c) => c.titulo))).toEqual(new Set(['Comprobante - Carlos Gómez - 26-12-2026']))
   })
-  it('si una cambia de habitación, uno por habitación y tramo', () => {
-    const l = comprobantes([de('130'), de('131', { tramos: [tramo('131', '2026-12-26', '2026-12-27'), tramo('5', '2026-12-27', '2026-12-30')] })])
-    expect(l.map((c) => [c.numero, c.habitacion])).toEqual([['000124-A', '130'], ['000124-B', '131'], ['000124-C', '5']])
+  it('para cualquier reparto de fechas: tantas hojas como pares distintos, sin dos iguales', async () => {
+    const par = fc.constantFrom(['2027-01-01', '2027-01-03'], ['2027-01-01', '2027-01-05'], ['2027-01-02', '2027-01-03'])
+    await fc.assert(fc.property(fc.array(par, { minLength: 1, maxLength: 10 }), fc.nat(), (pares, cual) => {
+      const g = pares.map(([entrada, salida], i) => de(String(130 + i), { entrada, salida }))
+      const l = comprobantes(g, g[cual % g.length]!.id)
+      const distintos = new Set(pares.map((p) => p.join()))
+      expect(l).toHaveLength(distintos.size)
+      expect(new Set(l.map((c) => `${c.entrada} ${c.salida}`)).size).toBe(l.length)
+      expect(l.every((c) => (c.aclaracion !== '') === l.length > 1)).toBe(true)
+    }), { numRuns: 200 })
+  })
+  it('el archivo lleva el nombre y la entrada de la que se abrió', () => {
+    const g = [de('130', { nombre: 'Ana', apellido: 'Sosa' }), de('131', { nombre: 'Berta', apellido: 'Paz', entrada: '2026-12-27' })]
+    expect(comprobantes(g, 131)[0]!.titulo).toBe('Comprobante - Berta Paz - 27-12-2026')
+    expect(comprobantes(g, 131).map((c) => c.nombre)).toEqual(['Ana', 'Berta'])
   })
   it('pagado sólo si no debe ninguna', () => {
     expect(comprobantes([de('130', { saldo: 0 }), de('131')])[0]?.pagado).toBe(false)
     expect(comprobantes([de('130', { saldo: 0 }), de('131', { saldo: 0 })])[0]?.pagado).toBe(true)
   })
   it('lo que se completó en una sola habitación igual sale', () => {
-    expect(comprobantes([de('130', { patente: '', pax: null }), de('131', { patente: 'AB123CD', pax: 4 })])[0]).toMatchObject({ patente: 'AB123CD', pax: '4' })
+    expect(comprobantes([de('130', { documento: '', telefono: '' }), de('131', { documento: '12345678', telefono: '22' })])[0]).toMatchObject({ documento: '12.345.678', telefono: '22' })
   })
   it('abierta desde la cancelada, es el de esa habitación, con lo suyo', () => {
     const g = [de('130'), de('131', { estado: 'cancelada', monto: 100_000, sena: 50_000, saldo: 50_000 })]
     const [c, ...mas] = llano(comprobantes(g, 131))
     expect(mas).toEqual([])
-    expect(c).toMatchObject({ numero: '000124', habitacion: '131', total: '$ 100.000', sena: '$ 50.000', saldo: '$ 50.000', cancelada: true, aclaracion: '', sinContar: '' })
-    expect(llano(comprobantes(g, 130))[0]).toMatchObject({ habitacion: '130', cancelada: false })
+    expect(c).toMatchObject({ total: '$ 100.000', sena: '$ 50.000', saldo: '$ 50.000', cancelada: true, aclaracion: '', sinContar: '' })
+    expect(llano(comprobantes(g, 130))[0]).toMatchObject({ cancelada: false })
   })
   it('los datos son los de la que se abrió; de las otras sale sólo lo que falta', () => {
     const g = [
-      de('130', { nombre: 'Ana', apellido: 'Vieja', pax: 1, patente: 'AA111AA', desayuno: true, estacionamiento: 'auto', documento: '11111111', telefono: '1', fecha_nacimiento: '1970-01-01' }),
-      de('131', { nombre: 'Berta', apellido: 'Nueva', pax: 3, patente: '', desayuno: false, estacionamiento: 'no', documento: '', telefono: '2', fecha_nacimiento: null }),
+      de('130', { nombre: 'Ana', apellido: 'Vieja', desayuno: true, estacionamiento: 'auto', documento: '11111111', telefono: '1' }),
+      de('131', { nombre: 'Berta', apellido: 'Nueva', desayuno: false, estacionamiento: 'no', documento: '', telefono: '2' }),
     ]
-    expect(comprobantes(g, 131)[0]).toMatchObject({ habitacion: '130 · 131', nombre: 'Berta', apellido: 'Nueva', pax: '3', patente: 'AA111AA', desayuno: { texto: 'No' }, estacionamiento: { texto: 'No' }, documento: '11.111.111', telefono: '2', nacimiento: '01/01/1970' })
+    expect(comprobantes(g, 131)[0]).toMatchObject({ nombre: 'Berta', apellido: 'Nueva', desayuno: { texto: 'No' }, estacionamiento: { texto: 'No' }, documento: '11.111.111', telefono: '2' })
   })
   it('no le pone a un huésped el apellido de otro', () => {
     const g = (nombre: string) => [de('130', { nombre: 'Ana Gómez', apellido: '' }), de('131', { nombre, apellido: 'Sosa' })]
@@ -166,29 +177,24 @@ describe('grupo', () => {
     expect(comprobantes(g('Ana Gómez'))[0]?.apellido).toBe('Sosa')
   })
   it('lo que se vació a propósito no reaparece desde otra', () => {
-    const g = [de('130', { patente: '' }), de('131', { patente: 'AB123CD' })]
-    expect(comprobantes(g, 130)[0]?.patente).toBe('AB123CD')
-    expect(comprobantes(g, 130, { 130: ['patente'] })[0]?.patente).toBe('')
+    const g = [de('130', { telefono: '' }), de('131', { telefono: '22' })]
+    expect(comprobantes(g, 130)[0]?.telefono).toBe('22')
+    expect(comprobantes(g, 130, { 130: ['telefono'] })[0]?.telefono).toBe('')
   })
   it('en hojas separadas, cada una usa primero lo de su reserva', () => {
-    const g = [de('130', { nombre: 'Ana', pax: 1, telefono: '1' }), de('131', { nombre: 'Berta', pax: 2, telefono: '', salida: '2026-12-28' })]
-    expect(comprobantes(g, 130).map((c) => [c.habitacion, c.nombre, c.pax, c.telefono])).toEqual([['130', 'Ana', '1', '1'], ['131', 'Berta', '2', '1']])
+    const g = [de('130', { nombre: 'Ana', telefono: '1' }), de('131', { nombre: 'Berta', telefono: '', salida: '2026-12-28' })]
+    expect(comprobantes(g, 130).map((c) => [c.nombre, c.telefono])).toEqual([['Ana', '1'], ['Berta', '1']])
   })
   it.each<[string, Partial<ReservaDetalle>[], string]>([
-    ['una', [{ estado: 'cancelada', sena: 50_000 }], 'La 131 se canceló: su seña de $ 50.000 no está incluida'],
+    ['una', [{ estado: 'cancelada', sena: 50_000 }], 'Cancelada una habitación: seña de $ 50.000 no incluida'],
     ['sin seña', [{ estado: 'cancelada', sena: 0 }], ''],
-    ['dos, una sin seña', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 0 }], 'La 131 se canceló: su seña de $ 50.000 no está incluida'],
-    ['dos', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 40_000 }], 'Canceladas 131 y 132: señas por $ 90.000 no incluidas'],
-    ['no se presentó', [{ estado: 'no_show', sena: 50_000 }], 'La 131 no se presentó: su seña de $ 50.000 no está incluida'],
-    ['mezcladas', [{ estado: 'no_show', sena: 50_000 }, { estado: 'cancelada', sena: 50_000 }], 'No cuentan 131 y 132: señas por $ 100.000 no incluidas'],
-    ['muchas', Array<Partial<ReservaDetalle>>(4).fill({ estado: 'cancelada', sena: 50_000 }), 'Canceladas 4 habitaciones: señas por $ 200.000 no incluidas'],
-  ])('seña de las que no cuentan: %s', (_, otras, nota) => {
+    ['dos, una sin seña', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 0 }], 'Cancelada una habitación: seña de $ 50.000 no incluida'],
+    ['dos', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 40_000 }], 'Canceladas 2 habitaciones: señas por $ 90.000 no incluidas'],
+    ['no se presentó', [{ estado: 'no_show', sena: 50_000 }], 'No se presentó una habitación: seña de $ 50.000 no incluida'],
+    ['mezcladas', [{ estado: 'no_show', sena: 50_000 }, { estado: 'cancelada', sena: 50_000 }], 'No cuentan 2 habitaciones: señas por $ 100.000 no incluidas'],
+  ])('seña de las que no cuentan, sin números de habitación: %s', (_, otras, nota) => {
     const [c] = llano(comprobantes([de('130'), ...otras.map((o, i) => de(String(131 + i), o))]))
-    expect(c).toMatchObject({ habitacion: '130', sena: '$ 40.000', sinContar: nota })
-  })
-  it.each([[1, 24, 1], [2, 24, 1], [3, 24, 1], [4, 20, 1], [10, 13, 2]])('%i habitaciones de tres cifras: letra de %i px en %i renglones', (n, tamano, renglones) => {
-    const r = letraHabitacion(Array.from({ length: n }, (_, i) => String(130 + i)).join(' · '))
-    expect([r.tamano, r.renglones.length]).toEqual([tamano, renglones])
+    expect(c).toMatchObject({ sena: '$ 40.000', sinContar: nota })
   })
 })
 
@@ -233,7 +239,7 @@ async function abrirAlta(t: T) {
   await screen.findByText(/habitaciones libres/)
   await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana')
-  await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+  await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
 }
 const guardar = (t: T) => t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
 async function abrirDetalle(t: T, nombre = /Ana Prueba/) {
@@ -328,7 +334,7 @@ describe('vista previa', () => {
     const t = montar()
     await abrirAlta(t)
     await guardar(t)
-    expect(await hoja()).toHaveTextContent('N° 000001')
+    expect(await hoja()).toHaveTextContent('Comprobante de reserva')
     await cerrarComprobante(t)
   })
   it.each(['reservada', 'alojado', 'finalizada', 'cancelada', 'no_show'])('se abre desde el detalle de una %s y al cerrar vuelve ahí', async (estado) => {
@@ -381,15 +387,15 @@ describe('vista previa', () => {
     await waitFor(() => expect(boton('Imprimir')).toBeEnabled())
     expect(impresas()).toBe(1)
   })
-  it('la patente que se borró en la que se abre no vuelve desde la otra', async () => {
+  it('el teléfono que se borró en la que se abre no vuelve desde la otra', async () => {
     const t = montar({ ruta: '#/reservas' })
-    const { id } = t.llamar<{ id: number }>('POST', '/api/reservas', { nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-12', habitaciones: ['4', '5'], monto: 1000, patente: 'AB123CD' })
-    t.llamar('PATCH', `/api/reservas/${id}`, { patente: '' })
+    const { id } = t.llamar<{ id: number }>('POST', '/api/reservas', { nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-12', habitaciones: ['4', '5'], monto: 1000, telefono: '11 5555-0199' })
+    t.llamar('PATCH', `/api/reservas/${id}`, { telefono: '' })
     t.abrir()
-    for (const [n, patente] of [['4', false], ['5', true]] as const) {
+    for (const [n, telefono] of [['4', false], ['5', true]] as const) {
       await t.usuario.click(await screen.findByRole('button', { name: `Abrir la reserva de Ana Prueba, habitación ${n}` }))
       await t.usuario.click(await screen.findByRole('button', { name: 'Ver comprobante' }))
-      expect((await hoja()).textContent.includes('AB123CD')).toBe(patente)
+      expect((await hoja()).textContent.includes('11 5555-0199')).toBe(telefono)
       await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
       await screen.findByText('Huésped')
       await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
@@ -432,21 +438,26 @@ describe('varias habitaciones', () => {
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
     await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
   }
-  it('sugiere la suma de las tarifas, sin repetir, y manda el total', async () => {
+  it('el precio se escribe a mano, es el total del grupo y no se toca al agregar o quitar habitaciones', async () => {
     const t = montar()
     t.llamar('PATCH', '/api/habitaciones/4', { tarifa_base: 40_000 })
-    t.llamar('PATCH', '/api/habitaciones/5', { tarifa_base: 60_001 })
     await abrirVacia(t)
-    expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('40.000')
+    const precio = () => dialogo().getByLabelText('Precio total de la estadía ($)')
+    expect(precio()).toHaveValue('')
     await agregar(t)
     expect(dialogo().getByText(/Elegí la otra habitación/)).toBeVisible()
     await conLaLista(t.usuario, otra(2), (o) => expect(o[3]).toHaveAttribute('aria-disabled', 'true'))
+    await t.usuario.type(precio(), '100001')
     await elegir(t.usuario, otra(2), hab('5'))
-    expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('100.001')
-    expect(dialogo().getByText('El monto y la seña son el total de las 2 habitaciones.')).toBeVisible()
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Quitar la habitación 2' }))
+    await agregar(t)
+    await elegir(t.usuario, otra(2), hab('5'))
+    expect(precio()).toHaveValue('100.001')
+    expect(dialogo().getByText('El precio y la seña son el total de las 2 habitaciones.')).toBeVisible()
     expect(dialogo().getByText('Habitaciones 4 y 5 libres.')).toBeVisible()
     await guardar(t)
-    expect(await within(await vista()).findByRole('article')).toHaveTextContent('4 · 5')
+    const hoja = await within(await vista()).findByRole('article')
+    expect(llano(hoja.textContent)).toContain('$ 100.001')
     const cuerpo = alta(t)
     expect(cuerpo).toMatchObject({ habitaciones: ['4', '5'], monto: 100_001 })
     expect(cuerpo).not.toHaveProperty('habitacion')
@@ -454,31 +465,17 @@ describe('varias habitaciones', () => {
     const { reservas } = t.llamar<{ reservas: { monto: number; comprobante: number; grupo: number | null }[] }>('GET', '/api/reservas')
     expect(reservas.map((r) => [r.monto, r.comprobante])).toEqual([[50_001, 1], [50_000, 1]])
   })
-  it('si a una le falta la tarifa no sugiere monto; al quitarla vuelve a ser una reserva común', async () => {
-    const t = montar()
-    t.llamar('PATCH', '/api/habitaciones/4', { tarifa_base: 40_000 })
-    await abrirVacia(t)
-    await agregar(t)
-    await elegir(t.usuario, otra(2), hab('5'))
-    expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('')
-    await t.usuario.click(dialogo().getByRole('button', { name: 'Quitar la habitación 2' }))
-    expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('40.000')
-    await guardar(t)
-    await vista()
-    expect(alta(t)).toMatchObject({ habitacion: '4' })
-    expect(alta(t)).not.toHaveProperty('habitaciones')
-  })
   it('un choque en una dice cuál, no guarda ninguna y no borra lo escrito', async () => {
     const t = montar()
     await abrirVacia(t)
     await agregar(t)
     await elegir(t.usuario, otra(2), hab('5'))
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1001')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1001')
     t.reservar({ habitacion: '5', nombre: 'Se Adelantó' })
     await guardar(t)
     expect(await dialogo().findByText(/La 5 ya está tomada.*Se Adelantó/)).toBeVisible()
     expect(dialogo().getByLabelText('Nombre')).toHaveValue('Ana Prueba')
-    expect(dialogo().getByLabelText('Monto total ($)')).toHaveValue('1.001')
+    expect(dialogo().getByLabelText('Precio total de la estadía ($)')).toHaveValue('1.001')
     expect(otra(2)).toHaveTextContent(hab('5'))
     expect(t.llamar<{ reservas: unknown[] }>('GET', '/api/reservas').reservas).toHaveLength(1)
   })
@@ -488,7 +485,7 @@ describe('varias habitaciones', () => {
     await abrirVacia(t)
     await agregar(t)
     await elegir(t.usuario, otra(2), hab('5'))
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     await t.usuario.clear(dialogo().getByLabelText('Salida'))
     await t.usuario.type(dialogo().getByLabelText('Salida'), '2027-01-12')
     expect(await dialogo().findByText(/La 5 ya está tomada.*Viene Después/)).toBeVisible()

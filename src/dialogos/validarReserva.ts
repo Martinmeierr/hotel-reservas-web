@@ -50,15 +50,15 @@ export function revisar(s: Situacion): Resultado {
   const problemas = s.habitaciones ? elegidas.filter(Boolean).map((n) => problema(n, s.habitaciones?.find((x) => x.numero === n))).filter(Boolean) : []
   if (problemas.length) return mal(problemas.join(' '))
   if (elegidas.includes('')) return mal('Elegí la otra habitación, o quitala.')
-  if (s.monto === undefined) return mal('Falta el monto total. Si no se cobra, escribí 0.')
-  if (s.monto === null) return mal('Revisá el monto: va en pesos enteros, por ejemplo 48.000.')
+  if (s.monto === undefined) return mal('Falta el precio total de la estadía. Si no se cobra, escribí 0.')
+  if (s.monto === null) return mal('Revisá el precio total: va en pesos enteros, por ejemplo 48.000.')
   if (s.sena === null) return mal('Revisá la seña: va en pesos enteros, por ejemplo 20.000.')
-  if (s.sena > s.monto) return mal('La seña no puede ser mayor que el monto total.')
-  if (s.pagado > s.monto) return mal(`Ya se cobraron ${pesos(s.pagado)}: el monto no puede ser menor.`)
+  if (s.sena > s.monto) return mal('La seña no puede ser mayor que el precio total.')
+  if (s.pagado > s.monto) return mal(`Ya se cobraron ${pesos(s.pagado)}: el precio total no puede ser menor.`)
   return {
     tono: 'ok',
     fuerte: elegidas.length > 1 ? `Habitaciones ${enumerar(elegidas)} libres.` : s.habitaciones ? `Habitación ${s.habitacion} libre.` : `Habitación ${s.habitacion}.`,
-    resto: `${noches}, ${rango}. ${s.monto === 0 ? `Atención: el monto es ${pesos(0)}, no va a quedar nada por cobrar.` : `Saldo a cobrar: ${pesos(s.monto - s.sena - s.pagado)}.`}`,
+    resto: `${noches}, ${rango}. ${s.monto === 0 ? `Atención: el precio es ${pesos(0)}, no va a quedar nada por cobrar.` : `Saldo a cobrar: ${pesos(s.monto - s.sena - s.pagado)}.`}`,
   }
 }
 

@@ -46,13 +46,13 @@ function metrica(e: CSSStyleDeclaration) {
 }
 
 async function aPng(img: HTMLImageElement): Promise<ArrayBuffer> {
-  if (!img.complete || !img.naturalWidth) throw new Error('No se pudo cargar el logo. Recargá la página y probá de nuevo.')
+  if (!img.complete || !img.naturalWidth) throw new Error('No se pudo cargar una imagen. Recargá la página y probá de nuevo.')
   const c = document.createElement('canvas')
   c.width = img.naturalWidth
   c.height = img.naturalHeight
   c.getContext('2d')?.drawImage(img, 0, 0)
   const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
-  if (!b) throw new Error('No se pudo preparar el logo. Probá de nuevo.')
+  if (!b) throw new Error('No se pudo preparar una imagen. Probá de nuevo.')
   return b.arrayBuffer()
 }
 
@@ -87,7 +87,14 @@ export async function armarPdf(hojas: HTMLElement[], titulo: string): Promise<Bl
     return partes
   }
   const natural = (partes: Parte[], tamano: number) => partes.reduce((s, p) => s + p.fuente.widthOfTextAtSize(p.texto, tamano), 0)
-  let logo: PDFImage | undefined
+  /** Una vez cada una, aunque haya varias hojas. */
+  const imagenes = new Map<string, PDFImage>()
+  /** La que ya viene en los datos (la firma) va tal cual, sin pedirla ni redibujarla. */
+  async function imagen(img: HTMLImageElement): Promise<PDFImage> {
+    const ya = imagenes.get(img.src) ?? (await pdf.embedPng(img.src.startsWith('data:image/png') ? bytes(img.src) : await aPng(img)))
+    imagenes.set(img.src, ya)
+    return ya
+  }
 
   async function copiar(hoja: HTMLElement, pagina: PDFPage) {
     const base = hoja.getBoundingClientRect()
@@ -161,10 +168,11 @@ export async function armarPdf(hojas: HTMLElement[], titulo: string): Promise<Bl
       if (e.borderLeftStyle === 'double') for (const i of [0, 2]) caja(b.x + (iz / 3) * i, b.y, iz / 3, b.al, color(e.borderLeftColor))
       else caja(b.x, b.y, iz, b.al, color(e.borderLeftColor))
       if (el instanceof HTMLImageElement) {
-        logo ??= await pdf.embedPng(await aPng(el))
-        pagina.drawImage(logo, { x: b.x * K, y: Y(b.y + b.al), width: b.an * K, height: b.al * K })
+        pagina.drawImage(await imagen(el), { x: b.x * K, y: Y(b.y + b.al), width: b.an * K, height: b.al * K })
       }
-      for (const hijo of el.childNodes) {
+      // Lo que en pantalla va encima (la firma sobre su línea) se traza después.
+      const capa = (n: ChildNode) => (n instanceof HTMLElement ? Number(getComputedStyle(n).zIndex) || 0 : 0)
+      for (const hijo of [...el.childNodes].sort((a, b) => capa(a) - capa(b))) {
         if (hijo instanceof Text) await texto(hijo, el, e)
         else if (hijo instanceof HTMLElement) await recorrer(hijo)
       }

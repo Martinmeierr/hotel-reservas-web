@@ -4,7 +4,7 @@ import { rangoUtil } from '../lib/fechas.ts'
 import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
-  AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
+  AltaReserva, AltaSena, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
   ResultadoImportar, Sesion, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
 import { VACIABLES } from '../lib/comprobante.ts'
@@ -98,6 +98,26 @@ export const useComprobante = (id: number) =>
     staleTime: 0,
   })
 
+/**
+ * La firma impresa del hotel, que no viaja con la web: la da la API con sesión. Se pide una vez por sesión, y se
+ * entrega recién cuando la imagen abre.
+ */
+export const useFirma = () =>
+  useQuery({
+    queryKey: ['firma'],
+    queryFn: async ({ signal }) => {
+      const { imagen } = await pedir<{ imagen: string }>('GET', '/api/firma', { signal })
+      if (!imagen?.startsWith('data:image/png;base64,')) throw new Error('La firma llegó mal.')
+      const i = new Image()
+      i.src = imagen
+      await i.decode?.()
+      return imagen
+    },
+    staleTime: 'static',
+    gcTime: Infinity,
+    retry: false,
+  })
+
 export const useHistorial = (id: number, abierto: boolean) =>
   useQuery({ queryKey: ['historial', id], queryFn: ({ signal }) => pedir<{ cambios: Cambio[] }>('GET', `/api/reservas/${id}/historial`, { signal }), enabled: abierto })
 
@@ -134,7 +154,8 @@ function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryCl
     // Primero se corta lo que está en camino: una consulta que todavía no trajo nada no se vuelve
     // a pedir al invalidarla, y su respuesta, anterior al cambio, lo taparía.
     onSettled: () => {
-      void cliente.cancelQueries().then(() => cliente.invalidateQueries())
+      // La firma no cambia con nada: cortarla la dejaría sin traer.
+      void cliente.cancelQueries({ predicate: (q) => q.queryKey[0] !== 'firma' }).then(() => cliente.invalidateQueries())
     },
   })
 }
@@ -163,6 +184,16 @@ async function cobrar(id: number, cobro: Cobro): Promise<ReservaDetalle> {
   }
 }
 export const usePago = (id: number) => useCambio((cobro: Cobro) => cobrar(id, cobro))
+export const useSena = (id: number) => useCambio((d: AltaSena) => pedir<ReservaDetalle>('PUT', `/api/reservas/${id}/sena`, { cuerpo: d }))
+/** Lo que hay guardado ahora, pedido aparte de las consultas: el refresco de un cambio no lo corta. */
+export function useTraerReserva(id: number) {
+  const cliente = useQueryClient()
+  return async () => {
+    const r = await pedir<ReservaDetalle>('GET', `/api/reservas/${id}`)
+    cliente.setQueryData(['reserva', id], r)
+    return r
+  }
+}
 export const useAnularPago = () => useCambio((id: number) => pedir<ReservaDetalle>('POST', `/api/pagos/${id}/anular`))
 export const useMarcarLimpieza = () =>
   useCambio((d: { habitacion: string; lista: boolean }) => pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`))

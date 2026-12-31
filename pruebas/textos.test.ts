@@ -24,7 +24,7 @@ describe('revisión antes de guardar', () => {
     ['año a medio escribir', { entrada: '0002-01-05' }, 'bad', /año/],
     ['consultando', { habitaciones: undefined }, 'info', /Controlando/],
     ['seña de más', { sena: 3001 }, 'bad', /seña no puede ser mayor/],
-    ['monto ilegible', { monto: null }, 'bad', /Revisá el monto/],
+    ['monto ilegible', { monto: null }, 'bad', /Revisá el precio total/],
     ['menos que lo cobrado', { sena: 0, pagado: 3001 }, 'bad', /Ya se cobraron/],
     ['sin controlar lugar', { habitaciones: null }, 'ok', /Habitación 4\. 3 noches/],
   ])('%s', (_, cambio, tono, texto) => {

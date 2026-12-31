@@ -32,7 +32,7 @@ describe('desayuno y estacionamiento', () => {
     await screen.findByText(/habitaciones libres/)
     await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'Ana Prueba')
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     const [d, e] = [dialogo().getByLabelText('Desayuno'), dialogo().getByLabelText('Estacionamiento')]
     for (const x of [d, e]) expect(x).toHaveTextContent('Sin cargar')
     expect(await opciones(t, d)).toEqual(['Sin cargar', 'Sí', 'No'])

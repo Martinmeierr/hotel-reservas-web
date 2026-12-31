@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import logo from '../estilos/logo.webp'
-import { HOTEL, letraHabitacion, type Comprobante, type Renglon } from '../lib/comprobante.ts'
+import { HOTEL, type Comprobante, type Renglon } from '../lib/comprobante.ts'
 
 /* Medidas y colores: docs/comprobante.pdf del repo de la API. En píxeles, como la especificación: 794 × 374 = 210 × 99 mm. */
 export const ANCHO = 794
@@ -13,29 +13,23 @@ const Importe = ({ k, r, clase = '', importe = '' }: { k: ReactNode; r: Renglon;
   <div className="cmp-row">{k}<span className={`v ${clase}`}>{r.texto}</span><span className={`v is-amount ${importe}`}>{r.importe}</span></div>
 )
 
-export function HojaComprobante({ c }: { c: Comprobante }) {
+/** `firma`: la imagen que da la API. Sin ella queda la línea, para firmar a mano. */
+export function HojaComprobante({ c, firma }: { c: Comprobante; firma: string | undefined }) {
   // Una nota por columna: abajo de las filas hay lugar para un solo renglón.
   const [izquierda, derecha] = c.aclaracion ? [c.sinContar, c.aclaracion] : ['', c.sinContar]
-  const { tamano, renglones } = letraHabitacion(c.habitacion)
   return (
-    <article className="cmp" aria-label={`Comprobante ${c.numero}`}>
+    <article className="cmp" aria-label={`Comprobante del ${c.entrada} al ${c.salida}`}>
       <header className="cmp-head">
         <img className="cmp-logo" src={logo} alt={HOTEL.nombre} width={52} height={52} />
-        <div className="cmp-id"><h3>{HOTEL.nombre}</h3><span>{`${HOTEL.localidad} · Comprobante de reserva N° ${c.numero}`}</span></div>
-        <div className="cmp-boxes">
-          <div className="cmp-box is-hab"><small>HAB. N°</small>{renglones.map((t) => <b key={t} style={{ fontSize: tamano }}>{t}</b>)}</div>
-          <div className="cmp-box"><small>PAX</small><b className={c.pax ? undefined : 'is-empty'}>{c.pax}</b></div>
-        </div>
+        <div className="cmp-id"><h3>{HOTEL.nombre}</h3><span>{`${HOTEL.localidad} · Comprobante de reserva`}</span></div>
       </header>
       <div className="cmp-rule" />
       <div className="cmp-body">
         <section className="cmp-col">
           <Dato k="Nombre" v={c.nombre} />
           <Dato k="Apellido" v={c.apellido} />
-          <Dato k="Fecha de nacimiento" v={c.nacimiento} />
           <Dato k="Pasaporte / DNI" v={c.documento} />
           <Dato k="Tel. celular" v={c.telefono} />
-          <Dato k="Coche patente N°" v={c.patente} />
           {izquierda && <span className="cmp-nota">{izquierda}</span>}
         </section>
         <section className="cmp-col is-stay">
@@ -49,10 +43,14 @@ export function HojaComprobante({ c }: { c: Comprobante }) {
         </section>
       </div>
       <div className="cmp-sign">
-        <div className="line"><span>FIRMA</span><i /></div>
+        <div className="cmp-firma">
+          {firma && <img src={firma} alt="Firma" />}
+          <i />
+          <span>{`${HOTEL.nombre} · Recepción`}</span>
+        </div>
         <div className="cmp-total"><small>TOTAL</small><b>{c.total}</b>{c.pagado && <small>PAGADO</small>}</div>
       </div>
-      <footer className="cmp-foot"><span>{HOTEL.pie}</span><span>Documento no válido como factura</span></footer>
+      <footer className="cmp-foot"><span>{HOTEL.pie}</span><span>{`Emitido el ${c.emitido}`}</span></footer>
       {c.cancelada && <strong className="cmp-sello">CANCELADA</strong>}
     </article>
   )

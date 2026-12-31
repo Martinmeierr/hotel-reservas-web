@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { ErrorApi, mensajeDe } from '../api/cliente.ts'
 import { useAccion, useAnularPago, useHistorial, usePago, useReserva, type Accion } from '../api/consultas.ts'
 import { olvidarCobro, useCobroPendiente, type Cobro } from '../api/cobrosPendientes.ts'
@@ -9,13 +9,14 @@ import { Dialogo } from '../componentes/Dialogo.tsx'
 import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
-import { sumar, vigentes } from '../lib/comprobante.ts'
+import { numeroComprobante, sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
-import { leerPesos, miles, pesos } from '../lib/plata.ts'
+import { leerImporte, miles, pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
 import { MEDIOS, nombreCompleto, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { CambioHabitacion } from './CambioHabitacion.tsx'
+import { comoSeSeno, EditarSena } from './EditarSena.tsx'
 
 const textoError = (e: unknown) => (e instanceof ErrorApi && e.choque ? textoChoque(e.choque) : mensajeDe(e))
 /** Minimizada, el error del pie no se ve: se avisa además abajo. */
@@ -42,7 +43,8 @@ function Grupo({ r, ver }: { r: ReservaDetalle; ver: (id: number) => void }) {
   )
 }
 
-function Ficha({ r }: { r: ReservaDetalle }) {
+function Ficha({ r, editandoSena, editarSena, boton }: { r: ReservaDetalle; editandoSena: boolean; editarSena: () => void; boton: Ref<HTMLButtonElement> }) {
+  const sena = comoSeSeno(r)
   const horarios = [r.hora_entrada && `entra ${r.hora_entrada}`, r.hora_salida && `sale ${r.hora_salida}`].filter(Boolean).join(' · ')
   return (
     <dl className="dl">
@@ -61,9 +63,15 @@ function Ficha({ r }: { r: ReservaDetalle }) {
       <dt>Estacionamiento</dt><dd>{nombreEstacionamiento(r.estacionamiento) || SIN_CARGAR}</dd>
       {r.patente && <><dt>Patente</dt><dd>{r.patente}</dd></>}
       <dt>Monto</dt><dd>{pesos(r.monto)}</dd>
-      <dt>Seña</dt><dd>{pesos(r.sena)}</dd>
+      <dt>Seña</dt>
+      <dd className="dl-sena">
+        {pesos(r.sena)}
+        {sena && <small>{sena}</small>}
+        {!editandoSena && <button ref={boton} type="button" className="enlace" onClick={editarSena}>{r.sena ? 'Editar seña' : 'Cargar seña'}</button>}
+      </dd>
       <dt>Pagado</dt><dd>{pesos(r.pagado)}</dd>
       <dt>Saldo</dt><dd className={r.saldo > 0 ? 'saldo' : ''}>{pesos(r.saldo)}</dd>
+      <dt>Comprobante</dt><dd>N° {numeroComprobante(r.comprobante)}</dd>
       {r.origen && <><dt>Llegó por</dt><dd>{nombreOrigen(r.origen)}</dd></>}
       {r.codigo_externo && <><dt>Código externo</dt><dd>{r.codigo_externo}</dd></>}
       {r.notas && <><dt>Notas</dt><dd>{r.notas}</dd></>}
@@ -80,7 +88,8 @@ function FilaPago({ p }: { p: Pago }) {
       <td>{nombreMedio(p.medio)} {p.es_sena && <Pastilla tono="muted">Seña</Pastilla>}</td>
       <td className="n imp">{pesos(p.importe)}</td>
       <td className="n">
-        {p.anulado ? 'Anulado' : (
+        {/* La seña se quita con «Editar seña» en 0: anularla desde acá borraría lo que otra persona acaba de corregir. */}
+        {p.anulado ? 'Anulado' : !p.es_sena && (
           <BotonConfirmar
             className="btn sm warn" confirmar="¿Anular? Tocá de nuevo" disabled={anular.isPending}
             alConfirmar={() => anular.mutate(p.id, { onSuccess: () => avisar(`Pago anulado: ${pesos(p.importe)}`), onError: (e) => avisar(mensajeDe(e)) })}
@@ -98,7 +107,7 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
   const [escrito, setTexto] = useState<string | null>(null)
   const texto = escrito ?? miles(r.saldo)
   const [medio, setMedio] = useState<Medio>('efectivo')
-  const importe = leerPesos(texto)
+  const importe = leerImporte(texto)
   const problema = importe === null || importe <= 0 ? 'Ingresá un importe en pesos enteros.' : importe > r.saldo ? `El pago no puede superar el saldo (${pesos(r.saldo)}).` : ''
 
   useSinGuardar(texto !== miles(r.saldo) || medio !== 'efectivo')
@@ -202,6 +211,14 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   const accion = useAccion(r.id)
   useOcupado(accion.isPending)
   const { antesDe } = useVentana()
+  const [editandoSena, setEditandoSena] = useState(false)
+  const botonSena = useRef<HTMLButtonElement>(null)
+  /** Al cerrar el editor, el foco vuelve al botón que lo abrió. */
+  const editaba = useRef(false)
+  useEffect(() => {
+    if (editaba.current && !editandoSena) botonSena.current?.focus()
+    editaba.current = editandoSena
+  }, [editandoSena])
   const hacer = (a: Accion) => accion.mutate(a, { onSuccess: (n) => avisar(HECHO[a](n, r)), onError: avisarSiNoSeVe })
   const ocupado = accion.isPending
   const reservada = r.estado === 'reservada'
@@ -213,7 +230,8 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   return (
     <>
       <div className="mdl-b">
-        <Ficha r={r} />
+        <Ficha r={r} editandoSena={editandoSena} editarSena={() => setEditandoSena(true)} boton={botonSena} />
+        {editandoSena && <EditarSena r={r} fecha={fecha} alTerminar={() => setEditandoSena(false)} />}
         {r.grupo_reservas.length > 1 && <Grupo r={r} ver={(id) => antesDe(() => ver(id))} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
           <div className={r.entrada > fecha ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>

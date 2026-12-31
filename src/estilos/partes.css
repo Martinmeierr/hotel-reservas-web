@@ -146,7 +146,7 @@ td .pill + .pill { margin-left: 4px; }
 /* Escondida pero entera: nada se desmonta ni pierde el desplazamiento. */
 .mdl.minimizada > .mdl-caja { visibility: hidden; }
 .mdl-h { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px 20px 12px 24px; cursor: move; touch-action: none; user-select: none; }
-.mdl-h h2 { flex: 1; min-width: 0; font-size: 22px; }
+.mdl-h h2 { flex: 1; min-width: 0; font-size: 22px; overflow-wrap: anywhere; }
 .mdl-agarre { display: grid; color: var(--muted); }
 .mdl-acciones { display: flex; gap: 6px; }
 .mdl-ib { width: 34px; height: 34px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: var(--side); cursor: pointer; }
@@ -271,6 +271,12 @@ td .pill + .pill { margin-left: 4px; }
 @container (min-width: 560px) { .dl { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
 .dl dt { color: var(--muted); font-size: 13.5px; }
 .dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.dl-sena small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.dl-sena .enlace { display: block; padding: 2px 0; font-size: 13px; }
+.sena { display: flex; flex-direction: column; gap: 10px; background: var(--side); border-radius: 14px; padding: 12px 14px; }
+.sena h3 { padding-bottom: 6px; }
+.sena input, .sena .selector, .sena .btn:not(.pri) { background-color: var(--panel); }
+.sena .botones { justify-content: flex-end; }
 .pay { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .pay .f { flex: 1 1 140px; }
 .pay .f.corto { flex: 0 1 84px; }

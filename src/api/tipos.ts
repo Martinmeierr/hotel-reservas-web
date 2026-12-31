@@ -48,6 +48,9 @@ export interface Reserva {
 
 export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean }
 
+/** La seña que tiene que quedar. `anterior`: la que veía quien la corrige. Con `importe` 0 no van `medio` ni `fecha`. */
+export interface AltaSena { importe: number; medio?: Medio; fecha?: string; anterior: number }
+
 export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'designacion' | 'monto' | 'sena' | 'pagado' | 'saldo'>
 
 export interface ReservaDetalle extends Reserva {

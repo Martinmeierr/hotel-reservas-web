@@ -94,7 +94,7 @@ describe('alta de reserva', () => {
     await screen.findByText(/habitaciones libres/)
   }
 
-  it('usa el hoy de la API y sugiere el monto por tarifa hasta que se lo toca', async () => {
+  it('usa el hoy de la API y no propone ningún precio, haya o no tarifa', async () => {
     const t = montar()
     t.llamar('POST', '/api/tipos', { nombre: 'Doble' })
     t.llamar('PATCH', '/api/habitaciones/7', { tarifa_base: 48000, tipo: 'Doble' })
@@ -102,14 +102,8 @@ describe('alta de reserva', () => {
     const d = dialogo()
     expect(d.getByLabelText('Entrada')).toHaveValue(HOY)
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('7'))
-    expect(d.getByLabelText('Monto total ($)')).toHaveValue('48.000')
-    await t.usuario.clear(d.getByLabelText('Salida'))
-    await t.usuario.type(d.getByLabelText('Salida'), '2027-01-13')
-    await waitFor(() => expect(d.getByLabelText('Monto total ($)')).toHaveValue('144.000'))
-    await t.usuario.clear(d.getByLabelText('Monto total ($)'))
-    await t.usuario.type(d.getByLabelText('Monto total ($)'), '100.000')
-    await elegir(t.usuario, d.getByLabelText('Habitación'), hab('8'))
-    expect(d.getByLabelText('Monto total ($)')).toHaveValue('100.000')
+    expect(d.getByLabelText('Precio total de la estadía ($)')).toHaveValue('')
+    expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()
   })
 
   it('las ocupadas no se pueden elegir y dicen por quién', async () => {
@@ -128,7 +122,7 @@ describe('alta de reserva', () => {
     const d = dialogo()
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('4'))
     await t.usuario.type(d.getByLabelText('Nombre'), 'Ana Prueba')
-    await t.usuario.type(d.getByLabelText('Monto total ($)'), '90000')
+    await t.usuario.type(d.getByLabelText('Precio total de la estadía ($)'), '90000')
     await t.usuario.type(d.getByLabelText('Seña recibida ($)'), '30000')
     await elegir(t.usuario, d.getByLabelText('Medio de la seña'), 'Transferencia')
     expect(await d.findByText(/Saldo a cobrar: \$\s60\.000/)).toBeVisible()
@@ -158,7 +152,7 @@ describe('alta de reserva', () => {
     const d = dialogo()
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('4'))
     await t.usuario.type(d.getByLabelText('Nombre'), 'Llega Tarde')
-    await t.usuario.type(d.getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(d.getByLabelText('Precio total de la estadía ($)'), '1000')
     await t.usuario.type(d.getByLabelText('Notas'), 'cama extra')
     // Otra persona reserva la misma habitación mientras tanto.
     t.reservar({ nombre: 'Se Adelantó' })
@@ -176,7 +170,7 @@ describe('alta de reserva', () => {
     const t = montar()
     await abrirAlta(t)
     await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
     expect(dialogo().getByText('Falta el nombre.')).toBeVisible()
     expect(dialogo().getByLabelText('Nombre')).toHaveFocus()

@@ -44,7 +44,7 @@ async function cargarAlta(t: T) {
   await abrirAlta(t)
   await elegir(t.usuario, ventana().getByLabelText('Habitación'), hab('4'))
   await t.usuario.type(ventana().getByLabelText('Nombre'), 'Ana Prueba')
-  await t.usuario.type(ventana().getByLabelText('Monto total ($)'), '50000')
+  await t.usuario.type(ventana().getByLabelText('Precio total de la estadía ($)'), '50000')
 }
 async function abrirDetalle(t: T) {
   t.abrir()
@@ -169,7 +169,8 @@ describe('el detalle con un cambio en camino', () => {
 
   it('anular un pago: tampoco', async () => {
     const t = montar()
-    t.reservar({ sena: 1000, medio_sena: 'efectivo' })
+    const { id } = t.reservar({})
+    t.llamar('POST', `/api/reservas/${id}/pagos`, { importe: 1000, medio: 'efectivo' })
     await abrirDetalle(t)
     const soltar = colgar(t, /\/anular$/)
     await t.usuario.click(boton('Anular'))

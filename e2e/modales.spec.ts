@@ -92,7 +92,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
       await elegir(habitacionAlta(page), hab('1'))
       await dialogo(page).getByLabel('Nombre', { exact: true }).fill('Carlos')
       await dialogo(page).getByLabel('Apellido').fill('Gómez')
-      await dialogo(page).getByLabel('Monto total ($)').fill('65000')
+      await dialogo(page).getByLabel('Precio total de la estadía ($)').fill('65000')
       await dialogo(page).getByLabel('Seña recibida ($)').fill('20000')
       await expect(dialogo(page).getByRole('status').filter({ hasText: 'Habitación 1 libre' })).toContainText(/1 noche.*Saldo a cobrar: \$\s45\.000/)
 
@@ -201,7 +201,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
       await muestra(page, `cambio-${pantalla}`)
       await d.getByRole('button', { name: 'Volver' }).click()
 
-      await d.getByRole('button', { name: 'Editar' }).click()
+      await d.getByRole('button', { name: 'Editar', exact: true }).click()
       await expect(d.locator('details')).not.toHaveAttribute('open')
       expect(await columnas(d.locator('.mdl-grp > .mdl-g').first())).toBe(esperadas)
       await entra(page, 'Editar reserva', [d.getByRole('button', { name: 'Guardar reserva' })])
@@ -386,7 +386,7 @@ for (const tema of ['light', 'dark'] as const) {
     await d.getByRole('button', { name: 'Cambiar de habitación' }).click()
     await revisar('cambio')
     await d.getByRole('button', { name: 'Volver' }).click()
-    await d.getByRole('button', { name: 'Editar' }).click()
+    await d.getByRole('button', { name: 'Editar', exact: true }).click()
     await revisar('edicion')
     await cerrar()
     await cerrar()

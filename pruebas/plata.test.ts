@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { leerPesos, miles, pesos, TOPE } from '../src/lib/plata.ts'
+import { leerImporte, leerPesos, miles, pesos, TOPE } from '../src/lib/plata.ts'
 
 describe('plata', () => {
   it('lee importes escritos a mano', () => {
@@ -15,5 +15,12 @@ describe('plata', () => {
       expect(leerPesos(pesos(n))).toBe(n)
       expect(leerPesos(String(n))).toBe(n)
     }), { numRuns: 500 })
+  })
+})
+
+describe('leerImporte', () => {
+  it('en los campos no entra ningún decimal, tampoco «,00» pegado', () => {
+    for (const t of ['48.000,00', '48000,0', '$ 48.000,50', '48000.00', '100.5', '1,5']) expect(leerImporte(t), t).toBeNull()
+    for (const [t, n] of [['48000', 48000], ['$ 48.000', 48000], [' 0 ', 0]] as const) expect(leerImporte(t), t).toBe(n)
   })
 })

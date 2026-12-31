@@ -36,10 +36,10 @@ describe('monto', () => {
   it('vacío no se puede guardar; 0 escrito sí, con aviso', async () => {
     const t = montar()
     await abrirAlta(t)
-    expect(dialogo().getByText(/Falta el monto/)).toBeVisible()
+    expect(dialogo().getByText(/Falta el precio total/)).toBeVisible()
     expect(guardar()).toBeDisabled()
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '0')
-    expect(dialogo().getByText(/el monto es \$\s0/i)).toBeVisible()
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '0')
+    expect(dialogo().getByText(/el precio es \$\s0/i)).toBeVisible()
     await t.usuario.click(guardar())
     await cerrarComprobante(t)
     expect(t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo).toMatchObject({ monto: 0 })
@@ -49,8 +49,8 @@ describe('monto', () => {
     t.reservar({})
     await abrirDetalle(t)
     await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
-    await t.usuario.clear(await dialogo().findByLabelText('Monto total ($)'))
-    expect(dialogo().getByText(/Falta el monto/)).toBeVisible()
+    await t.usuario.clear(await dialogo().findByLabelText('Precio total de la estadía ($)'))
+    expect(dialogo().getByText(/Falta el precio total/)).toBeVisible()
     expect(guardar()).toBeDisabled()
   })
 })
@@ -59,7 +59,7 @@ describe('alta con resultado incierto', () => {
   it.each([[0], [500]])('estado %s: no afirma que no se guardó', async (estado) => {
     const t = montar()
     await abrirAlta(t)
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     t.control.interceptar = (m, r) => {
       if (m !== 'POST' || r !== '/api/reservas') return undefined
       if (estado === 0) throw new TypeError('Failed to fetch')
@@ -72,7 +72,7 @@ describe('alta con resultado incierto', () => {
   it('se guardó pero la respuesta se perdió: al reintentar avisa que puede ser ésa misma', async () => {
     const t = montar()
     await abrirAlta(t)
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     // La disponibilidad queda vieja: así el reintento llega a la API y vuelve con 409.
     const vieja = t.llamar('GET', `/api/disponibilidad?entrada=${HOY}&salida=2027-01-11`)
     let lista: unknown = vieja
@@ -99,7 +99,7 @@ describe('alta con resultado incierto', () => {
   it('un 409 sin intento dudoso previo no lo insinúa', async () => {
     const t = montar()
     await abrirAlta(t)
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     const h = dialogo().getByLabelText('Habitación').textContent.split(' · ')[0]
     expect(h).toBe('4')
     t.reservar({ habitacion: h, nombre: 'Se Adelantó' })
@@ -112,7 +112,7 @@ describe('un diálogo no se cierra mientras guarda', () => {
   it('alta', async () => {
     const t = montar()
     await abrirAlta(t)
-    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '1000')
     const soltar = colgar(t, 'POST', '/api/reservas')
     await t.usuario.click(guardar())
     expect(dialogo().getByRole('button', { name: 'Cerrar' })).toBeDisabled()
@@ -171,7 +171,7 @@ it('alojado: no deja tocar lo que la API rechaza', async () => {
   await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
   await dialogo().findByLabelText('Entrada')
   for (const c of ['Entrada', /^Habitación/, 'Por dónde llegó', 'Código externo']) expect(dialogo().getByLabelText(c), String(c)).toBeDisabled()
-  for (const c of ['Salida', 'Nombre', 'Apellido', 'Teléfono', 'Documento', 'Monto total ($)', 'Notas']) expect(dialogo().getByLabelText(c), c).toBeEnabled()
+  for (const c of ['Salida', 'Nombre', 'Apellido', 'Teléfono', 'Documento', 'Precio total de la estadía ($)', 'Notas']) expect(dialogo().getByLabelText(c), c).toBeEnabled()
 })
 
 it('cambio de habitación desde el primer día: no dice que sigue en la anterior', async () => {

@@ -10,7 +10,7 @@ import { Selector } from '../componentes/Selector.tsx'
 import { vigentes } from '../lib/comprobante.ts'
 import { corta, diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
 import { ayudaPax, completarPax, EJEMPLO_PAX, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../lib/pax.ts'
-import { leerPesos, miles } from '../lib/plata.ts'
+import { leerImporte, miles, pesos } from '../lib/plata.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { ESTACIONAMIENTOS, MEDIOS, ORIGENES, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion, revisar, type Resultado } from './validarReserva.ts'
@@ -75,7 +75,7 @@ function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, fecha: st
 }
 
 /** Una seña vacía vale 0; una que no se entiende, null. */
-const importe = (t: string) => (t.trim() === '' ? 0 : leerPesos(t))
+const importe = (t: string) => (t.trim() === '' ? 0 : leerImporte(t))
 
 const PUEDE_SER_ESA = 'Puede ser la reserva que acabás de cargar: revisá Reservas antes de elegir otra habitación.'
 
@@ -144,8 +144,10 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       setInicial({ ...inicial, entrada: hoy, salida: sumarDias(hoy, 1) })
     }
   }
-  /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
-  const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
+  /** El precio total de la estadía: se escribe a mano y nunca se calcula. */
+  const [monto, setMonto] = useState(r ? miles(r.monto) : '')
+  /** Para cuántas noches se escribió o se confirmó ese total; 0, todavía ninguna. */
+  const [nochesDelTotal, setNochesDelTotal] = useState(r ? diasEntre(r.entrada, r.salida) : 0)
   const [error, setError] = useState<Resultado | null>(null)
   /** Un guardado sin respuesta: el aviso queda hasta que otro la tenga, cambie lo que cambie el formulario. */
   const [duda, setDuda] = useState<Resultado | null>(null)
@@ -180,15 +182,17 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   /** La elegida que no vino en la consulta se sigue viendo como elegida. */
   const suelta = (n: string) => (n && !opciones.some((h) => h.numero === n) ? [{ valor: n, texto: n }] : [])
   const noLibre = (n: string) => controla && habitaciones?.some((h) => h.numero === n && !h.libre)
-  const tarifas = todas.map((n) => opciones.find((h) => h.numero === n)?.tarifa_base ?? null)
   const noches = rangoUtil(d.entrada, d.salida) ? diasEntre(d.entrada, d.salida) : 0
-  const sugerido = noches > 0 && tarifas.every((t) => t !== null) ? tarifas.reduce((s, t) => s + t, 0) * noches : null
-  const montoTexto = monto ?? (sugerido === null ? '' : miles(sugerido))
+  const total = leerImporte(monto)
+  const otrasNoches = noches > 0 && nochesDelTotal > 0 && noches !== nochesDelTotal && total !== null
+  const cambioDeNoches = otrasNoches ? `Cambiaron las noches: de ${nochesDelTotal} a ${noches}.` : ''
+  // Al editar, con el total sin tocar, hay que confirmarlo antes de guardar. En el alta alcanza con avisar.
+  const faltaConfirmar = Boolean(r) && otrasNoches && monto === miles(r?.monto ?? 0)
 
   const revision: Resultado = disponibilidad.isError && controla && !habitaciones
     ? { tono: 'bad', fuerte: 'No se pudo controlar la disponibilidad.', resto: mensajeDe(disponibilidad.error) }
     : revisar({
-        entrada: d.entrada, salida: d.salida, salidaMinima: alojado && d.salida !== r.salida ? fecha : undefined, habitacion: d.habitacion, otras: d.otras, monto: montoTexto.trim() === '' ? undefined : leerPesos(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
+        entrada: d.entrada, salida: d.salida, salidaMinima: alojado && d.salida !== r.salida ? fecha : undefined, habitacion: d.habitacion, otras: d.otras, monto: monto.trim() === '' ? undefined : total, sena: importe(d.sena), pagado: r?.pagado ?? 0,
         habitaciones: controla ? habitaciones : null,
       })
   const ocupadaPorEsa = opciones.some((h) => !h.libre && h.choque && h.choque.reserva_id !== null && todas.includes(h.numero) && dudosas.includes(h.numero))
@@ -231,7 +235,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   }
 
   const comparable = (b: Borrador) => JSON.stringify({ ...b, pax: b.pax.texto })
-  const sinGuardar = duda !== null || comparable(d) !== comparable(inicial) || (monto !== null && monto !== (r ? miles(r.monto) : sugerido === null ? '' : miles(sugerido)))
+  const sinGuardar = duda !== null || comparable(d) !== comparable(inicial) || monto !== (r ? miles(r.monto) : '')
   const resumen = [duda?.fuerte ?? error?.fuerte, todas.some(Boolean) && `Hab. ${todas.filter(Boolean).join(', ')}`, esFecha(d.entrada) && esFecha(d.salida) && `${corta(d.entrada)} al ${corta(d.salida)}`, [d.nombre, d.apellido].join(' ').trim()].filter(Boolean).join(' · ')
 
   const designar = (i: number) => {
@@ -286,7 +290,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     const laCuenta = d.pax.modo === 'solo' && (r.pax_calculado || r.pax === null || (designacion !== null && cuenta.total !== null))
     const nuevo = {
       nombre: d.nombre.trim(), apellido: d.apellido.trim(), patente: d.patente.trim().toUpperCase(), telefono: d.telefono.trim(), documento: d.documento.trim(), codigo_externo: d.codigo_externo.trim(), notas: d.notas.trim(),
-      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }), ...opcionales,
+      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: total ?? r.monto, ...(d.origen && { origen: d.origen }), ...opcionales,
     }
     return {
       ...Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle])),
@@ -299,7 +303,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
 
   async function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (enviando.current || revision.tono !== 'ok') return
+    if (enviando.current || revision.tono !== 'ok' || faltaConfirmar) return
     if (!d.nombre.trim()) {
       setError({ tono: 'bad', fuerte: 'Falta el nombre.', resto: '' })
       nombre.current?.focus()
@@ -327,7 +331,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       } else {
         const sena = importe(d.sena) ?? 0
         const cuerpo: AltaReserva = {
-          ...(d.otras.length ? { habitaciones: todas } : { habitacion: d.habitacion }), nombre: d.nombre.trim(), entrada: d.entrada, salida: d.salida, monto: leerPesos(montoTexto) ?? 0,
+          ...(d.otras.length ? { habitaciones: todas } : { habitacion: d.habitacion }), nombre: d.nombre.trim(), entrada: d.entrada, salida: d.salida, monto: total ?? 0,
           ...(d.apellido.trim() && { apellido: d.apellido.trim() }),
           ...(d.patente.trim() && { patente: d.patente.trim() }),
           ...(d.telefono.trim() && { telefono: d.telefono.trim() }),
@@ -442,11 +446,11 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               {(id) => <input id={id} disabled={alojado || cerrada} autoComplete="off" maxLength={60} placeholder="Opcional" value={d.codigo_externo} onChange={(e) => poner({ codigo_externo: e.target.value })} />}
             </Campo>
           </GrupoCampos>
-          <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El monto y la seña son el total de las {todas.length} habitaciones.</p>}>
-            <CampoPesos etiqueta="Monto total ($)" disabled={cerrada} valor={montoTexto} alCambiar={(v) => { setError(null); setMonto(v) }} />
+          <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.</p>}>
+            <CampoPesos clase="is-2" etiqueta="Precio total de la estadía ($)" disabled={cerrada} valor={monto} alCambiar={(v) => { setError(null); setMonto(v); setNochesDelTotal(noches) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}
             {!r && (
-              <Campo clase="is-2" etiqueta="Medio de la seña">
+              <Campo etiqueta="Medio de la seña">
                 {(id) => (
                   <Selector id={id} disabled={!importe(d.sena)} valor={d.medio} alCambiar={(v) => poner({ medio: v as Medio })} opciones={MEDIOS.map(([valor, texto]) => ({ valor, texto }))} />
                 )}
@@ -503,9 +507,15 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           <div className={`mdl-sum ${mensaje.tono}`} role="status">
             {duda && <div className="bad duda"><b>{duda.fuerte}</b> {duda.resto}</div>}
             <b>{mensaje.fuerte}</b> {mensaje.resto}
+            {cambioDeNoches && total !== null && (
+              <div className="info">
+                <b>{cambioDeNoches}</b> El total sigue en {pesos(total)}.{' '}
+                {faltaConfirmar && <button type="button" className="btn sm" onClick={() => setNochesDelTotal(noches)}>Confirmar ese total</button>}
+              </div>
+            )}
           </div>
           <BotonCancelar disabled={guardando} />
-          <button className="cta" disabled={guardando || revision.tono !== 'ok'}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
+          <button className="cta" disabled={guardando || revision.tono !== 'ok' || faltaConfirmar}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
         </div>
       </form>
     </Dialogo>

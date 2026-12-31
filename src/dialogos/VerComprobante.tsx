@@ -1,28 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { mensajeDe } from '../api/cliente.ts'
-import { useComprobante } from '../api/consultas.ts'
+import { useComprobante, useFirma } from '../api/consultas.ts'
 import { ANCHO, HojaComprobante } from '../componentes/HojaComprobante.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { useVentana } from '../componentes/ventana.ts'
 import { Campo, Datos, variables } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { cargar } from '../lib/cargar.ts'
-import { comprobantes, numeroComprobante, type Comprobante } from '../lib/comprobante.ts'
+import { comprobantes, type Comprobante } from '../lib/comprobante.ts'
 import { descargar } from '../lib/descargar.ts'
 import { avisoImpresion, elegirPapel, usePapel, type Papel } from '../lib/preferencias.ts'
 
 const PAPELES: [Papel, string][] = [['cortado', 'Ya cortado, 210 × 99 mm'], ['a4', 'Hoja A4 (sale arriba, para cortar)']]
 const LETRAS = ['700 21px "Libre Baskerville"', '400 12px "Source Sans 3"', '600 13px "Source Sans 3"', '700 12px "Source Sans 3"']
 
-/** Sin esto sale con la letra de reemplazo o sin logo. Si no llegan, a los pocos segundos se sigue igual. */
+/** Sin esto sale con la letra de reemplazo, sin logo o sin firma. Si no llegan, a los pocos segundos se sigue igual. */
 async function prepararHojas(raiz: HTMLElement) {
   if (!('fonts' in document)) return
   const texto = raiz.textContent
   const todo = Promise.all([
     ...LETRAS.map((l) => document.fonts.load(l, texto)),
     document.fonts.ready,
-    ...[...document.querySelectorAll<HTMLImageElement>('.cmp-logo')].map((i) => i.decode()),
+    ...[...document.querySelectorAll<HTMLImageElement>('.cmp img')].map((i) => i.decode()),
   ])
   await Promise.race([todo.catch(() => undefined), new Promise((r) => setTimeout(r, 5000))])
 }
@@ -54,23 +54,58 @@ function useEscala(ref: RefObject<HTMLElement | null>): number {
  * `pedido`: se tocó «Imprimir» o «Descargar». Con la ventana corrida o minimizada se está usando otra cosa, y lo que se
  * imprima desde ahí (la planilla) no es el comprobante.
  */
-function Vista({ hojas, vigente, pedido, papel, raiz }: { hojas: Comprobante[]; vigente: boolean; pedido: boolean; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
+function Vista({ hojas, firma, vigente, pedido, papel, raiz }: { hojas: Comprobante[]; firma: string | undefined; vigente: boolean; pedido: boolean; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
   const escala = useEscala(raiz)
   const { centrada } = useVentana()
   return (
     <>
       <div ref={raiz} className="cmp-vista" style={variables({ '--e': escala })}>
-        {hojas.map((c) => <div key={c.numero} className="cmp-marco"><HojaComprobante c={c} /></div>)}
+        {hojas.map((c) => <div key={`${c.entrada} ${c.salida}`} className="cmp-marco"><HojaComprobante c={c} firma={firma} /></div>)}
       </div>
       {/* Lo que sale por la impresora: aparte y suelto en el documento, para no arrastrar el diálogo ni la escala. */}
-      {vigente && (centrada || pedido) && createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
+      {vigente && (centrada || pedido) && createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={`${c.entrada} ${c.salida}`} c={c} firma={firma} />)}</div>, document.body)}
     </>
   )
 }
 
-export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => void }) {
+/**
+ * Mientras se imprime el comprobante la página lleva su nombre: «Guardar como PDF» lo propone para el archivo.
+ * Se devuelve al terminar, se haya impreso o cancelado. También vale para Ctrl+P.
+ */
+function useTituloAlImprimir(titulo: string, alTerminar: () => void) {
+  const anterior = useRef<string | null>(null)
+  const volver = useCallback(() => {
+    if (anterior.current !== null) document.title = anterior.current
+    anterior.current = null
+  }, [])
+  const poner = useCallback(() => {
+    if (anterior.current !== null || !titulo || !document.querySelector('.cmp-print')) return
+    anterior.current = document.title
+    document.title = titulo
+  }, [titulo])
+  useEffect(() => {
+    // No todos los navegadores frenan en `window.print`: se espera a que avisen que terminó.
+    const listo = () => {
+      volver()
+      alTerminar()
+    }
+    window.addEventListener('beforeprint', poner)
+    window.addEventListener('afterprint', listo)
+    return () => {
+      window.removeEventListener('beforeprint', poner)
+      window.removeEventListener('afterprint', listo)
+    }
+  }, [poner, volver, alTerminar])
+  useEffect(() => volver, [volver])
+  return { poner, volver }
+}
+
+export function VerComprobante({ id, fecha, alCerrar }: { id: number; fecha: string; alCerrar: () => void }) {
   const consulta = useComprobante(id)
-  const r = consulta.data?.grupo[0]
+  const firma = useFirma()
+  const hojasDe = (d: NonNullable<typeof consulta.data>) => comprobantes(d.grupo, id, fecha, d.vaciados)
+  const hojas = consulta.data ? hojasDe(consulta.data) : []
+  const titulo = hojas[0]?.titulo ?? ''
   const vigente = consulta.isSuccess && consulta.fetchStatus === 'idle'
   const papel = usePapel()
   const raiz = useRef<HTMLDivElement>(null)
@@ -78,13 +113,11 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   const [ocupado, setOcupado] = useState<'imprimir' | 'pdf' | null>(null)
   const [error, setError] = useState('')
   const [pedido, setPedido] = useState(false)
-  // No todos los navegadores frenan en `window.print`: la hoja se queda hasta que termina de imprimirse.
-  useEffect(() => {
-    const listo = () => setPedido(false)
-    window.addEventListener('afterprint', listo)
-    return () => window.removeEventListener('afterprint', listo)
-  }, [])
-  const listo = vigente && ocupado === null
+  const terminoDeImprimir = useCallback(() => setPedido(false), [])
+  const nombrar = useTituloAlImprimir(titulo, terminoDeImprimir)
+  // Hasta que la firma llega, o falla, no hay hoja que imprimir: saldría sin ella.
+  const completa = vigente && !firma.isPending
+  const listo = completa && ocupado === null
 
   /** `tarea` devuelve true si dejó una impresión en marcha: ahí la hoja se queda hasta que termine. */
   async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<boolean> | boolean) {
@@ -111,27 +144,34 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
     avisoImpresion.anotar()
     setAvisando(false)
     void hacer('imprimir', () => {
-      window.print()
+      nombrar.poner()
+      try {
+        window.print()
+      } catch (e) {
+        nombrar.volver()
+        throw e
+      }
       return true
     })
   }
-  const bajar = () => hacer('pdf', async (hojas) => {
-    if (!r) return false
+  const bajar = () => hacer('pdf', async (raizHojas) => {
     const { armarPdf } = await cargar(() => import('../lib/comprobantePdf.ts'))
     exigirVigente()
-    const numero = numeroComprobante(r.comprobante)
-    descargar(await armarPdf([...hojas.querySelectorAll<HTMLElement>('.cmp')], `Comprobante de reserva ${numero}`), `comprobante-${numero}.pdf`)
+    descargar(await armarPdf([...raizHojas.querySelectorAll<HTMLElement>('.cmp')], titulo), `${titulo}.pdf`)
     return false
   })
 
   return (
-    <Dialogo
-      tipo="comprobante" titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} tamano="l" alCerrar={alCerrar}
-      resumen={r ? `Hab. ${r.habitacion} · ${[r.nombre, r.apellido].join(' ').trim()}` : ''}
-    >
+    <Dialogo tipo="comprobante" titulo={titulo || 'Comprobante'} tamano="l" alCerrar={alCerrar} resumen={hojas[0] ? `${hojas[0].entrada} al ${hojas[0].salida}` : ''}>
       {/* Sin nada que enfocar adentro, para desplazarlo con el teclado tiene que poder enfocarse él. */}
       <div className="mdl-b" tabIndex={0} role="group" aria-label="Vista previa">
-        <Datos de={consulta}>{({ grupo, vaciados }) => <Vista hojas={comprobantes(grupo, id, vaciados)} vigente={vigente} pedido={pedido} papel={papel} raiz={raiz} />}</Datos>
+        {firma.isError && !firma.data && (
+          <div className="msg bad falla" role="alert">
+            <p><b>No se pudo traer la firma del hotel.</b> Si imprimís ahora, sale la línea en blanco para firmar a mano.</p>
+            <button type="button" className="btn sm" onClick={() => void firma.refetch()}>Reintentar</button>
+          </div>
+        )}
+        <Datos de={consulta}>{(d) => <Vista hojas={hojasDe(d)} firma={firma.data} vigente={completa} pedido={pedido} papel={papel} raiz={raiz} />}</Datos>
       </div>
       <div className="mdl-f cmp-acciones">
         <div className="mdl-sum info">
