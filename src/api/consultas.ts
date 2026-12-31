@@ -100,8 +100,10 @@ function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryCl
       if (typeof r === 'object' && r !== null && 'tramos' in r && 'id' in r) cliente.setQueryData(['reserva', r.id], r)
     },
     // También si falló: un 409 quiere decir que lo que se veía estaba viejo.
+    // Primero se corta lo que está en camino: una consulta que todavía no trajo nada no se vuelve
+    // a pedir al invalidarla, y su respuesta, anterior al cambio, lo taparía.
     onSettled: () => {
-      void cliente.invalidateQueries()
+      void cliente.cancelQueries().then(() => cliente.invalidateQueries())
     },
   })
 }

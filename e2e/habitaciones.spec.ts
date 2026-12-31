@@ -125,6 +125,26 @@ test('tipos: crear, renombrar y que se vea en la habitación, y borrar', async (
   expect((await api.tipos()).some((t) => t.nombre === nuevo)).toBe(false)
 })
 
+test('tipos: crear uno mientras la lista todavía se está cargando igual lo muestra', async ({ page, tipoUnico }) => {
+  let creado = false
+  await page.route('**/api/tipos', async (ruta) => {
+    if (ruta.request().method() === 'POST') creado = true
+    if (creado) return ruta.continue()
+    // La respuesta se arma antes del alta y llega después.
+    const vieja = await ruta.fetch()
+    await new Promise((listo) => setTimeout(listo, 1500))
+    await ruta.fulfill({ response: vieja }).catch(() => undefined)
+  })
+  const nombre = tipoUnico('Apurado')
+  await page.goto('/#/habitaciones')
+  await page.getByRole('button', { name: 'Tipos de habitación' }).click()
+  const d = dialogo(page)
+  await d.getByLabel('Tipo nuevo').fill(nombre)
+  await page.waitForTimeout(300)
+  await d.getByRole('button', { name: 'Agregar' }).click()
+  await expect(d.getByRole('listitem', { name: nombre, exact: true })).toBeVisible()
+})
+
 test('tipos: si se empezó a usar mientras tanto, borrar lo rechaza y dice dónde', async ({ page, api, tipoUnico, permitidos }) => {
   permitidos.push(/409/)
   await api.vaciar('137')
