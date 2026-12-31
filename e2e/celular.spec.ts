@@ -152,3 +152,31 @@ test('celular: los selectores abren el desplegable del teléfono, con el campo c
   await expect(campo).toHaveText(/Elegir habitación…/)
   if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-selectores.png` })
 })
+
+test('la planilla a pantalla completa en el celular: lo esencial, sin desplazar la página', async ({ page }) => {
+  await page.goto('/#/planilla?desde=2029-01-05&hasta=2029-02-15')
+  await expect(page.locator('.pl-row')).toHaveCount(45)
+  const boton = page.getByRole('button', { name: /^Pantalla completa/ })
+  const muestra = async (n: string) => { if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/${n}.png` }) }
+  await expect(boton).toBeVisible()
+  await muestra('normal-390')
+  await boton.tap()
+  await expect(boton).toHaveAttribute('aria-pressed', 'true')
+  await expect(boton).toBeInViewport({ ratio: 1 })
+  for (const oculto of ['.atajo', '.legend', '.rinfo']) await expect(page.locator(oculto).first(), oculto).toBeHidden()
+  for (const nombre of ['Desde', 'Hasta']) await expect(page.getByLabel(nombre, { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: '+ Nueva reserva' })).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([390, 844])
+  const m = page.getByRole('region', { name: /^Planilla del/ })
+  const v = await m.evaluate((e) => {
+    const [r, arriba] = [e.getBoundingClientRect(), e.querySelector('.pl-head')!.getBoundingClientRect().bottom]
+    const abajo = r.y + e.clientTop + e.clientHeight
+    return { habitaciones: [...e.querySelectorAll('.pl-row')].filter((x) => x.getBoundingClientRect().top >= arriba - 0.5 && x.getBoundingClientRect().bottom <= abajo + 0.5).length, dias: [...e.querySelectorAll('.pl-dias .c')].filter((x) => x.getBoundingClientRect().right <= r.x + e.clientLeft + e.clientWidth + 0.5).length }
+  })
+  console.log(`MEDIDA 390×844: completa ${v.habitaciones} hab × ${v.dias} días`)
+  expect(v.habitaciones).toBeGreaterThanOrEqual(18)
+  expect(v.dias).toBeGreaterThanOrEqual(9)
+  await muestra('completa-390')
+  await boton.tap()
+  await expect(boton).toHaveAttribute('aria-pressed', 'false')
+})
