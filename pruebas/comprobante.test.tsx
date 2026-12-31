@@ -42,7 +42,9 @@ describe('datos del comprobante', () => {
   })
   it('noches × precio sólo si da exacto', () => {
     expect(uno({ monto: 100_000, salida: '2026-12-29' }).precio).toEqual({ texto: '3 noches', importe: '$ 100.000' })
-    expect(uno({ monto: 1_250_000, salida: '2026-12-27' }).precio).toEqual({ texto: '1 noche × $ 1.250.000', importe: '$ 1.250.000' })
+    // Con siete cifras por noche no entra con margen en todos los sistemas.
+    expect(uno({ monto: 1_250_000, salida: '2026-12-27' }).precio).toEqual({ texto: '1 noche', importe: '$ 1.250.000' })
+    expect(uno({ monto: 3_552_000 }).precio.texto).toBe('4 noches × $ 888.000')
     // Ni si no entra en su renglón: cortado diría otra plata.
     expect(uno({ monto: 4_000_000 }).precio).toEqual({ texto: '4 noches', importe: '$ 4.000.000' })
   })

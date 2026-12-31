@@ -106,8 +106,9 @@ export function comprobantes(grupo: ReservaDetalle[], abierta: number, vaciados:
   const [monto, saldo] = [sumar(rs, 'monto'), sumar(rs, 'saldo')]
   const noches = diasEntre(r.entrada, r.salida)
   const porNoche = `${plural(noches, 'noche')} × ${pesos(monto / noches)}`
-  // Un precio cortado con puntos suspensivos se lee mal: si no entra, tampoco va.
-  const entra = porNoche.length + Math.max(0, pesos(monto).length - 11) <= 21
+  // Un precio cortado con puntos suspensivos se lee mal: si no entra con margen, tampoco va.
+  // El mismo texto ocupa más en Windows y Linux que en una Mac.
+  const entra = porNoche.length + Math.max(0, pesos(monto).length - 11) <= 20
   // Si salió antes, las noches son menos que las que se cobraron: dividir daría un precio que no fue.
   const terminada = rs.some((x) => x.estado === 'finalizada')
   const detalle = !mismasFechas ? plural(rs.length, 'habitación', 'habitaciones') : monto % noches === 0 && entra && !terminada ? porNoche : plural(noches, 'noche')

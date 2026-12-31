@@ -44,7 +44,8 @@ async function sacar(page: Page, muestra: string, textos: string[], { paginas = 
     expect.soft(p.paginas, ruta).toBe(paginas)
     expect.soft(Math.abs(p.ancho - mm(210)), `${ruta} ancho ${p.ancho}`).toBeLessThan(1.5)
     expect.soft(Math.abs(p.alto - mm(altoHoja)), `${ruta} alto ${p.alto}`).toBeLessThan(1.5)
-    for (const t of textos) expect.soft(p.texto, ruta).toContain(t)
+    // Según el sistema, el espaciado entre letras llega como espacios: «PAG AD O».
+    for (const t of textos) expect.soft(p.texto.replace(/\s/g, ''), ruta).toContain(t.replace(/\s/g, ''))
     for (const t of ['Tablero', 'Cerrar', 'Imprimir', 'Papel']) expect.soft(p.texto, ruta).not.toContain(t)
     expect.soft(p.fuentes.join('\n')).toMatch(/LibreBaskerville/)
     expect.soft(p.fuentes.join('\n')).toMatch(/SourceSans3/)
@@ -153,7 +154,26 @@ test('caso extremo: nombre de 40 letras, habitación 129 y $ 1.250.000', async (
   // Los importes entran enteros en su celda; el nombre se corta sin empujar nada.
   expect(await hoja(page).locator('.is-amount').evaluateAll((l) => l.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
   expect(await hoja(page).locator('.cmp-row').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().height))).size)).toBe(1)
-  await sacar(page, 'extremo', [numeroComprobante(r.comprobante), '129', '1 noche × $ 1.250.000', 'Saldo $ 0', 'PAGADO', 'Maximiliano Bartolomé', '87.654.321', 'Fernández de la Reguera'])
+  await sacar(page, 'extremo', [numeroComprobante(r.comprobante), '129', '1 noche $ 1.250.000', 'Saldo $ 0', 'PAGADO', 'Maximiliano Bartolomé', '87.654.321', 'Fernández de la Reguera'])
+  await api.accion(r.id, 'cancelar')
+})
+
+test('el precio por noche más largo que se muestra entra entero', async ({ page, api }) => {
+  await api.vaciar('130')
+  const nombre = nombreDe('Precio Largo')
+  const r = await api.reservar({ habitacion: '130', nombre, entrada: api.dia(80), salida: api.dia(84), monto: 3_552_000 })
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(hoja(page)).toContainText(/4 noches × \$\s888\.000/)
+  // Con lugar de sobra: cada sistema mide las letras un poco distinto.
+  const sobra = await hoja(page).locator('.v', { hasText: '4 noches' }).evaluate((e) => {
+    const texto = document.createRange()
+    texto.selectNodeContents(e)
+    const escala = e.getBoundingClientRect().width / (e as HTMLElement).offsetWidth
+    return e.clientWidth - 8 - texto.getBoundingClientRect().width / escala
+  })
+  expect(sobra).toBeGreaterThan(2)
+  await sacar(page, 'precio-largo', ['4 noches × $ 888.000', '$ 3.552.000'])
   await api.accion(r.id, 'cancelar')
 })
 
