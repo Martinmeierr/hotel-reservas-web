@@ -358,6 +358,26 @@ test.describe('en el celular, con el teclado abierto', () => {
     expect(c.y + c.height).toBeLessThanOrEqual(pie.y)
     await expect(guardar(page)).toBeInViewport({ ratio: 1 })
   })
+
+  test('si el mensaje del pie crece, no tapa el campo que se escribe', async ({ page, api }) => {
+    await page.setViewportSize({ width: 390, height: 420 })
+    await abrirAlta(page, api)
+    const campo = dialogo(page).getByLabel('Notas')
+    const pie = dialogo(page).locator('.mdl-f')
+    const libre = async () => { const [c, f] = [await caja(campo), await caja(pie)]; return f.y - c.y - c.height }
+    await expect(dialogo(page).getByRole('status').first()).not.toBeEmpty()
+    await campo.focus()
+    // Apoyado justo arriba del pie, que es donde lo taparía.
+    await campo.evaluate((e) => e.scrollIntoView({ block: 'end' }))
+    expect(await libre()).toBeGreaterThanOrEqual(0)
+    await pie.evaluate((e) => { e.style.paddingTop = '52px' })
+    await expect.poll(libre).toBeGreaterThanOrEqual(0)
+    // Si la persona se fue a mirar otra cosa, no la trae de vuelta.
+    await cuerpo(page).evaluate((e) => e.scrollTo(0, 0))
+    await pie.evaluate((e) => { e.style.paddingTop = '72px' })
+    await page.waitForTimeout(200)
+    expect(await cuerpo(page).evaluate((e) => e.scrollTop)).toBe(0)
+  })
 })
 
 for (const tema of ['light', 'dark'] as const) {
