@@ -46,6 +46,11 @@ const cajaModal = (p: Page) => dialogo(p).locator('.mdl-caja')
 const cuerpo = (p: Page) => dialogo(p).locator('.mdl-b')
 const resaltada = (p: Page) => lista(p).locator('[data-focus]')
 const caja = async (l: Locator) => (await l.boundingBox())!
+/** La lista se ubica un instante después de montarse, siempre antes de dibujarse: se mide con el cuadro ya en pantalla. */
+const cajaLista = async (p: Page) => {
+  await lista(p).evaluate(() => new Promise<void>((listo) => requestAnimationFrame(() => requestAnimationFrame(() => listo()))))
+  return caja(lista(p))
+}
 const estilo = (l: Locator, ...props: string[]) => l.evaluate((e, ps) => Object.fromEntries(ps.map((p) => [p, getComputedStyle(e).getPropertyValue(p)])), props)
 /** El color de una variable del tema, como lo devuelve el navegador. */
 const color = (p: Page, variable: string) => p.evaluate((v) => {
@@ -70,7 +75,7 @@ const contraste = (campo: Locator) => campo.evaluate((e) => {
 
 /** Entera a la vista y por encima de todo: en sus cuatro bordes lo que se toca es la lista. */
 async function sinRecorte(page: Page) {
-  const l = await caja(lista(page))
+  const l = await cajaLista(page)
   const vista = page.viewportSize()!
   expect(l.x).toBeGreaterThanOrEqual(0)
   expect(l.y).toBeGreaterThanOrEqual(0)
@@ -217,7 +222,7 @@ test.describe('medidas y estados', () => {
       // Abrirla no corre nada de lo que hay debajo.
       expect(await caja(dialogo(page).getByRole('button', { name: 'Guardar reserva' }))).toEqual(formulario)
       expect(await cuerpo(page).evaluate((e) => e.scrollTop)).toBe(scroll)
-      const [c, l] = [await caja(campo), await caja(lista(page))]
+      const [c, l] = [await caja(campo), await cajaLista(page)]
       expect(l.width).toBeCloseTo(c.width, 0)
       expect(l.x).toBeCloseTo(c.x, 0)
       expect(l.y - (c.y + c.height)).toBeCloseTo(6, 0)
@@ -266,7 +271,7 @@ test('@webkit sin lugar debajo, la lista abre hacia arriba y no se recorta', asy
   const antes = await caja(medio)
   await medio.click()
   await expect(lista(page)).toBeVisible()
-  const [c, l] = [await caja(medio), await caja(lista(page))]
+  const [c, l] = [await caja(medio), await cajaLista(page)]
   expect(c).toEqual(antes)
   // Con un píxel de gracia: según dónde caiga el campo, el navegador redondea.
   expect(Math.abs(c.y - (l.y + l.height) - 6)).toBeLessThanOrEqual(1)
@@ -281,7 +286,7 @@ test('dentro de un diálogo corto la lista se sale de él sin recortarse ni esti
   await campo.click()
   await expect(lista(page).getByRole('option')).toHaveCount(45)
   await sinRecorte(page)
-  expect((await caja(lista(page))).height).toBeCloseTo(262, 0)
+  expect((await cajaLista(page)).height).toBeCloseTo(262, 0)
   expect(await caja(cajaModal(page))).toEqual(antes)
   expect(await cuerpo(page).evaluate((e) => e.scrollHeight)).toBe(alto)
 })
@@ -294,7 +299,7 @@ test('@webkit en una caja que recorta y contiene (overflow hidden, container-typ
   await expect(cajaModal(page)).toHaveCSS('container-type', 'inline-size')
   await cajaModal(page).evaluate((e) => Object.assign((e as HTMLElement).style, { maxHeight: '420px', transform: 'translateZ(0)' }))
   const pegada = async () => {
-    const [c, l] = [await caja(campo), await caja(lista(page))]
+    const [c, l] = [await caja(campo), await cajaLista(page)]
     expect(l.x).toBeCloseTo(c.x, 0)
     expect(l.width).toBeCloseTo(c.width, 0)
     // Debajo del campo o, si no entra, arriba: siempre a 6 px.
@@ -304,13 +309,13 @@ test('@webkit en una caja que recorta y contiene (overflow hidden, container-typ
   await campo.click()
   await expect(lista(page)).toBeFocused()
   await pegada()
-  expect((await caja(lista(page))).height).toBeCloseTo(262, 0)
+  expect((await cajaLista(page)).height).toBeCloseTo(262, 0)
   // Si el cuerpo se desplaza con la lista abierta, la lista sigue al campo.
   const antes = (await caja(campo)).y
   await cuerpo(page).evaluate((e) => e.scrollBy(0, 40))
   await expect.poll(async () => (await caja(campo)).y).toBeCloseTo(antes - 40, 0)
   await expect.poll(async () => {
-    const [c, l] = [await caja(campo), await caja(lista(page))]
+    const [c, l] = [await caja(campo), await cajaLista(page)]
     return Math.round(l.y - (c.y + c.height))
   }).toBe(6)
   await pegada()
