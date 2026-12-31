@@ -13,7 +13,7 @@ Todos usan `src/componentes/Dialogo.tsx`: cabecera y pie fijos, y el cuerpo (`.m
 
 - En el celular (hasta 600 px) sólo existe «Minimizar». Si el navegador se angosta con la ventana corrida, pasa a pantalla completa.
 - Movida o achicada se estira desde la esquina (con mouse; con el dedo no).
-- Arrastrando, estirando o al angostar el navegador puede asomar por los costados y por abajo mientras queden 120 px de cabecera a la vista; por arriba, no. Al achicarla con el botón y al abrirse entra entera. Del lado izquierdo lo que asoma son sobre todo los botones: para volver a agarrarla queda el margen de la derecha.
+- Arrastrando, estirando o al angostar el navegador puede asomar por los costados y por abajo mientras queden 120 px de cabecera a la vista (por la izquierda, además de los botones, para poder volver a agarrarla); por arriba, no. Al achicarla con el botón y al abrirse entra entera. Del lado izquierdo lo que asoma son sobre todo los botones: para volver a agarrarla queda el margen de la derecha.
 - Con 400 px de alto o menos (zoom grande) no hay cabecera y pie fijos: se desplaza la caja entera.
 - El lugar y el tamaño se recuerdan por tipo de diálogo mientras dura la sesión. Minimizada no se recuerda.
 - Cambiar de estado no desmonta el formulario: se conservan valores, desplazamiento y foco.

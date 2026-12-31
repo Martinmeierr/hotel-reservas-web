@@ -214,13 +214,14 @@ test.describe('en un monitor de recepción', () => {
       await arrastrar(page, x, y)
       await alAlcance(page, donde)
       const [m, h] = [await caja(modal(page)), await caja(ventana(page).locator('.mdl-h'))]
-      if (donde === 'izquierda') expect(m.x + m.width).toBe(120)
+      const botones = await caja(ventana(page).locator('.mdl-acciones'))
+      if (donde === 'izquierda') expect(m.x + m.width).toBeCloseTo(120 + botones.width, 0)
       if (donde === 'derecha') expect(m.x).toBe(ancho - 120)
       if (donde === 'arriba') expect(m.y).toBe(8)
       if (donde === 'abajo') expect(m.y).toBeCloseTo(alto - h.height - 8, 0)
       // Se vuelve a agarrar de lo que quedó a la vista.
-      // En el extremo izquierdo lo que asoma son los botones: queda el margen de su derecha.
-      const desde = donde === 'izquierda' ? m.x + m.width - 10 : m.x + 10
+      // Por la izquierda, de lo que asoma antes de los botones.
+      const desde = donde === 'izquierda' ? botones.x - 40 : m.x + 10
       await page.mouse.move(desde, h.y + 10)
       await page.mouse.down()
       // Vuelve al medio, con el título otra vez a la vista.

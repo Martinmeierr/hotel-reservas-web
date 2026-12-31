@@ -120,7 +120,9 @@ export function Dialogo(props: Props) {
     const [ancho, alto] = [c.offsetWidth, c.offsetHeight]
     const cabecera = c.querySelector<HTMLElement>('.mdl-h')?.offsetHeight ?? 0
     const entre = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
-    l.x = toda ? entre(l.x, BORDE, d.clientWidth - ancho - BORDE) : entre(l.x, AGARRE - ancho, d.clientWidth - AGARRE)
+    // Por la izquierda lo que asoma empieza por los botones, que no arrastran.
+    const botones = c.querySelector<HTMLElement>('.mdl-acciones')?.offsetWidth ?? 0
+    l.x = toda ? entre(l.x, BORDE, d.clientWidth - ancho - BORDE) : entre(l.x, AGARRE + botones - ancho, d.clientWidth - AGARRE)
     l.y = entre(l.y, BORDE, d.clientHeight - (toda ? alto : cabecera) - BORDE)
     entera.current = l.x >= 0 && l.x + ancho <= d.clientWidth && l.y + alto <= d.clientHeight
     c.style.setProperty('--x', `${l.x}px`)
