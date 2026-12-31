@@ -128,22 +128,83 @@ td .pill + .pill { margin-left: 4px; }
 .hc.off { background: repeating-linear-gradient(135deg, var(--side) 0 7px, color-mix(in srgb, var(--block) 16%, var(--side)) 7px 10px); }
 
 /* ---------- Diálogos ---------- */
-dialog { border: 0; border-radius: 28px; background: var(--panel); color: var(--ink); padding: 0; width: min(580px, calc(100% - 24px)); max-height: calc(100% - 24px); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
-dialog.ancho { width: min(780px, calc(100% - 24px)); }
-dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
-.dh { display: flex; align-items: center; gap: 10px; padding: 24px 28px 6px; }
-.dh h2 { font-size: 22px; margin-right: auto; }
-.db { padding: 14px 28px; display: flex; flex-direction: column; gap: 14px; }
-.db h3 { font-size: 14.5px; font-weight: 500; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); }
-.df { padding: 8px 28px 26px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
-.fg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+/* El <dialog> es transparente y ocupa la ventana; lo que se ve es la caja: cabecera y pie fijos, y el cuerpo que se desplaza. */
+.mdl { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: hidden; background: transparent; color: var(--ink);
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+.mdl[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mdl::backdrop { background: rgba(6, 6, 10, 0.6); }
+.mdl-caja { --mdl-w: 640px; width: min(var(--mdl-w), 100%); max-height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; background: var(--panel); border-radius: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
+.mdl-caja.is-l { --mdl-w: 1120px; }
+.mdl-h { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 18px 28px 12px; }
+.mdl-h h2 { font-size: 22px; margin-right: auto; }
+.mdl-aviso { flex: 1 1 360px; padding: 4px 12px; font-size: 12.5px; line-height: 1.4; }
+.mdl-aviso .btn { margin: 0; min-height: 26px; padding-block: 1px; }
+.mdl-fijo { flex: none; padding: 0 28px 12px; }
+.mdl-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.mdl-b { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; padding: 4px 28px 18px; display: flex; flex-direction: column; gap: 10px; }
+.mdl-b > * { flex: none; }
+.mdl-b h3 { font-size: 14.5px; font-weight: 500; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); }
+.mdl-f { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; padding: 12px 28px 16px; border-top: 1px solid var(--line); }
+/* El resumen o el mensaje, a la izquierda de las acciones. Uno muy largo se desplaza solo, sin empujar los botones. */
+.mdl-sum { flex: 1 1 260px; margin-right: auto; min-width: 0; max-height: min(96px, 20dvh); overflow-y: auto; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; --c: var(--ok); }
+/* Vacío no ocupa lugar, pero sigue ahí: un anuncio que aparece junto con su región no se lee. */
+.mdl-sum:not(:has(b)) { position: absolute; }
+.mdl-sum b { color: color-mix(in srgb, var(--c) 65%, var(--ink)); font-weight: 600; }
+.mdl-sum.bad, .mdl-sum .bad { --c: var(--dirty); }
+.mdl-sum.info, .mdl-sum .info { --c: var(--accent); }
+
+/* Grilla de campos: la cantidad de columnas depende del ancho de la caja, no del de la ventana. */
+.mdl-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; gap: 10px 14px; }
+.mdl-g > .is-2 { grid-column: span 2; }
+.mdl-g > .is-otra { grid-column: 1 / span 2; }
+.mdl-g > .is-resto { grid-column: span 5; }
+.mdl-g > .is-all, .mdl-g > .w { grid-column: 1 / -1; }
+/* El título, los campos y la nota, que va a la derecha del título. */
+.mdl-grp { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: 16px; }
+.mdl-grp > h3 { grid-area: 1 / 1; margin: 0 0 6px; padding: 0; border: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.mdl-grp > .mdl-g { grid-area: 2 / 1 / 3 / -1; }
+.mdl-nota { grid-area: 1 / 2; margin-bottom: 6px; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 14px; line-height: 1.35; }
+.mdl-nota .hint { font-size: 12px; }
+.mdl-nota .enlace { padding: 0; font-size: 12.5px; }
+@container (max-width: 999px) {
+  .mdl-g { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mdl-g > .is-resto { grid-column: 1 / -1; }
+}
+@container (max-width: 699px) {
+  .mdl-g { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mdl-nota { grid-area: 3 / 1 / 4 / -1; justify-content: flex-start; margin: 0; }
+  .mdl-nota > :not(:empty) { margin-top: 6px; }
+  .mdl-nota .enlace { padding: 8px 0; }
+}
+@container (max-width: 419px) {
+  .mdl-g { grid-template-columns: minmax(0, 1fr); }
+  .mdl-g > .is-2, .mdl-g > .is-otra { grid-column: auto; }
+}
+
 .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.f.w, .fg > .w { grid-column: 1 / -1; }
-.opcional { border: 1.5px solid var(--line); border-radius: 14px; padding: 11px 14px; }
+.opcional { border: 1.5px solid var(--line); border-radius: 14px; padding: 9px 14px; }
 .opcional summary { cursor: pointer; }
 .opcional summary b { font-size: 14px; font-weight: 500; }
 .opcional summary small { font-size: 12.5px; color: var(--muted); }
-.opcional .fg { padding: 12px 0 3px; }
+.opcional .mdl-g { padding: 12px 0 3px; }
+
+/* Con un diálogo abierto la página no se desplaza, y el lugar de la barra queda reservado para que no se corra. Al imprimir, no. */
+@media screen {
+  html { scrollbar-gutter: stable; }
+  html:has(dialog[open]) { overflow: hidden; }
+}
+@media (max-width: 600px) {
+  .mdl { padding: 0; }
+  .mdl-caja { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+  .mdl-h { padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); }
+  .mdl-aviso { order: 1; flex-basis: 100%; }
+  .mdl-fijo { padding: 0 max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); }
+  .mdl-b { padding: 4px max(18px, env(safe-area-inset-right)) 16px max(18px, env(safe-area-inset-left)); }
+  .mdl-f { padding: 10px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+  .mdl-sum { flex-basis: 100%; }
+  .mdl-f > button { flex: 1 1 140px; min-height: 44px; }
+}
+
 .grupo ul { list-style: none; margin: 0; padding: 0; }
 .grupo li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .grupo li > span { margin-right: auto; font-weight: 500; }
@@ -158,7 +219,9 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .msg.bad { --c: var(--dirty); }
 .msg.info { --c: var(--accent); }
 .msg .btn { margin-top: 8px; background: var(--panel); }
-.dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 18px; margin: 0; }
+.dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 18px; margin: 0; }
+/* Con lugar, los datos van de a dos por renglón. */
+@container (min-width: 560px) { .dl { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); } }
 .dl dt { color: var(--muted); font-size: 13.5px; }
 .dl dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
 .pay { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
@@ -170,13 +233,16 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
 .hist b { font-weight: 500; }
 .hist span { display: block; color: var(--muted); overflow-wrap: anywhere; }
 
-.tipos { list-style: none; margin: 0; padding: 0; outline: 0; }
-.tipos li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.tipos li:last-child { border-bottom: 0; }
-.tipos b { font-weight: 500; overflow-wrap: anywhere; }
-.tipos small { display: block; font-size: 12.5px; color: var(--muted); }
-.fila-tipo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.fila-tipo > div:first-child { flex: 1 1 200px; min-width: 0; }
+/* Tarjetas en tantas columnas como entren. */
+.tipos { list-style: none; margin: 0; padding: 0; outline: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; }
+.tipos li { min-width: 0; background: var(--side); border-radius: 14px; padding: 10px 12px; }
+.tipos li .btn { background: var(--panel); }
+.tipos li .f input { background: var(--panel); }
+.tipos b { display: block; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.tipos small { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.fila-tipo { display: flex; align-items: center; gap: 8px 12px; }
+.fila-tipo > div:first-child { flex: 1; min-width: 0; }
+.fila-tipo .botones { flex: none; flex-wrap: nowrap; gap: 6px; }
 
 .rechazos { position: relative; max-height: 220px; overflow: auto; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 6px; }
 .enlace { background: none; border: 0; padding: 6px 0; font-weight: 500; color: color-mix(in srgb, var(--accent) 85%, var(--ink)); align-self: flex-start; }
@@ -192,10 +258,6 @@ dialog::backdrop { background: rgba(6, 6, 10, 0.6); }
   .vh h1 { font-size: 28px; }
   .row { gap: 12px; }
   .row .g b { font-size: 15px; }
-  .fg { grid-template-columns: 1fr; }
-  .dh { padding: 20px 18px 4px; }
-  .db { padding: 12px 18px; }
-  .df { padding: 8px 18px 20px; }
   .hist li { grid-template-columns: 1fr; gap: 0; }
   /* iOS agranda la pantalla al enfocar un campo con letra de menos de 16 px. */
   .f input, .filters input { font-size: 16px; }

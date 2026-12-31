@@ -43,24 +43,23 @@ export function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
     }
   }
   const campo = (etiqueta: string, valor: string, poner: (v: string) => void, completar: string) => (
-    <Campo ancho etiqueta={etiqueta}>
+    <Campo clase="is-all" etiqueta={etiqueta}>
       {(id) => <input id={id} type="password" autoComplete={completar} maxLength={200} value={valor} onChange={(e) => { setError(''); poner(e.target.value) }} />}
     </Campo>
   )
   return (
     <Dialogo titulo="Cambiar contraseña" alCerrar={alCerrar} ocupado={ocupado}>
-      <form onSubmit={(e) => void guardar(e)} noValidate>
-        <div className="db">
-          <div className="fg">
+      <form className="mdl-form" onSubmit={(e) => void guardar(e)} noValidate>
+        <div className="mdl-b">
+          <div className="mdl-g">
             {campo('Contraseña actual', actual, setActual, 'current-password')}
             {campo('Contraseña nueva', nueva, setNueva, 'new-password')}
             {campo('Repetí la nueva', otra, setOtra, 'new-password')}
           </div>
-          {error
-            ? <div className="msg bad" role="alert"><b>No se cambió.</b> {error}</div>
-            : <div className="msg info"><b>Conviene una frase de cuatro palabras o más.</b> Al cambiarla se cierran las demás sesiones. Si se olvida, sólo se restablece desde el servidor.</div>}
+          <div className="msg info"><b>Conviene una frase de cuatro palabras o más.</b> Al cambiarla se cierran las demás sesiones. Si se olvida, sólo se restablece desde el servidor.</div>
         </div>
-        <div className="df">
+        <div className="mdl-f">
+          {error && <div className="mdl-sum bad" role="alert"><b>No se cambió.</b> {error}</div>}
           <button type="button" className="btn" disabled={ocupado} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={ocupado}>{ocupado ? 'Cambiando…' : 'Cambiar contraseña'}</button>
         </div>

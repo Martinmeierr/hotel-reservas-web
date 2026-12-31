@@ -48,12 +48,12 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
   const listo = revision.tono === 'ok'
   return (
     <Dialogo titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending}>
-      <form onSubmit={guardar} noValidate>
-        <div className="db">
-          <div className="fg">
+      <form className="mdl-form" onSubmit={guardar} noValidate>
+        <div className="mdl-b">
+          <div className="mdl-g">
             <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={d.desde} onChange={(e) => poner({ desde: e.target.value })} />}</Campo>
             <Campo etiqueta="Vuelve a estar libre el">{(id) => <input id={id} type="date" value={d.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
-            <Campo ancho etiqueta="Habitación">
+            <Campo clase="is-all" etiqueta="Habitación">
               {(id) => (
                 <Selector
                   id={id} valor={d.habitacion} vacio="Elegir habitación…" invalido={opciones.some((h) => h.numero === d.habitacion && !h.libre)}
@@ -61,15 +61,15 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
                 />
               )}
             </Campo>
-            <Campo ancho etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>
+            <Campo clase="is-all" etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>
           </div>
-          {nuevo.isError
-            ? <div className="msg bad" role="alert"><b>No se bloqueó.</b> {nuevo.error instanceof ErrorApi && nuevo.error.choque ? textoChoque(nuevo.error.choque) : mensajeDe(nuevo.error)}</div>
-            : falta
-              ? <div className="msg bad" role="alert"><b>Falta el motivo.</b></div>
-              : <div className={`msg ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `Se bloquea ${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}.` : revision.resto}</div>}
         </div>
-        <div className="df">
+        <div className="mdl-f">
+          {nuevo.isError
+            ? <div className="mdl-sum bad" role="alert"><b>No se bloqueó.</b> {nuevo.error instanceof ErrorApi && nuevo.error.choque ? textoChoque(nuevo.error.choque) : mensajeDe(nuevo.error)}</div>
+            : falta
+              ? <div className="mdl-sum bad" role="alert"><b>Falta el motivo.</b></div>
+              : <div className={`mdl-sum ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `Se bloquea ${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}.` : revision.resto}</div>}
           <button type="button" className="btn" disabled={nuevo.isPending} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={!listo || nuevo.isPending}>{nuevo.isPending ? 'Bloqueando…' : 'Bloquear'}</button>
         </div>
@@ -82,14 +82,14 @@ export function VerBloqueo({ b, alCerrar }: { b: Barra; alCerrar: () => void }) 
   const quitar = useQuitarBloqueo()
   return (
     <Dialogo titulo={`Habitación ${b.habitacion}`} extra={<PastillaEstado estado="bloqueo" />} alCerrar={alCerrar}>
-      <div className="db">
+      <div className="mdl-b">
         <dl className="dl">
           <dt>Motivo</dt><dd>{b.nombre}</dd>
           <dt>Fechas</dt><dd>{corta(b.entrada)} a {corta(b.salida)} · {plural(diasEntre(b.entrada, b.salida), 'noche')}</dd>
         </dl>
-        {quitar.isError && <div className="msg bad" role="alert"><b>No se pudo quitar.</b> {mensajeDe(quitar.error)}</div>}
       </div>
-      <div className="df">
+      <div className="mdl-f">
+        {quitar.isError && <div className="mdl-sum bad" role="alert"><b>No se pudo quitar.</b> {mensajeDe(quitar.error)}</div>}
         <BotonConfirmar
           disabled={quitar.isPending}
           alConfirmar={() => quitar.mutate(b.tramo_id, { onSuccess: () => { avisar('Listo, la habitación quedó libre en esas fechas'); alCerrar() } })}

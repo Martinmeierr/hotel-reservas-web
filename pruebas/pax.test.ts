@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { AYUDA_PAX, ayudaPax, completarPax, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../src/lib/pax.ts'
+import { ayudaPax, completarPax, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../src/lib/pax.ts'
 
 const TIPOS = [
   { nombre: 'Doble Std', personas: 2 }, { nombre: 'Triple', personas: 3 }, { nombre: 'Cuádruple Superior', personas: 4 },
@@ -85,7 +85,7 @@ describe('cuándo se completa y cuándo se respeta', () => {
 
 describe('lo que dice el campo', () => {
   it.each([
-    [solo(''), NADA, AYUDA_PAX],
+    [solo(''), NADA, undefined],
     [solo('2'), cuenta(['23', 'Doble Std']), 'Según la designación. Se puede corregir.'],
     [solo('4'), cuenta(['23', 'Doble Std'], ['10']), 'Según la designación (2 + 2). Se puede corregir.'],
     [escribirPax('3'), cuenta(['23', 'Doble Std']), 'Según la designación serían 2. Vale lo escrito.'],

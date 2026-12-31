@@ -68,10 +68,11 @@ export function Datos<T>({ de, children }: { de: Consulta<T>; children: (d: T) =
   )
 }
 
-export function Campo({ etiqueta, ancho, corto, children, ayuda }: { etiqueta: string; ancho?: boolean; corto?: boolean; ayuda?: string | undefined; children: (id: string) => ReactNode }) {
+/** `clase`: cuánto ocupa en la grilla de un diálogo (`is-2`, `is-all`…). */
+export function Campo({ etiqueta, clase, children, ayuda }: { etiqueta: string; clase?: string | undefined; ayuda?: string | undefined; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
-    <div className={ancho ? 'f w' : corto ? 'f corto' : 'f'}>
+    <div className={clase ? `f ${clase}` : 'f'}>
       <label htmlFor={id}>{etiqueta}</label>
       {children(id)}
       {ayuda && <p className="hint" aria-live="polite">{ayuda}</p>}
@@ -119,12 +120,18 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
   )
 }
 
-/** `ocupado`: hay un cambio guardándose y no se puede cerrar hasta saber cómo terminó. */
-export function Dialogo({ titulo, extra, alCerrar, clase, sinCerrar = false, ocupado = false, children }: {
+/** Los mensajes que aparecen dentro del cuerpo de un diálogo, que puede estar desplazado. */
+export const aLaVista = (e: Element | null) => e?.scrollIntoView({ block: 'nearest' })
+
+/**
+ * `children` es el cuerpo (`.mdl-b`, lo único que se desplaza) y el pie (`.mdl-f`), sueltos o dentro de un `form.mdl-form`.
+ * `ocupado`: hay un cambio guardándose y no se puede cerrar hasta saber cómo terminó. */
+export function Dialogo({ titulo, extra, alCerrar, tamano = 'm', sinCerrar = false, ocupado = false, children }: {
   titulo: string
   extra?: ReactNode
   alCerrar: () => void
-  clase?: 'ancho' | 'comprobante'
+  /** `m`: formularios cortos y detalles. `l`: formularios largos, listas y el comprobante. */
+  tamano?: 'm' | 'l'
   /** El botón de cerrar lo pone quien lo usa, junto a sus acciones. */
   sinCerrar?: boolean
   ocupado?: boolean
@@ -138,10 +145,20 @@ export function Dialogo({ titulo, extra, alCerrar, clase, sinCerrar = false, ocu
     if (d && !d.open) d.showModal()
     return () => d?.close()
   }, [])
+  // Al abrirse el teclado del teléfono la ventana se achica: el campo que se está escribiendo tiene que seguir a la vista.
+  useEffect(() => {
+    const vista = window.visualViewport
+    const seguir = () => {
+      const e = document.activeElement
+      if (e?.matches('input, textarea, select') && ref.current?.contains(e)) aLaVista(e)
+    }
+    vista?.addEventListener('resize', seguir)
+    return () => vista?.removeEventListener('resize', seguir)
+  }, [])
   return (
     <dialog
       ref={ref}
-      className={clase}
+      className="mdl"
       aria-labelledby={id}
       onCancel={(e) => {
         // Cancelar el selector de archivos también dispara «cancel», y burbujea.
@@ -155,12 +172,15 @@ export function Dialogo({ titulo, extra, alCerrar, clase, sinCerrar = false, ocu
         if (e.target === d && ocupado && d.isConnected && !d.open) d.showModal()
       }}
     >
-      <div className="dh">
-        <h2 id={id}>{titulo}</h2>
-        {extra}
-        {!sinCerrar && <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>}
+      {/* La lista de los selectores se monta en el <dialog>, fuera de esta caja: así no la recorta. */}
+      <div className={`mdl-caja is-${tamano}`}>
+        <div className="mdl-h">
+          <h2 id={id}>{titulo}</h2>
+          {extra}
+          {!sinCerrar && <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>}
+        </div>
+        {children}
       </div>
-      {children}
     </dialog>
   )
 }

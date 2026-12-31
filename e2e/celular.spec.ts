@@ -34,8 +34,8 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
   await cerrarComprobante(page)
   await page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
-  const caja = await dialogo(page).boundingBox()
-  expect(caja?.width).toBeLessThanOrEqual(390)
+  // Pantalla completa.
+  expect(await dialogo(page).locator('.mdl-caja').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
   await dialogo(page).getByRole('button', { name: 'Hacer check-in' }).tap()
   await expect(dialogo(page).getByText('Alojado')).toBeVisible()
 })
@@ -66,7 +66,7 @@ test('tipos de habitación desde el celular: entra en la pantalla y se maneja a 
   const fila = d.getByRole('listitem', { name: nombre, exact: true })
   await fila.getByRole('button', { name: 'Editar' }).tap()
   await expect(d.getByLabel(`Nombre nuevo de ${nombre}`)).toBeFocused()
-  expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  expect(await d.locator('.mdl-b').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
   await fila.getByRole('button', { name: 'Cancelar' }).tap()
   await fila.getByRole('button', { name: 'Borrar' }).tap()
   await d.getByRole('button', { name: 'Tocá de nuevo para confirmar' }).tap()
@@ -82,7 +82,7 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   const d = dialogo(page)
   const entra = async () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    for (const parte of ['.mdl-caja', '.mdl-b']) expect(await d.locator(parte).evaluate((e) => e.scrollWidth <= e.clientWidth), parte).toBe(true)
   }
   const muestra = async (n: string) => { if (process.env.MUESTRAS) await page.screenshot({ path: `${process.env.MUESTRAS}/celular-${n}.png` }) }
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(130))

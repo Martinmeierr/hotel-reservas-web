@@ -3,7 +3,7 @@ import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { admiteDesignar, useBorrarTipo, useEdicionTipo, useNuevoTipo, useTipos, type DatosTipo } from '../api/consultas.ts'
 import type { TipoHabitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
-import { BotonConfirmar, Campo, Datos, Dialogo } from '../componentes/Partes.tsx'
+import { aLaVista, BotonConfirmar, Campo, Datos, Dialogo } from '../componentes/Partes.tsx'
 import { MAX_PAX } from '../lib/pax.ts'
 import { plural } from '../lib/texto.ts'
 
@@ -89,7 +89,7 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
           )}
         </Campo>
         {conPersonas && (
-          <Campo corto etiqueta="Personas">
+          <Campo clase="corto" etiqueta="Personas">
             {(id) => (
               <input
                 ref={cuantas} id={id} inputMode="numeric" maxLength={2} autoComplete="off" readOnly={nuevo.isPending} value={personas}
@@ -105,7 +105,7 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
         <button type="button" className="btn" disabled={ocupado} onClick={() => void crear()}>{accion}</button>
         {alCancelar && <button type="button" className="btn" disabled={ocupado} onClick={alCancelar}>No crear</button>}
       </div>
-      {error && <p className="hint saldo" role="alert">{error}</p>}
+      {error && <p ref={aLaVista} className="hint saldo" role="alert">{error}</p>}
     </div>
   )
 }
@@ -181,7 +181,7 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
               )}
             </Campo>
             {conPersonas && (
-              <Campo corto etiqueta="Personas">
+              <Campo clase="corto" etiqueta="Personas">
                 {(id) => (
                   <input
                     ref={cuantas} id={id} inputMode="numeric" maxLength={2} autoComplete="off" readOnly={ocupado} value={personas}
@@ -203,10 +203,12 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
           <div className="fila-tipo">
             <div>
               <b>{t.nombre}</b>
-              {conPersonas && !t.fijo && <small>{t.personas ? plural(t.personas, 'persona') : 'Personas sin cargar'}</small>}
-              <small id={uso}>
-                {t.habitaciones.length ? `${t.habitaciones.length === 1 ? 'Habitación' : 'Habitaciones'}: ${t.habitaciones.join(', ')}` : 'Sin habitaciones'}
-                {t.fijo && '. No se edita ni se borra.'}
+              <small>
+                {conPersonas && !t.fijo && <><span>{t.personas ? plural(t.personas, 'persona') : 'Personas sin cargar'}</span> · </>}
+                <span id={uso}>
+                  {t.habitaciones.length ? `Hab. ${t.habitaciones.join(', ')}` : 'Sin habitaciones'}
+                  {t.fijo && '. No se edita ni se borra.'}
+                </span>
               </small>
             </div>
             {!t.fijo && (
@@ -217,7 +219,7 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
             )}
           </div>
         )}
-      {(mal || fallo) && <p className="hint saldo" role="alert">{mal ? PERSONAS_MAL : fallo}</p>}
+      {(mal || fallo) && <p ref={aLaVista} className="hint saldo" role="alert">{mal ? PERSONAS_MAL : fallo}</p>}
     </li>
   )
 }
@@ -256,11 +258,14 @@ export function Tipos({ alCerrar }: { alCerrar: () => void }) {
   }
   const huerfano = fallo && !consulta.data?.tipos.some((t) => t.id === fallo.id)
   return (
-    <Dialogo titulo="Tipos de habitación" alCerrar={alCerrar} ocupado={ocupado || creando}>
-      <div className="db">
+    <Dialogo titulo="Tipos de habitación" tamano="l" alCerrar={alCerrar} ocupado={ocupado || creando}>
+      {/* Fuera del cuerpo: agregar queda a la vista por larga que sea la lista. */}
+      <div className="mdl-fijo">
         <CrearTipo accion="Agregar" campo={campo} texto={nuevo} alCambiar={setNuevo} alCrear={() => setNuevo('')} alOcupar={setCreando} bloqueado={ocupado} />
+      </div>
+      <div className="mdl-b">
         {/* Su fila ya no está: otro lo borró. */}
-        {huerfano && <div className="msg bad" role="alert"><b>No se pudo.</b> {fallo.texto}</div>}
+        {huerfano && <div ref={aLaVista} className="msg bad" role="alert"><b>No se pudo.</b> {fallo.texto}</div>}
         <Datos de={consulta}>
           {({ tipos }) => (
             <ul className="tipos" ref={lista} tabIndex={-1} aria-label="Tipos cargados">

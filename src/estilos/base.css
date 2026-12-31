@@ -26,7 +26,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #raiz { margin: 0; height: 100%; }
-body { background: var(--shell); color: var(--ink); font: 400 14.5px/1.5 var(--f); font-variant-numeric: tabular-nums; }
+body { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--shell); color: var(--ink); font: 400 14.5px/1.5 var(--f); font-variant-numeric: tabular-nums; }
 h1, h2, h3 { margin: 0; font-weight: 600; text-wrap: balance; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }

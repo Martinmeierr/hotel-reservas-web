@@ -61,11 +61,11 @@ export function completarPax(p: Pax, antes: Cuenta, despues: Cuenta, designo: bo
   return !despues.designadas && previo ? previo : { texto: comoTexto(despues.total), modo: 'solo', previo }
 }
 
-export const AYUDA_PAX = 'Cuántas personas se alojan. Sale en el comprobante.'
+export const EJEMPLO_PAX = 'Cuántas personas'
 
-/** Lo que dice el campo, para que se entienda de dónde sale el número o por qué no se completó. */
-export function ayudaPax(p: Pax, c: Cuenta): string {
-  if (!c.designadas) return AYUDA_PAX
+/** Con habitaciones designadas, de dónde sale el número o por qué no se completó. */
+export function ayudaPax(p: Pax, c: Cuenta): string | undefined {
+  if (!c.designadas) return undefined
   const suma = c.partes.length > 1 ? ` (${c.partes.join(' + ')})` : ''
   if (c.total === null) return `No se completa solo: ${c.faltan.length ? `falta ${enumerar(c.faltan)}` : `suman más de ${MAX_PAX}`}.`
   return p.texto.trim() === String(c.total) ? `Según la designación${suma}. Se puede corregir.` : `Según la designación serían ${c.total}${suma}. Vale lo escrito.`

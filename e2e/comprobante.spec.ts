@@ -138,6 +138,9 @@ for (const tema of ['light', 'dark'] as const) {
     await revisar('comprobante')
     await page.keyboard.press('Escape')
     await dialogo(page).getByRole('button', { name: 'Editar' }).click()
+    // También en la edición los datos del comprobante vienen plegados.
+    await expect(dialogo(page).getByLabel('Patente')).toBeHidden()
+    await dialogo(page).getByText('Datos para el comprobante').click()
     await expect(dialogo(page).getByLabel('Patente')).toBeVisible()
     await revisar('edición')
   })

@@ -60,10 +60,10 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
 
   return (
     <Dialogo titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending || creando}>
-      <form onSubmit={guardar} onChange={() => setAviso('')} noValidate>
-        <div className="db">
-          <div className="fg">
-            <Campo ancho etiqueta="Tipo">
+      <form className="mdl-form" onSubmit={guardar} onChange={() => setAviso('')} noValidate>
+        <div className="mdl-b">
+          <div className="mdl-g">
+            <Campo clase="is-all" etiqueta="Tipo">
               {(id) => (
                 <div className="con-boton">
                   <Selector ref={selector} id={id} valor={tipo} alCambiar={(t) => { setTipo(t); setAviso('') }} opciones={[...(nombres.includes(tipo) ? [] : [tipo]), ...nombres].map((t) => ({ valor: t, texto: t }))} />
@@ -88,11 +88,10 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
             <Campo etiqueta="Capacidad (personas)">{(id) => <input id={id} inputMode="numeric" maxLength={2} autoComplete="off" value={capacidad} onChange={(e) => setCapacidad(e.target.value)} />}</Campo>
             <CampoPesos etiqueta="Tarifa por noche ($)" valor={tarifa} alCambiar={setTarifa} />
           </div>
-          {aviso
-            ? <div className="msg bad" role="alert"><b>No se guardó.</b> {aviso}</div>
-            : <p className="hint">La tarifa sirve para sugerir el monto en reservas nuevas. No cambia las ya cargadas.</p>}
+          <p className="hint">La tarifa sirve para sugerir el monto en reservas nuevas. No cambia las ya cargadas.</p>
         </div>
-        <div className="df">
+        <div className="mdl-f">
+          {aviso && <div className="mdl-sum bad" role="alert"><b>No se guardó.</b> {aviso}</div>}
           <button type="button" className="btn" disabled={editar.isPending || creando} onClick={alCerrar}>Cancelar</button>
           <button className="cta" disabled={editar.isPending || creando}>{editar.isPending ? 'Guardando…' : 'Guardar'}</button>
         </div>

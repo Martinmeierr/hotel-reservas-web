@@ -102,23 +102,26 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   })
 
   return (
-    <Dialogo titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} clase="comprobante" sinCerrar alCerrar={alCerrar}>
-      <div className="db">
+    <Dialogo titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} tamano="l" sinCerrar alCerrar={alCerrar}>
+      {/* Sin nada que enfocar adentro, para desplazarlo con el teclado tiene que poder enfocarse él. */}
+      <div className="mdl-b" tabIndex={0} role="group" aria-label="Vista previa">
         <Datos de={consulta}>{({ grupo, vaciados }) => <Vista hojas={comprobantes(grupo, id, vaciados)} vigente={vigente} papel={papel} raiz={raiz} />}</Datos>
-        {avisando && (
-          <div className="msg info" role="status">
-            <b>Antes de imprimir:</b> en la ventana que se abre, destildá «Encabezados y pies de página» (en «Más opciones»). Si no, el navegador agrega la fecha y la dirección de la página. Este aviso no se vuelve a mostrar.
-          </div>
-        )}
-        {error && <div className="msg bad" role="alert"><b>No se pudo.</b> {error}</div>}
       </div>
-      <div className="df cmp-acciones">
+      <div className="mdl-f cmp-acciones">
+        <div className="mdl-sum info">
+          {avisando && (
+            <div role="status">
+              <b>Antes de imprimir:</b> en la ventana que se abre, destildá «Encabezados y pies de página» (en «Más opciones»). Si no, el navegador agrega la fecha y la dirección de la página. Este aviso no se vuelve a mostrar.
+            </div>
+          )}
+          {error && <div className="bad" role="alert"><b>No se pudo.</b> {error}</div>}
+        </div>
         <Campo etiqueta="Papel">
           {(campo) => <Selector id={campo} valor={papel} alCambiar={(v) => elegirPapel(v as Papel)} opciones={PAPELES.map(([valor, texto]) => ({ valor, texto }))} />}
         </Campo>
-        <button type="button" className="btn pri" disabled={!listo} onClick={imprimir}>{avisando ? 'Entendido, imprimir' : 'Imprimir'}</button>
-        <button type="button" className="btn" disabled={!listo} onClick={() => void bajar()}>{ocupado === 'pdf' ? 'Armando el PDF…' : 'Descargar PDF'}</button>
         <button type="button" className="btn" onClick={alCerrar}>Cerrar</button>
+        <button type="button" className="btn" disabled={!listo} onClick={() => void bajar()}>{ocupado === 'pdf' ? 'Armando el PDF…' : 'Descargar PDF'}</button>
+        <button type="button" className="btn pri" disabled={!listo} onClick={imprimir}>{avisando ? 'Entendido, imprimir' : 'Imprimir'}</button>
       </div>
     </Dialogo>
   )

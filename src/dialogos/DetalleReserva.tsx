@@ -5,7 +5,7 @@ import { olvidarCobro, useCobroPendiente, type Cobro } from '../api/cobrosPendie
 import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
-import { BotonConfirmar, Campo, Datos, Dialogo, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
+import { aLaVista, BotonConfirmar, Campo, Datos, Dialogo, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
@@ -125,7 +125,7 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
     const que = `${pesos(cobro.importe)} por ${nombreMedio(cobro.medio)}`
     if (estado === 'verificando') return <div className="msg info" role="status"><b>Registrando el pago de {que}…</b></div>
     return (
-      <div className="msg bad" role="alert">
+      <div ref={aLaVista} className="msg bad" role="alert">
         <b>No sabemos si el pago de {que} se registró.</b>
         <div>«Verificar y registrar» es seguro: si ya había entrado, no lo cobra de nuevo. Antes de descartarlo, mirá la lista de pagos: si ya figura, está cobrado.</div>
         <div className="botones">
@@ -139,7 +139,7 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
     <>
       {/* La clave rearma el importe sugerido cuando cambia el saldo. */}
       {cobrable(r) && <NuevoPago key={r.saldo} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio) => enviar({ importe, medio, operacion: crypto.randomUUID() })} />}
-      {pago.isError && <p className="hint saldo" role="alert">{mensajeDe(pago.error)}</p>}
+      {pago.isError && <p ref={aLaVista} className="hint saldo" role="alert">{mensajeDe(pago.error)}</p>}
     </>
   )
 }
@@ -196,7 +196,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   const dudas = [r.saldo > 0 && `quedan ${pesos(r.saldo)} sin cobrar`, r.salida > fecha && 'se libera antes de la fecha'].filter(Boolean)
   return (
     <>
-      <div className="db">
+      <div className="mdl-b">
         <Ficha r={r} />
         {r.grupo_reservas.length > 1 && <Grupo r={r} ver={ver} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
@@ -213,9 +213,9 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
         <Cobrar r={r} />
         {alojado && r.saldo > 0 && <div className="msg info"><b>Tiene saldo pendiente.</b> Conviene cobrarlo antes del check-out.</div>}
         <Historial id={r.id} />
-        {accion.isError && <div className="msg bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}
       </div>
-      <div className="df">
+      <div className="mdl-f">
+        {accion.isError && <div className="mdl-sum bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}
         {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
         {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
         {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
@@ -245,7 +245,7 @@ export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVe
   return (
     <Dialogo titulo={r ? `Habitación ${r.habitacion}` : 'Reserva'} extra={r && <PastillaEstado estado={r.estado} />} alCerrar={alCerrar}>
       {r === undefined
-        ? <div className="db"><Datos de={consulta}>{() => null}</Datos></div>
+        ? <div className="mdl-b"><Datos de={consulta}>{() => null}</Datos></div>
         : cambiando
           ? <CambioHabitacion r={r} hoy={hoy} alTerminar={() => setCambiando(false)} />
           : <Contenido r={r} hoy={hoy} fecha={fecha} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} />}

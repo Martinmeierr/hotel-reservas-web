@@ -127,8 +127,8 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   }
   const muestra = duda && !porNoche ? [] : lectura?.filas.slice(0, 5) ?? []
   return (
-    <Dialogo clase="ancho" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
-      <div className="db">
+    <Dialogo tamano="l" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
+      <div className="mdl-b">
         {final ? (
           <>
             <div className="msg" role="status"><b>Se importaron {plural(final.importadas, 'reserva')}.</b> {final.rechazadas.length ? `${plural(final.rechazadas.length, 'fila')} no ${final.rechazadas.length === 1 ? 'entró' : 'entraron'}.` : 'No se rechazó ninguna fila.'}</div>
@@ -165,7 +165,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
               <>
                 <h3>Columnas de «{archivo.nombre}»</h3>
                 {archivo.encabezado < 0 && <div className="msg info"><b>No encontré los títulos de las columnas.</b> Indicá cuál es cada una.</div>}
-                <div className="fg">
+                <div className="mdl-g">
                   {(Object.keys(CAMPOS) as CampoExcel[]).filter((c) => c !== 'apellido' || mapeo.apellido !== undefined || archivo.encabezado < 0).map((c) => (
                     <Campo key={c} etiqueta={CAMPOS[c] + (OBLIGATORIOS.includes(c) ? ' *' : '')}>
                       {(id) => (
@@ -205,18 +205,22 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                 )}
               </>
             )}
-            <div role="status">
-              {(ocupado || importar.isPending) && <div className="msg info"><b>{importar.isPending ? 'Importando…' : ocupado}</b></div>}
-              {previa && !importar.isPending && (
-                <div className={previa.importadas ? 'msg' : 'msg bad'}><b>{previa.importadas ? `Van a entrar ${plural(previa.importadas, 'reserva')}.` : 'No entra ninguna fila.'}</b> {previa.rechazadas.length > 0 && `${plural(previa.rechazadas.length, 'fila')} con problemas:`}</div>
-              )}
-            </div>
             {previa && <Rechazadas lista={previa.rechazadas} />}
-            {error && <div className="msg bad" role="alert"><b>No se pudo.</b> {error}</div>}
           </>
         )}
       </div>
-      <div className="df">
+      <div className="mdl-f">
+        {!final && (
+          <div className="mdl-sum">
+            <div role="status">
+              {(ocupado || importar.isPending) && <div className="info"><b>{importar.isPending ? 'Importando…' : ocupado}</b></div>}
+              {previa && !importar.isPending && (
+                <div className={previa.importadas ? 'ok' : 'bad'}><b>{previa.importadas ? `Van a entrar ${plural(previa.importadas, 'reserva')}.` : 'No entra ninguna fila.'}</b> {previa.rechazadas.length > 0 && `${plural(previa.rechazadas.length, 'fila')} con problemas, en la lista.`}</div>
+              )}
+            </div>
+            {error && <div className="bad" role="alert"><b>No se pudo.</b> {error}</div>}
+          </div>
+        )}
         {final ? (
           <button type="button" className="cta" onClick={alCerrar}>Listo</button>
         ) : (

@@ -39,10 +39,10 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
   }
 
   return (
-    <form onSubmit={guardar} noValidate aria-label="Cambiar de habitación">
-      <div className="db">
+    <form className="mdl-form" onSubmit={guardar} noValidate aria-label="Cambiar de habitación">
+      <div className="mdl-b">
         <h3>Cambiar de habitación</h3>
-        <div className="fg">
+        <div className="mdl-g">
           <Campo etiqueta="Desde qué día">
             {(id) => <input id={id} type="date" min={minimo} max={maximo} value={desde} onChange={(e) => { setDesde(e.target.value); cambio.reset() }} />}
           </Campo>
@@ -55,14 +55,16 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
             )}
           </Campo>
         </div>
+      </div>
+      <div className="mdl-f">
         {cambio.isError ? (
-          <div className="msg bad" role="alert"><b>No se pudo cambiar.</b> {cambio.error instanceof ErrorApi && cambio.error.choque ? textoChoque(cambio.error.choque) : mensajeDe(cambio.error)}</div>
+          <div className="mdl-sum bad" role="alert"><b>No se pudo cambiar.</b> {cambio.error instanceof ErrorApi && cambio.error.choque ? textoChoque(cambio.error.choque) : mensajeDe(cambio.error)}</div>
         ) : !valida ? (
-          <div className="msg bad" role="status"><b>Revisá el día.</b> Tiene que estar entre el {corta(minimo)} y el {corta(maximo)}.</div>
+          <div className="mdl-sum bad" role="status"><b>Revisá el día.</b> Tiene que estar entre el {corta(minimo)} y el {corta(maximo)}.</div>
         ) : disponibilidad.isError ? (
-          <div className="msg bad" role="alert"><b>No se pudo controlar la disponibilidad.</b> {mensajeDe(disponibilidad.error)}</div>
+          <div className="mdl-sum bad" role="alert"><b>No se pudo controlar la disponibilidad.</b> {mensajeDe(disponibilidad.error)}</div>
         ) : (
-          <div className="msg info" role="status">
+          <div className="mdl-sum info" role="status">
             {ahora
               ? <><b>Se muda ahora.</b> La {r.habitacion} pasa a limpieza y la nueva tiene que estar lista.</>
               : desde === tramo.entrada
@@ -70,8 +72,6 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
                 : <><b>Hasta el {corta(desde)} sigue en la {tramo.habitacion}.</b> Después queda en la nueva hasta el {corta(tramo.salida)}.</>}
           </div>
         )}
-      </div>
-      <div className="df">
         <button type="button" className="btn" onClick={alTerminar}>Volver</button>
         <button className="cta" disabled={!elegida || cambio.isPending}>{cambio.isPending ? 'Cambiando…' : 'Cambiar habitación'}</button>
       </div>

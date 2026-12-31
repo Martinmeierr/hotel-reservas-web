@@ -42,6 +42,8 @@ async function reserva(api: Api, nombre: string) {
 }
 
 const lista = (p: Page) => p.getByRole('listbox')
+const cajaModal = (p: Page) => dialogo(p).locator('.mdl-caja')
+const cuerpo = (p: Page) => dialogo(p).locator('.mdl-b')
 const resaltada = (p: Page) => lista(p).locator('[data-focus]')
 const caja = async (l: Locator) => (await l.boundingBox())!
 const estilo = (l: Locator, ...props: string[]) => l.evaluate((e, ps) => Object.fromEntries(ps.map((p) => [p, getComputedStyle(e).getPropertyValue(p)])), props)
@@ -205,7 +207,7 @@ test.describe('medidas y estados', () => {
       await expect(nombre).toHaveCSS('border-top-color', accent!)
 
       const formulario = await caja(dialogo(page).getByRole('button', { name: 'Guardar reserva' }))
-      const scroll = await dialogo(page).evaluate((d) => d.scrollTop)
+      const scroll = await cuerpo(page).evaluate((e) => e.scrollTop)
       await campo.click()
       await expect(campo).toHaveCSS('border-top-color', accent!)
       expect((await estilo(campo, 'box-shadow'))['box-shadow']).toContain('0px 0px 0px 3px')
@@ -214,7 +216,7 @@ test.describe('medidas y estados', () => {
 
       // Abrirla no corre nada de lo que hay debajo.
       expect(await caja(dialogo(page).getByRole('button', { name: 'Guardar reserva' }))).toEqual(formulario)
-      expect(await dialogo(page).evaluate((d) => d.scrollTop)).toBe(scroll)
+      expect(await cuerpo(page).evaluate((e) => e.scrollTop)).toBe(scroll)
       const [c, l] = [await caja(campo), await caja(lista(page))]
       expect(l.width).toBeCloseTo(c.width, 0)
       expect(l.x).toBeCloseTo(c.x, 0)
@@ -272,25 +274,22 @@ test('dentro de un diálogo corto la lista se sale de él sin recortarse ni esti
   await page.goto('/#/habitaciones')
   await page.getByRole('button', { name: 'Bloquear por fechas' }).click()
   const campo = dialogo(page).getByLabel('Habitación', { exact: true })
-  const [antes, alto] = [await caja(dialogo(page)), await dialogo(page).evaluate((d) => d.scrollHeight)]
+  const [antes, alto] = [await caja(cajaModal(page)), await cuerpo(page).evaluate((e) => e.scrollHeight)]
   await campo.click()
   await expect(lista(page).getByRole('option')).toHaveCount(45)
   await sinRecorte(page)
   expect((await caja(lista(page))).height).toBeCloseTo(262, 0)
-  expect(await caja(dialogo(page))).toEqual(antes)
-  expect(await dialogo(page).evaluate((d) => d.scrollHeight)).toBe(alto)
+  expect(await caja(cajaModal(page))).toEqual(antes)
+  expect(await cuerpo(page).evaluate((e) => e.scrollHeight)).toBe(alto)
 })
 
 test('@webkit en una caja que recorta y contiene (overflow hidden, container-type) la lista no se recorta ni se corre', async ({ page, api }) => {
   await page.setViewportSize({ width: 1366, height: 640 })
   const campo = await alta(page, api)
-  // Un diálogo con tope de alto, caja que recorta y cuerpo con scroll propio.
-  await dialogo(page).evaluate((d) => {
-    const [caja, cuerpo] = [d.querySelector('form')!, d.querySelector<HTMLElement>('form .db')!]
-    for (const e of [d as HTMLElement, caja]) Object.assign(e.style, { overflow: 'hidden', containerType: 'inline-size' })
-    Object.assign(caja.style, { display: 'flex', flexDirection: 'column', maxHeight: '420px', transform: 'translateZ(0)' })
-    Object.assign(cuerpo.style, { overflowY: 'auto', minHeight: '0' })
-  })
+  // La caja del diálogo recorta y contiene, y el cuerpo tiene scroll propio; más baja, para que el campo se pueda desplazar.
+  await expect(cajaModal(page)).toHaveCSS('overflow', 'hidden')
+  await expect(cajaModal(page)).toHaveCSS('container-type', 'inline-size')
+  await cajaModal(page).evaluate((e) => Object.assign((e as HTMLElement).style, { maxHeight: '420px', transform: 'translateZ(0)' }))
   const pegada = async () => {
     const [c, l] = [await caja(campo), await caja(lista(page))]
     expect(l.x).toBeCloseTo(c.x, 0)
@@ -305,7 +304,7 @@ test('@webkit en una caja que recorta y contiene (overflow hidden, container-typ
   expect((await caja(lista(page))).height).toBeCloseTo(262, 0)
   // Si el cuerpo se desplaza con la lista abierta, la lista sigue al campo.
   const antes = (await caja(campo)).y
-  await dialogo(page).locator('.db').evaluate((e) => e.scrollBy(0, 40))
+  await cuerpo(page).evaluate((e) => e.scrollBy(0, 40))
   await expect.poll(async () => (await caja(campo)).y).toBeCloseTo(antes - 40, 0)
   await expect.poll(async () => {
     const [c, l] = [await caja(campo), await caja(lista(page))]

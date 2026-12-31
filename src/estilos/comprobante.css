@@ -39,11 +39,11 @@
 .cmp-sello { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-15deg); font: 700 68px/1 'Libre Baskerville', Georgia, serif; letter-spacing: 6px; white-space: nowrap; color: #8B1A1A; opacity: 0.35; pointer-events: none; }
 
 /* ---------- Vista previa ---------- */
-dialog.comprobante { width: min(850px, calc(100% - 24px)); }
 .cmp-vista { display: flex; flex-direction: column; gap: 14px; }
 .cmp-marco { overflow: hidden; border-radius: 4px; outline: 1px solid var(--line); height: calc(374px * var(--e)); width: calc(794px * var(--e)); margin-inline: auto; flex: none; }
 .cmp-marco .cmp { transform: scale(var(--e)); transform-origin: 0 0; }
 .cmp-acciones { align-items: flex-end; }
+.cmp-acciones .mdl-sum { flex-basis: 100%; }
 .cmp-acciones .f { margin-right: auto; flex: 1 1 200px; max-width: 300px; }
 .cmp-print { display: none; }
 
