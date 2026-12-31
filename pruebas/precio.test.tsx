@@ -47,6 +47,15 @@ describe('al editar', () => {
     expect(ventana().queryByRole('button', { name: 'Confirmar ese total' })).toBeNull()
     expect(guardar()).toBeEnabled()
   })
+  it('tocar el total con las fechas a medio cambiar no saltea la confirmación', async () => {
+    const t = await editar()
+    await t.usuario.clear(ventana().getByLabelText('Salida'))
+    await t.usuario.type(precio(), '{Backspace}0')
+    expect(precio()).toHaveValue('50.000')
+    await t.salida('2027-01-13')
+    expect(await ventana().findByText('Cambiaron las noches: de 2 a 3.')).toBeVisible()
+    expect(guardar()).toBeDisabled()
+  })
 })
 
 describe('en el alta', () => {

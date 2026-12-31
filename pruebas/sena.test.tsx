@@ -243,6 +243,20 @@ describe('lo escrito no se pierde ni pisa lo de otro', () => {
     expect(t.ver().sena).toBe(30_000)
   })
 
+  it('si otra persona cambió el monto y acá sólo se tocó el medio, volver a guardar no lo deshace', async () => {
+    const t = await escena()
+    await t.editar()
+    await elegir(t.usuario, ventana().getByLabelText('Medio de la seña'), 'Tarjeta')
+    t.llamar('PUT', `/api/reservas/${t.id}/sena`, { importe: 25_000, medio: 'efectivo', anterior: 20_000 })
+    await t.guardar()
+    await ventana().findByRole('alert')
+    await waitFor(() => expect(monto()).toHaveValue('25.000'))
+    await t.guardar()
+    await t.cerrado()
+    expect(t.ver().sena).toBe(25_000)
+    expect(t.pedidosSena().at(-1)).toMatchObject({ importe: 25_000, medio: 'tarjeta', anterior: 25_000 })
+  })
+
   it('un refresco no pisa lo escrito ni cambia el `anterior`', async () => {
     const t = await escena()
     await t.editar()

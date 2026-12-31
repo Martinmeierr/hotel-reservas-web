@@ -447,7 +447,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             </Campo>
           </GrupoCampos>
           <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.</p>}>
-            <CampoPesos clase="is-2" etiqueta="Precio total de la estadía ($)" disabled={cerrada} valor={monto} alCambiar={(v) => { setError(null); setMonto(v); setNochesDelTotal(noches) }} />
+            <CampoPesos clase="is-2" etiqueta="Precio total de la estadía ($)" disabled={cerrada} valor={monto} alCambiar={(v) => { setError(null); setMonto(v); if (noches > 0) setNochesDelTotal(noches) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}
             {!r && (
               <Campo etiqueta="Medio de la seña">

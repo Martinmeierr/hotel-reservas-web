@@ -33,6 +33,7 @@ describe('firma', () => {
     expect(imprimir()).toBeDisabled()
     expect(ventana().getByRole('button', { name: 'Descargar PDF' })).toBeDisabled()
     expect(hojaImpresa()).toBeNull()
+    expect(ventana().getByText('Trayendo la firma del hotel…')).toBeVisible()
     soltar()
     await waitFor(() => expect(imprimir()).toBeEnabled())
     expect(hojaImpresa()?.querySelector('img[alt="Firma"]')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
@@ -91,6 +92,14 @@ describe('título de la página al imprimir', () => {
     await t.tocar()
     expect(await ventana().findByText('No hay impresora.')).toBeVisible()
     expect(document.title).toBe(t.antes)
+  })
+
+  it('si mientras se imprime se cambia de pantalla, queda el título de la nueva', async () => {
+    await listo(() => {})
+    window.dispatchEvent(new Event('beforeprint'))
+    document.title = 'Tablero · Hotel'
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.title).toBe('Tablero · Hotel')
   })
 
   it('con Ctrl+P también, y cerrar la vista lo devuelve', async () => {

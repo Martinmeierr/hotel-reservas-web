@@ -29,11 +29,12 @@ function quedo(r: ReservaDetalle, d: AltaSena): boolean {
 }
 
 export function EditarSena({ r, fecha: calendario, alTerminar }: { r: ReservaDetalle; fecha: string; alTerminar: () => void }) {
+  const valores = (de: ReservaDetalle): { monto: string; medio: Medio | ''; fecha: string; sena: number } => {
+    const p = senaDe(de)
+    return { monto: de.sena ? miles(de.sena) : '', medio: p?.medio ?? '', fecha: p?.fecha.slice(0, 10) ?? calendario, sena: de.sena }
+  }
   /** Como estaba al empezar: un refresco posterior no pisa lo escrito. */
-  const [base] = useState((): { monto: string; medio: Medio | ''; fecha: string; sena: number } => {
-    const p = senaDe(r)
-    return { monto: r.sena ? miles(r.sena) : '', medio: p?.medio ?? '', fecha: p?.fecha.slice(0, 10) ?? calendario, sena: r.sena }
-  })
+  const [base, setBase] = useState(() => valores(r))
   /** La seña que la persona tiene vista. Cambia sólo cuando se le muestra otra. */
   const [anterior, setAnterior] = useState(base.sena)
   const [monto, setMonto] = useState(base.monto)
@@ -86,6 +87,12 @@ export function EditarSena({ r, fecha: calendario, alTerminar }: { r: ReservaDet
       const n = await traer()
       if (quedo(n, pedido)) return terminar(pedido)
       setAnterior(n.sena)
+      // Lo que la persona no tocó pasa a lo nuevo: si no, al volver a guardar desharía sin querer lo que cambió otro.
+      const nueva = valores(n)
+      if (monto === base.monto) setMonto(nueva.monto)
+      if (medio === base.medio) setMedio(nueva.medio)
+      if (dia === base.fecha) setDia(nueva.fecha)
+      setBase(nueva)
       setPorVer(null)
       const ahora = n.sena ? `La seña ahora es de ${pesos(n.sena)} (${comoSeSeno(n)}).` : 'La reserva ahora no tiene seña.'
       setAviso(rechazo === null

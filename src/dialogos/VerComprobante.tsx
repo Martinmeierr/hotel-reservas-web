@@ -73,14 +73,15 @@ function Vista({ hojas, firma, vigente, pedido, papel, raiz }: { hojas: Comproba
  * Se devuelve al terminar, se haya impreso o cancelado. También vale para Ctrl+P.
  */
 function useTituloAlImprimir(titulo: string, alTerminar: () => void) {
-  const anterior = useRef<string | null>(null)
+  const anterior = useRef<{ antes: string; puesto: string } | null>(null)
   const volver = useCallback(() => {
-    if (anterior.current !== null) document.title = anterior.current
+    // Si mientras tanto se cambió de pantalla, el título ya es el de ésa.
+    if (anterior.current && document.title === anterior.current.puesto) document.title = anterior.current.antes
     anterior.current = null
   }, [])
   const poner = useCallback(() => {
     if (anterior.current !== null || !titulo || !document.querySelector('.cmp-print')) return
-    anterior.current = document.title
+    anterior.current = { antes: document.title, puesto: titulo }
     document.title = titulo
   }, [titulo])
   useEffect(() => {
@@ -180,6 +181,7 @@ export function VerComprobante({ id, fecha, alCerrar }: { id: number; fecha: str
               <b>Antes de imprimir:</b> en la ventana que se abre, destildá «Encabezados y pies de página» (en «Más opciones»). Si no, el navegador agrega la fecha y la dirección de la página. Este aviso no se vuelve a mostrar.
             </div>
           )}
+          {vigente && firma.isPending && <div role="status">Trayendo la firma del hotel…</div>}
           {error && <div className="bad" role="alert"><b>No se pudo.</b> {error}</div>}
         </div>
         <Campo etiqueta="Papel">
