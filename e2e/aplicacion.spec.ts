@@ -74,13 +74,15 @@ test('sin conexión: avisa y se recupera al reintentar', async ({ page, permitid
 
 for (const tema of ['light', 'dark'] as const) {
   test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api }) => {
-    await api.vaciar('32')
+    const habitacion = tema === 'light' ? '39' : '40'
+    await api.vaciar(habitacion)
     const nombre = unico('Para Mirar')
-    await api.reservar({ habitacion: '32', nombre, sena: 1000, medio_sena: 'efectivo' })
+    const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo' })
+    await api.accion(r.id, 'checkin')
     await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
     const revisar = async (donde: string) => {
-      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).disableRules(['color-contrast']).analyze()
-      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`), donde).toEqual([])
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+      expect.soft(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} ${n.any[0]?.message ?? ''}`)), donde).toEqual([])
     }
     for (const p of PANTALLAS) {
       await page.goto(`/#/${p}`)
@@ -94,5 +96,16 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
     await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
     await revisar('detalle')
+    await dialogo(page).getByRole('button', { name: 'Editar' }).click()
+    await dialogo(page).getByLabel('Monto total ($)').fill('')
+    await expect(dialogo(page).getByText(/Falta el monto/)).toBeVisible()
+    await revisar('edición con error')
+    await page.goto('/#/reservas')
+    await page.reload()
+    await page.getByRole('button', { name: 'Importar Excel' }).click()
+    await revisar('importar')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+    await revisar('contraseña')
   })
 }

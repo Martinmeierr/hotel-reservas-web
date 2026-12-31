@@ -1,16 +1,19 @@
 /* Marco negro con menú de texto grande, panel redondeado para el contenido, columna derecha gris azulada.
    Azul para datos, verde agua para avances, círculos de color para cada fila. */
 :root {
-  --shell: #111111; --shell-ink: #fff; --shell-muted: #7a7a7a;
-  --panel: #fff; --side: #f6f8fc; --ink: #262a41; --muted: #70758a; --line: #e9ecf3;
+  --shell: #111111; --shell-ink: #fff; --shell-muted: #808080;
+  --panel: #fff; --side: #f6f8fc; --ink: #262a41; --muted: #6a6f84; --line: #e9ecf3;
   --accent: #1b6ff8; --accent-soft: #d3e3ff; --teal: #1fbf9c; --btn: #111; --btn-ink: #fff;
   --arr: #2f9bdc; --dep: #f08400; --dirty: #e0403a; --ok: #3aa845; --block: #b04cc4;
   --f: 'Poppins', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Cuánto del color queda en un fondo con texto blanco encima. */
+  --lleno: 90%;
   color-scheme: light;
 }
 :root.tema-oscuro {
   color-scheme: dark;
-  --shell: #08080a; --shell-muted: #6c6f7a;
+  --lleno: 80%;
+  --shell: #08080a; --shell-muted: #7a7d88;
   --panel: #191a20; --side: #22242c; --ink: #f1f2f7; --muted: #9a9fb2; --line: #2f323d;
   --accent: #4d8dff; --accent-soft: #243656; --teal: #2fd3ae; --btn: #fff; --btn-ink: #111;
   --arr: #4fb2ee; --dep: #ff9d2e; --dirty: #f2625c; --ok: #5cc467; --block: #c873d9;
