@@ -159,7 +159,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (monto < 0) no(400, 'monto_invalido', 'El monto no puede ser negativo.')
     rango(entrada, salida)
     exigirLibre(habitacion, entrada, salida)
-    if (sena > monto) no(409, 'supera_saldo', 'La seña no puede superar el monto.')
+    if (sena > monto) no(400, 'supera_saldo', 'La seña no puede superar el monto.')
     const r: R = {
       id: serie++, nombre, telefono: texto(c, 'telefono') ?? '', documento: texto(c, 'documento') ?? '', monto, estado: forzarEstado ?? 'reservada',
       origen: (texto(c, 'origen') as Origen | undefined) ?? null, codigo_externo: texto(c, 'codigo_externo') ?? '', notas: texto(c, 'notas') ?? '',
@@ -169,7 +169,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const t: T = { id: serie++, reserva_id: r.id, habitacion, entrada, salida, motivo: null, activo: true, ocupada_el: null, liberada_el: null, libero_dia: null }
     tramos.push(t)
     anotar(r.id, 'tramo', null, t)
-    if (sena > 0) agregarPago(r, sena, (texto(c, 'medio_sena') as Medio | undefined) ?? 'efectivo', true)
+    if (sena > 0) agregarPago(r, sena, (texto(c, 'medio_sena') as Medio | undefined) ?? 'otro', true)
     return r
   }
   function editar(r: R, c: Cuerpo) {
@@ -183,6 +183,8 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const monto = entero(c, 'monto') ?? r.monto
     if (ts.length > 1 && c.habitacion != null) no(409, 'usa_cambio', 'La estadía tiene varias habitaciones: usá el cambio de habitación.')
     if (r.estado === 'alojado' && (c.entrada != null || c.habitacion != null)) no(409, 'estado_no_permite', 'Con el huésped alojado no se puede cambiar la entrada ni la habitación.')
+    const cambiaOrigen = (c.origen != null && c.origen !== r.origen) || (c.codigo_externo != null && c.codigo_externo !== r.codigo_externo)
+    if (r.estado !== 'reservada' && cambiaOrigen) no(409, 'estado_no_permite', 'En este estado no se puede cambiar por dónde llegó ni el código externo.')
     if (r.estado === 'alojado' && c.salida != null && s < hoy()) no(409, 'estado_no_permite', 'La salida no puede quedar en el pasado.')
     if (r.estado === 'finalizada' && (c.entrada != null || c.salida != null || c.habitacion != null || c.monto != null)) no(409, 'estado_no_permite', 'La estadía ya terminó.')
     if (monto < pagado(r.id)) no(409, 'supera_saldo', 'El monto no puede ser menor que lo ya pagado.')
@@ -327,7 +329,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     }
   }
 
-  function comprobarClave(c: string) {
+  function comprobarClave(c: string, estado = 401, mensaje = 'Contraseña incorrecta') {
     const espera = Math.ceil((bloqueadoHasta - ahora()) / 1000)
     if (espera > 0) no(429, 'en_espera', 'Demasiados intentos. Esperá un momento.', { espera_segundos: espera })
     if (c === claveActual) {
@@ -338,9 +340,9 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       fallos = 0
       const s = Math.min(3600, 60 * 2 ** tandas++)
       bloqueadoHasta = ahora() + s * 1000
-      no(429, 'en_espera', 'Demasiados intentos. Esperá un momento.', { espera_segundos: s })
+      no(estado, 'clave_incorrecta', mensaje, { espera_segundos: s })
     }
-    no(401, 'clave_incorrecta', 'Contraseña incorrecta')
+    no(estado, 'clave_incorrecta', mensaje)
   }
 
   function importar(c: Cuerpo) {
@@ -386,7 +388,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       case 'DELETE sesion': sesiones.delete(token ?? ''); return nada
       case 'PUT acceso/x': {
         const nueva = String(c.nueva)
-        comprobarClave(String(c.actual))
+        comprobarClave(String(c.actual), 400, 'La contraseña actual no es correcta')
         if (nueva.length < 12) no(400, 'clave_corta', 'La contraseña nueva tiene que tener al menos 12 caracteres.')
         claveActual = nueva
         sesiones.clear()
@@ -471,6 +473,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
       }
       case 'DELETE limpieza/x/lista': {
         const u = limpiezas.filter((l) => l.habitacion === p[1] && l.fecha === hoy()).at(-1)
+        if (!u) no(404, 'no_existe', 'Hoy no se marcó ninguna limpieza.')
         limpiezas = limpiezas.filter((l) => l !== u)
         return nada
       }
