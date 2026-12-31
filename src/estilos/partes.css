@@ -85,7 +85,7 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .selector-nativo svg { position: absolute; right: 13.5px; top: 13px; pointer-events: none; }
 
 /* La lista va en la capa superior; la posición la pone la biblioteca. */
-.selector-lista { position: absolute; inset: auto; margin: 0; display: flex; flex-direction: column; gap: 2px; width: var(--button-width); --anchor-max-height: 262px; max-height: 262px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--pop); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px var(--sombra); font: 400 14px/1.4 var(--f); }
+.selector-lista { pointer-events: auto; position: absolute; inset: auto; margin: 0; display: flex; flex-direction: column; gap: 2px; width: var(--button-width); --anchor-max-height: 262px; max-height: 262px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; background: var(--pop); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px var(--sombra); font: 400 14px/1.4 var(--f); }
 .selector-lista:focus-visible { outline: 0; }
 .selector-opcion { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 10px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
 .selector-opcion[data-focus] { background: var(--side); }
@@ -129,14 +129,39 @@ td .pill + .pill { margin-left: 4px; }
 
 /* ---------- Diálogos ---------- */
 /* El <dialog> es transparente y ocupa la ventana; lo que se ve es la caja: cabecera y pie fijos, y el cuerpo que se desplaza. */
-.mdl { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: hidden; background: transparent; color: var(--ink);
+/* Centrada bloquea la página; libre y minimizada la dejan usar. */
+.mdl { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: hidden; background: transparent; color: var(--ink); z-index: 40;
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
 .mdl[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .mdl::backdrop { background: rgba(6, 6, 10, 0.6); }
+.mdl.centrada { pointer-events: auto; }
+.mdl.libre, .mdl.minimizada { pointer-events: none; }
+.mdl.libre { padding: 0; }
 .mdl-caja { --mdl-w: 640px; width: min(var(--mdl-w), 100%); max-height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; background: var(--panel); border-radius: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
+.mdl-caja.is-s { --mdl-w: 440px; }
 .mdl-caja.is-l { --mdl-w: 1120px; }
-.mdl-h { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 18px 28px 12px; }
-.mdl-h h2 { font-size: 22px; margin-right: auto; }
+.mdl-caja.compacta { --mdl-w: 440px; }
+/* Corrida: sin oscurecer, donde la dejaron, y se estira desde la esquina. */
+.mdl.libre > .mdl-caja { position: absolute; left: var(--x, 16px); top: var(--y, 16px); pointer-events: auto; width: min(var(--mdl-w), 100% - 48px); min-width: min(360px, 100% - 32px); max-width: calc(100% - 32px); min-height: min(260px, 100% - 32px); max-height: calc(100% - 32px); resize: both; box-shadow: 0 0 0 1px var(--line), 0 18px 60px rgba(0, 0, 0, 0.45); }
+/* Escondida pero entera: nada se desmonta ni pierde el desplazamiento. */
+.mdl.minimizada > .mdl-caja { visibility: hidden; }
+.mdl-h { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 16px 20px 12px 24px; cursor: move; touch-action: none; user-select: none; }
+.mdl-h h2 { flex: 1; min-width: 0; font-size: 22px; }
+.mdl-agarre { display: grid; color: var(--muted); }
+.mdl-acciones { display: flex; gap: 6px; }
+.mdl-ib { width: 34px; height: 34px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: var(--side); cursor: pointer; }
+.mdl-ib:hover { background: color-mix(in srgb, var(--ink) 10%, var(--side)); }
+.mdl-ib:disabled { opacity: 0.5; cursor: not-allowed; }
+.mdl-ib svg, .mdl-agarre svg, .mdl-min-abrir svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mdl-agarre svg { stroke-width: 2.4; }
+/* Minimizada: una barra abajo a la derecha. */
+.mdl-min { position: fixed; right: 20px; bottom: 20px; pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 56px; max-width: min(440px, 100% - 40px); padding: 0 10px; border-radius: 16px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 14px 40px rgba(0, 0, 0, 0.35); }
+.mdl-min-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.mdl-min-abrir:hover { background: var(--side); }
+.mdl-min-abrir > span:not(.sr) { flex: 1; min-width: 0; }
+.mdl-min-abrir b, .mdl-min-abrir small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+.mdl-min-abrir b { font-size: 13.5px; font-weight: 600; }
+.mdl-min-abrir small { font-size: 12px; color: var(--muted); }
 .mdl-aviso { flex: 1 1 360px; padding: 4px 12px; font-size: 12.5px; line-height: 1.4; }
 .mdl-aviso .btn { margin: 0; min-height: 26px; padding-block: 1px; }
 .mdl-fijo { flex: none; padding: 0 28px 12px; }
@@ -171,6 +196,10 @@ td .pill + .pill { margin-left: 4px; }
   .mdl-g > .is-resto { grid-column: 1 / -1; }
 }
 @container (max-width: 699px) {
+  /* En una ventana angosta el pie se apila. */
+  .mdl-sum { flex-basis: 100%; }
+  .mdl-f > button { flex: 1 1 140px; }
+  .mdl-aviso { order: 1; flex-basis: 100%; }
   .mdl-g { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mdl-nota { grid-area: 3 / 1 / 4 / -1; justify-content: flex-start; margin: 0; }
   .mdl-nota > :not(:empty) { margin-top: 6px; }
@@ -191,13 +220,21 @@ td .pill + .pill { margin-left: 4px; }
 /* Con un diálogo abierto la página no se desplaza, y el lugar de la barra queda reservado para que no se corra. Al imprimir, no. */
 @media screen {
   html { scrollbar-gutter: stable; }
-  html:has(dialog[open]) { overflow: hidden; }
+  html:has(dialog.centrada[open]) { overflow: hidden; }
+  /* Que la barra no tape el final de la página ni el aviso. */
+  html:has(.mdl.minimizada) .app { padding-bottom: 88px; }
+  html:has(.mdl.minimizada) .toast { bottom: 88px; }
 }
+/* Corrida o minimizada, no sale en lo que se imprima. */
+@media print { .mdl:not(.centrada) { display: none !important; } }
 @media (max-width: 600px) {
   .mdl { padding: 0; }
-  .mdl-caja { width: 100%; height: 100%; max-height: none; border-radius: 0; }
-  .mdl-h { padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); }
-  .mdl-aviso { order: 1; flex-basis: 100%; }
+  /* Sin ventana libre: ni el tamaño que se le haya dado de la esquina. */
+  .mdl-caja { width: 100% !important; height: 100% !important; max-height: none; border-radius: 0; }
+  .mdl-h { padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); cursor: default; touch-action: auto; }
+  .mdl-solo-pc { display: none; }
+  .mdl-ib { width: 42px; height: 42px; }
+  .mdl-min { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: none; }
   .mdl-fijo { padding: 0 max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left)); }
   .mdl-b { padding: 4px max(18px, env(safe-area-inset-right)) 16px max(18px, env(safe-area-inset-left)); }
   .mdl-f { padding: 10px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }

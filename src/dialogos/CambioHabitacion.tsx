@@ -5,6 +5,7 @@ import type { ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
+import { useSinGuardar } from '../componentes/ventana.ts'
 import { corta, fechaUtil, sumarDias } from '../lib/fechas.ts'
 import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion } from './validarReserva.ts'
@@ -16,6 +17,7 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
   const [desde, setDesde] = useState(minimo)
   const [habitacion, setHabitacion] = useState('')
   const cambio = useCambioHabitacion(r.id)
+  useSinGuardar(habitacion !== '' || desde !== minimo)
 
   const tramo = r.tramos.find((t) => !t.liberada && t.entrada <= desde && desde < t.salida)
   const valida = fechaUtil(desde) && desde >= minimo && desde <= maximo && tramo !== undefined

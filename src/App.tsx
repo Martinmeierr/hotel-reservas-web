@@ -4,6 +4,8 @@ import { sesion } from './api/cliente.ts'
 import { crearCliente, useCambioDeDia, useSesion } from './api/consultas.ts'
 import { Menu } from './componentes/Menu.tsx'
 import { Aviso, Datos } from './componentes/Partes.tsx'
+import { avisar } from './componentes/avisos.ts'
+import { lugares, ventanas } from './componentes/ventana.ts'
 import { NuevoBloqueo, VerBloqueo } from './dialogos/Bloqueos.tsx'
 import { CambiarClave } from './dialogos/CambiarClave.tsx'
 import { ContextoDialogos, type Abierto } from './dialogos/contexto.ts'
@@ -25,16 +27,22 @@ import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 
 function Dialogos({ d, hoy, fecha, seguir }: { d: Abierto; hoy: string; fecha: string; seguir: (siguiente: Abierto | null) => void }) {
   const cerrar = () => seguir(null)
+  // Cerrada desde la barra, se va: no vuelve al detalle tapando lo que se estaba mirando.
+  const volver = (a: Abierto) => seguir(ventanas.actual?.minimizada() ? null : a)
+  const guardado = (a: Abierto) => {
+    ventanas.seguirMinimizada = ventanas.actual?.minimizada() ?? false
+    seguir(a)
+  }
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => seguir({ tipo: 'comprobante', id: r.id })} />
-    case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => seguir({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => seguir({ tipo: 'detalle', id: r.id })} />
+    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => guardado({ tipo: 'comprobante', id: r.id })} />
+    case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => volver({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => guardado({ tipo: 'detalle', id: r.id })} />
     case 'detalle': return (
       <DetalleReserva
         key={d.id} id={d.id} hoy={hoy} fecha={fecha} alCerrar={cerrar} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })}
         alVer={(id) => seguir({ tipo: 'detalle', id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
       />
     )
-    case 'comprobante': return <VerComprobante id={d.id} alCerrar={() => seguir(d.volver ? { tipo: 'detalle', id: d.id } : null)} />
+    case 'comprobante': return <VerComprobante id={d.id} alCerrar={() => (d.volver ? volver({ tipo: 'detalle', id: d.id }) : cerrar())} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo desde={fecha} alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />
@@ -60,8 +68,25 @@ function Sistema() {
   const consulta = useSesion()
   useCambioDeDia(consulta.data)
   const { hoy, fecha } = consulta.data ?? {}
-  const [dialogo, setDialogo] = useState<Abierto | null>(null)
-  const contexto = useMemo(() => ({ abrir: (d: Abierto) => setDialogo(d) }), [])
+  /** `vez`: cada pedido de la pantalla es un diálogo nuevo; los pasos propios de uno, no. */
+  const [{ dialogo, vez }, setAbierto] = useState<{ dialogo: Abierto | null; vez: number }>({ dialogo: null, vez: 0 })
+  const abierto = useRef(dialogo)
+  useEffect(() => {
+    abierto.current = dialogo
+  }, [dialogo])
+  const contexto = useMemo(() => ({
+    abrir: (d: Abierto) => {
+      // Hay una sola ventana: la que tiene algo cargado no se reemplaza.
+      const v = ventanas.actual
+      if (v?.tipo === 'alta' && d.tipo === 'alta') {
+        if (d.habitacion && d.entrada) v.completar(d.habitacion, d.entrada)
+        else v.traer()
+      } else if (v?.retiene()) {
+        v.traer()
+        if (JSON.stringify(abierto.current) !== JSON.stringify(d)) avisar('Primero guardá o cerrá la ventana que está abierta.')
+      } else setAbierto((a) => ({ dialogo: d, vez: a.vez + 1 }))
+    },
+  }), [])
   const mini = useMenuMini()
   const principal = useRef<HTMLElement>(null)
   const anterior = useRef(pantalla)
@@ -87,7 +112,7 @@ function Sistema() {
         </div>
       </div>
       {/* Cada diálogo sólo puede cerrarse a sí mismo: una respuesta tardía no toca el que se haya abierto después. */}
-      {dialogo && hoy && fecha && <Dialogos d={dialogo} hoy={hoy} fecha={fecha} seguir={(n) => setDialogo((actual) => (actual === dialogo ? n : actual))} />}
+      {dialogo && hoy && fecha && <Dialogos key={vez} d={dialogo} hoy={hoy} fecha={fecha} seguir={(n) => setAbierto((a) => (a.dialogo === dialogo ? { ...a, dialogo: n } : a))} />}
     </ContextoDialogos>
   )
 }
@@ -95,7 +120,10 @@ function Sistema() {
 /** Cada sesión tiene su propia caché: al salir o vencer no queda nada de la anterior. */
 function ConSesion() {
   const [cliente] = useState(crearCliente)
-  useEffect(() => () => cliente.clear(), [cliente])
+  useEffect(() => () => {
+    cliente.clear()
+    lugares.clear()
+  }, [cliente])
   return <QueryClientProvider client={cliente}><Sistema /></QueryClientProvider>
 }
 

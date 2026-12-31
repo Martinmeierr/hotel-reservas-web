@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { dialogo, expect, test } from './apoyo.ts'
+import { descartar, dialogo, expect, test } from './apoyo.ts'
 import { crearSimulado } from './simulado/simulado.ts'
 
 /**
@@ -56,6 +56,7 @@ test('a las 10 en punto todo pasa al día nuevo, sin recargar y sin perder el fo
   await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('A Medio Cargar')
   await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue('2028-03-05')
   await page.keyboard.press('Escape')
+  await descartar(page)
 
   const entradas = page.getByRole('region', { name: 'Entradas de hoy' })
   await expect(entradas).toContainText('faltan entrar 1 de 1')
@@ -77,6 +78,7 @@ test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pas
   await expect(salida).toHaveValue('2027-01-06')
   await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await descartar(page)
 
   await page.getByRole('link', { name: 'Habitaciones' }).click()
   await page.getByRole('button', { name: 'Bloquear por fechas' }).click()

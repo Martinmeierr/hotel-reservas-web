@@ -5,7 +5,9 @@ import { olvidarCobro, useCobroPendiente, type Cobro } from '../api/cobrosPendie
 import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
-import { aLaVista, BotonConfirmar, Campo, Datos, Dialogo, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
+import { Dialogo } from '../componentes/Dialogo.tsx'
+import { useSinGuardar } from '../componentes/ventana.ts'
+import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
@@ -93,6 +95,8 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
   const [medio, setMedio] = useState<Medio>('efectivo')
   const importe = leerPesos(texto)
   const problema = importe === null || importe <= 0 ? 'Ingresá un importe en pesos enteros.' : importe > r.saldo ? `El pago no puede superar el saldo (${pesos(r.saldo)}).` : ''
+
+  useSinGuardar(texto !== miles(r.saldo) || medio !== 'efectivo')
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -243,7 +247,10 @@ export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVe
   const [cambiando, setCambiando] = useState(false)
   const r = consulta.data
   return (
-    <Dialogo titulo={r ? `Habitación ${r.habitacion}` : 'Reserva'} extra={r && <PastillaEstado estado={r.estado} />} alCerrar={alCerrar}>
+    <Dialogo
+      tipo="detalle" titulo={r ? `Habitación ${r.habitacion}` : 'Reserva'} extra={r && <PastillaEstado estado={r.estado} />} alCerrar={alCerrar}
+      resumen={r ? `Hab. ${r.habitacion} · ${corta(r.entrada)} al ${corta(r.salida)} · ${nombreCompleto(r)}` : ''}
+    >
       {r === undefined
         ? <div className="mdl-b"><Datos de={consulta}>{() => null}</Datos></div>
         : cambiando

@@ -13,7 +13,13 @@ const TRAZOS = {
   luna: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   llave: 'M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11 12l9-9M16 7l3 3',
   salir: 'M14 4H5v16h9M10 12h11M17.5 8.5L21 12l-3.5 3.5',
-} satisfies Record<Pantalla | 'flecha' | 'abajo' | 'tilde' | 'luna' | 'llave' | 'salir', string>
+  arriba: 'M6 15l6-6 6 6',
+  agarre: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  achicar: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  agrandar: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  minimizar: 'M6 17h12',
+  cerrar: 'M6 6l12 12M18 6L6 18',
+} satisfies Record<Pantalla | 'flecha' | 'abajo' | 'arriba' | 'tilde' | 'luna' | 'llave' | 'salir' | 'agarre' | 'achicar' | 'agrandar' | 'minimizar' | 'cerrar', string>
 
 export function Icono({ de }: { de: keyof typeof TRAZOS }) {
   return (

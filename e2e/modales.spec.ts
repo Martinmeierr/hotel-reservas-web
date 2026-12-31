@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
+import type { Disponibilidad } from '../src/api/tipos.ts'
 import { abrirReserva, dialogo, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
 /** Área de página de cada pantalla del informe, y lo que se espera de un diálogo grande. */
@@ -19,6 +20,8 @@ const caja = async (l: Locator) => (await l.boundingBox())!
 const modal = (p: Page) => dialogo(p).locator('.mdl-caja')
 const cuerpo = (p: Page) => dialogo(p).locator('.mdl-b')
 const columnas = (grilla: Locator) => grilla.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)
+/** Las otras pruebas dejan habitaciones tomadas hoy que no se pueden liberar: se elige una que esté libre. */
+const habitacionLibre = async (api: Api) => (await api.pedir<Disponibilidad>('GET', `/api/disponibilidad?entrada=${api.hoy}&salida=${api.dia(3)}`)).habitaciones.find((h) => h.libre)!.numero
 const muestra = async (p: Page, nombre: string) => { if (MUESTRAS) await p.screenshot({ path: `${MUESTRAS}/${nombre}.png` }) }
 
 /** Dentro de la ventana, sin desbordar a lo ancho y con los botones indicados a la vista. */
@@ -178,8 +181,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
     })
 
     test('detalle, registrar pago, cambiar de habitación, edición y comprobante', async ({ page, api }) => {
-      const h = ['5', '6', '7', '8', '10'][PANTALLAS.findIndex((x) => x.ancho === ancho)]!
-      await api.vaciar(h)
+      const h = await habitacionLibre(api)
       const nombre = unico('Modal Detalle')
       await api.reservar({ habitacion: h, nombre, telefono: '11 5555-0142', monto: 90_000, sena: 20_000, medio_sena: 'efectivo', notas: 'Llega tarde' })
       await abrirReserva(page, nombre)
@@ -213,8 +215,9 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
       await expect(d.locator('details')).toHaveAttribute('open')
       await expect(d.getByLabel('Fecha de nacimiento')).toBeFocused()
       await expect(d.getByRole('status').filter({ hasText: 'Revisá la fecha de nacimiento' })).toBeInViewport()
-      // Cerrar la edición vuelve al detalle.
+      // Cerrar la edición, que tiene un dato cambiado, pregunta y vuelve al detalle.
       await d.getByRole('button', { name: 'Cerrar' }).click()
+      await page.getByRole('button', { name: 'Descartar' }).click()
       await d.getByRole('button', { name: 'Cerrar' }).click()
 
       await abrirReserva(page, nombre)
@@ -267,12 +270,11 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
 
     test('ver un bloqueo, cambiar la contraseña e importar', async ({ page, api, permitidos }) => {
       permitidos.push(/No se pudo leer el Excel/)
-      const h = ['15', '16', '18', '19', '22'][PANTALLAS.findIndex((x) => x.ancho === ancho)]!
-      await api.vaciar(h)
+      const h = await habitacionLibre(api)
       await api.pedir('POST', '/api/bloqueos', { habitacion: h, desde: api.hoy, hasta: api.dia(3), motivo: 'Pintura' })
       const d = dialogo(page)
       await page.goto('/#/planilla')
-      await page.locator(`[data-habitacion="${h}"] .bar`).first().click()
+      await page.locator(`[data-habitacion="${h}"]`).getByRole('button', { name: /^Pintura/ }).click()
       await entra(page, 'Ver bloqueo', [d.getByRole('button', { name: 'Quitar bloqueo' }), d.getByRole('button', { name: 'Cerrar' })])
       await muestra(page, `bloqueo-${pantalla}`)
       await d.getByRole('button', { name: 'Cerrar' }).click()
@@ -375,9 +377,10 @@ for (const tema of ['light', 'dark'] as const) {
     const cerrar = () => d.getByRole('button', { name: 'Cerrar' }).click()
 
     await abrirAlta(page, api)
-    await elegir(habitacionAlta(page), /^\d+ · [^(]*$/).catch(() => undefined)
+    await elegir(habitacionAlta(page), /^31 · /)
     await revisar('alta')
     await cerrar()
+    await page.getByRole('button', { name: 'Descartar' }).click()
     await abrirReserva(page, nombre)
     await revisar('detalle')
     await d.getByRole('button', { name: 'Cambiar de habitación' }).click()

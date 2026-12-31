@@ -159,3 +159,6 @@ export async function abrirReserva(p: Page, nombre: string, estado?: string) {
   await p.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
   await expect(dialogo(p).getByText('Huésped', { exact: true })).toBeVisible()
 }
+
+/** Cerrar con algo cargado pregunta antes. */
+export const descartar = (p: Page) => p.getByRole('button', { name: 'Descartar' }).click()

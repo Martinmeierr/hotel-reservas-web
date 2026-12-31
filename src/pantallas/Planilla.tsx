@@ -35,9 +35,21 @@ function BarraEstadia({ b, entraHoy, desde, dias }: { b: Barra; entraHoy: boolea
   )
 }
 
+/** Más que el temblor de la mano entre apretar y soltar. */
+const movido = (antes: string, despues: string) => {
+  const b = despues.split(',').map(Number)
+  return antes.split(',').some((v, i) => Math.abs(Number(v) - (b[i] ?? 0)) > 5)
+}
+
 /** Los `dias` seguidos desde `desde`. La de la pantalla los lleva todos; impresa, una por hoja. */
 function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: number }) {
   const { abrir } = useDialogos()
+  /** Dónde estaba el puntero, y la fila, al apretar el botón. */
+  const apretado = useRef('')
+  const donde = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [e.clientX, e.clientY, r.left, r.top].map(Math.round).join()
+  }
   const meses = mesesDe(desde, dias)
   const cortes = meses.slice(1).map((m) => m.inicio)
   const columnas = Array.from({ length: dias }, (_, i) => sumarDias(desde, i))
@@ -69,8 +81,11 @@ function Grilla({ p, desde, dias }: { p: DatosPlanilla; desde: string; dias: num
           {/* Atajo con el mouse: con teclado se llega por «Nueva reserva». */}
           <div
             className="pl-track"
+            onPointerDown={(e) => { apretado.current = donde(e) }}
             onClick={(e) => {
               if (e.target !== e.currentTarget) return
+              // El final de un arrastre o de un desplazamiento no es un clic en un casillero.
+              if (apretado.current && movido(apretado.current, donde(e))) return
               if (!h.activa) {
                 avisar(`La ${h.numero} está fuera de servicio`)
                 return

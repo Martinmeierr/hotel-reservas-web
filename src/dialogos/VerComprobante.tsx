@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { mensajeDe } from '../api/cliente.ts'
 import { useComprobante } from '../api/consultas.ts'
 import { ANCHO, HojaComprobante } from '../componentes/HojaComprobante.tsx'
-import { Campo, Datos, Dialogo, variables } from '../componentes/Partes.tsx'
+import { Dialogo } from '../componentes/Dialogo.tsx'
+import { useVentana } from '../componentes/ventana.ts'
+import { Campo, Datos, variables } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { cargar } from '../lib/cargar.ts'
 import { comprobantes, numeroComprobante, type Comprobante } from '../lib/comprobante.ts'
@@ -47,16 +49,21 @@ function useEscala(ref: RefObject<HTMLElement | null>): number {
   return escala
 }
 
-/** `vigente`: recién traído. Con datos viejos se mira, pero no se imprime: tampoco con Ctrl+P. */
-function Vista({ hojas, vigente, papel, raiz }: { hojas: Comprobante[]; vigente: boolean; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
+/**
+ * `vigente`: recién traído. Con datos viejos se mira, pero no se imprime: tampoco con Ctrl+P.
+ * `pedido`: se tocó «Imprimir» o «Descargar». Con la ventana corrida o minimizada se está usando otra cosa, y lo que se
+ * imprima desde ahí (la planilla) no es el comprobante.
+ */
+function Vista({ hojas, vigente, pedido, papel, raiz }: { hojas: Comprobante[]; vigente: boolean; pedido: boolean; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
   const escala = useEscala(raiz)
+  const { centrada } = useVentana()
   return (
     <>
       <div ref={raiz} className="cmp-vista" style={variables({ '--e': escala })}>
         {hojas.map((c) => <div key={c.numero} className="cmp-marco"><HojaComprobante c={c} /></div>)}
       </div>
       {/* Lo que sale por la impresora: aparte y suelto en el documento, para no arrastrar el diálogo ni la escala. */}
-      {vigente && createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
+      {vigente && (centrada || pedido) && createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
     </>
   )
 }
@@ -70,10 +77,19 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   const [avisando, setAvisando] = useState(false)
   const [ocupado, setOcupado] = useState<'imprimir' | 'pdf' | null>(null)
   const [error, setError] = useState('')
+  const [pedido, setPedido] = useState(false)
+  // No todos los navegadores frenan en `window.print`: la hoja se queda hasta que termina de imprimirse.
+  useEffect(() => {
+    const listo = () => setPedido(false)
+    window.addEventListener('afterprint', listo)
+    return () => window.removeEventListener('afterprint', listo)
+  }, [])
   const listo = vigente && ocupado === null
 
   async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<void> | void) {
     if (!raiz.current) return
+    // La hoja tiene que estar en el documento antes de seguir.
+    flushSync(() => setPedido(true))
     setOcupado(que)
     setError('')
     try {
@@ -102,10 +118,13 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   })
 
   return (
-    <Dialogo titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} tamano="l" sinCerrar alCerrar={alCerrar}>
+    <Dialogo
+      tipo="comprobante" titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} tamano="l" alCerrar={alCerrar}
+      resumen={r ? `Hab. ${r.habitacion} · ${[r.nombre, r.apellido].join(' ').trim()}` : ''}
+    >
       {/* Sin nada que enfocar adentro, para desplazarlo con el teclado tiene que poder enfocarse él. */}
       <div className="mdl-b" tabIndex={0} role="group" aria-label="Vista previa">
-        <Datos de={consulta}>{({ grupo, vaciados }) => <Vista hojas={comprobantes(grupo, id, vaciados)} vigente={vigente} papel={papel} raiz={raiz} />}</Datos>
+        <Datos de={consulta}>{({ grupo, vaciados }) => <Vista hojas={comprobantes(grupo, id, vaciados)} vigente={vigente} pedido={pedido} papel={papel} raiz={raiz} />}</Datos>
       </div>
       <div className="mdl-f cmp-acciones">
         <div className="mdl-sum info">
@@ -119,7 +138,6 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
         <Campo etiqueta="Papel">
           {(campo) => <Selector id={campo} valor={papel} alCambiar={(v) => elegirPapel(v as Papel)} opciones={PAPELES.map(([valor, texto]) => ({ valor, texto }))} />}
         </Campo>
-        <button type="button" className="btn" onClick={alCerrar}>Cerrar</button>
         <button type="button" className="btn" disabled={!listo} onClick={() => void bajar()}>{ocupado === 'pdf' ? 'Armando el PDF…' : 'Descargar PDF'}</button>
         <button type="button" className="btn pri" disabled={!listo} onClick={imprimir}>{avisando ? 'Entendido, imprimir' : 'Imprimir'}</button>
       </div>

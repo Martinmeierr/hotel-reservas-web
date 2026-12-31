@@ -1,4 +1,4 @@
-import { aviso, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
+import { aviso, descartar, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('editar tipo, capacidad y tarifa', async ({ page, api, tipoUnico }) => {
   await api.vaciar('22')
@@ -72,6 +72,7 @@ test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page,
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(2))
   await conLaLista(habitacionAlta(page), (lista) => expect(lista.getByRole('option', { name: hab('25') })).toContainText(`Bloqueada: ${motivo}`))
   await page.keyboard.press('Escape')
+  await descartar(page)
 
   await page.goto('/#/planilla')
   await page.getByRole('button', { name: new RegExp(`^${motivo}`) }).click()

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { larga } from '../src/lib/fechas.ts'
-import { dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
+import { descartar, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
 const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']
 
@@ -100,6 +100,7 @@ for (const tema of ['light', 'dark'] as const) {
     await revisar('alta con designación')
     if (process.env.MUESTRAS) await dialogo(page).screenshot({ path: `${process.env.MUESTRAS}/alta-${tema}.png` })
     await page.keyboard.press('Escape')
+    await descartar(page)
     await page.getByRole('button', { name: `Abrir la reserva de ${nombre}` }).click()
     await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
     await revisar('detalle')

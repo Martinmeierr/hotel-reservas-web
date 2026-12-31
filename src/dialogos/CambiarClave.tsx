@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { ErrorApi, mensajeDe, pedir } from '../api/cliente.ts'
 import { cambiarClave } from '../api/consultas.ts'
 import { avisar } from '../componentes/avisos.ts'
-import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { Campo } from '../componentes/Partes.tsx'
 
 function revisarClaves(actual: string, nueva: string, otra: string): string {
   if (!actual) return 'Escribí la contraseña actual.'
@@ -48,7 +49,7 @@ export function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
     </Campo>
   )
   return (
-    <Dialogo titulo="Cambiar contraseña" alCerrar={alCerrar} ocupado={ocupado}>
+    <Dialogo tipo="clave" titulo="Cambiar contraseña" alCerrar={alCerrar} ocupado={ocupado} sinGuardar={Boolean(actual || nueva || otra)}>
       <form className="mdl-form" onSubmit={(e) => void guardar(e)} noValidate>
         <div className="mdl-b">
           <div className="mdl-g">
@@ -60,7 +61,7 @@ export function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
         </div>
         <div className="mdl-f">
           {error && <div className="mdl-sum bad" role="alert"><b>No se cambió.</b> {error}</div>}
-          <button type="button" className="btn" disabled={ocupado} onClick={alCerrar}>Cancelar</button>
+          <BotonCancelar disabled={ocupado} />
           <button className="cta" disabled={ocupado}>{ocupado ? 'Cambiando…' : 'Cambiar contraseña'}</button>
         </div>
       </form>

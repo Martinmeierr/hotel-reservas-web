@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { mensajeDe } from '../api/cliente.ts'
 import type { Estado } from '../api/tipos.ts'
 import { ESTADOS, type Tono } from '../lib/textos.ts'
@@ -120,70 +120,8 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
   )
 }
 
-/** Los mensajes que aparecen dentro del cuerpo de un diálogo, que puede estar desplazado. */
+/** Para los mensajes que aparecen dentro del cuerpo de un diálogo, que puede estar desplazado. */
 export const aLaVista = (e: Element | null) => e?.scrollIntoView({ block: 'nearest' })
-
-/**
- * `children` es el cuerpo (`.mdl-b`, lo único que se desplaza) y el pie (`.mdl-f`), sueltos o dentro de un `form.mdl-form`.
- * `ocupado`: hay un cambio guardándose y no se puede cerrar hasta saber cómo terminó. */
-export function Dialogo({ titulo, extra, alCerrar, tamano = 'm', sinCerrar = false, ocupado = false, children }: {
-  titulo: string
-  extra?: ReactNode
-  alCerrar: () => void
-  /** `m`: formularios cortos y detalles. `l`: formularios largos, listas y el comprobante. */
-  tamano?: 'm' | 'l'
-  /** El botón de cerrar lo pone quien lo usa, junto a sus acciones. */
-  sinCerrar?: boolean
-  ocupado?: boolean
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const id = useId()
-  // De layout, no de efecto común: hay que cerrarlo antes de que salga del documento para que devuelva el foco.
-  useLayoutEffect(() => {
-    const d = ref.current
-    if (d && !d.open) d.showModal()
-    return () => d?.close()
-  }, [])
-  // Al abrirse el teclado del teléfono la ventana se achica: el campo que se está escribiendo tiene que seguir a la vista.
-  useEffect(() => {
-    const vista = window.visualViewport
-    const seguir = () => {
-      const e = document.activeElement
-      if (e?.matches('input, textarea, select') && ref.current?.contains(e)) aLaVista(e)
-    }
-    vista?.addEventListener('resize', seguir)
-    return () => vista?.removeEventListener('resize', seguir)
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      className="mdl"
-      aria-labelledby={id}
-      onCancel={(e) => {
-        // Cancelar el selector de archivos también dispara «cancel», y burbujea.
-        if (e.target !== e.currentTarget) return
-        e.preventDefault()
-        if (!ocupado) alCerrar()
-      }}
-      onClose={(e) => {
-        // Chrome deja cerrar con un segundo Escape aunque se haya cancelado el primero.
-        const d = e.currentTarget
-        if (e.target === d && ocupado && d.isConnected && !d.open) d.showModal()
-      }}
-    >
-      {/* La lista de los selectores se monta en el <dialog>, fuera de esta caja: así no la recorta. */}
-      <div className={`mdl-caja is-${tamano}`}>
-        <div className="mdl-h">
-          <h2 id={id}>{titulo}</h2>
-          {extra}
-          {!sinCerrar && <button type="button" className="btn sm" disabled={ocupado} onClick={alCerrar}>Cerrar</button>}
-        </div>
-        {children}
-      </div>
-    </dialog>
-  )
-}
 
 export function Aviso() {
   const aviso = useAviso()

@@ -4,7 +4,8 @@ import { useEdicionHabitacion, useTipos, type EdicionHabitacion } from '../api/c
 import type { Habitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
-import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { leerPesos, miles } from '../lib/plata.ts'
 import { CrearTipo } from './Tipos.tsx'
@@ -58,8 +59,10 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
     })
   }
 
+  const sinGuardar = tipo !== h.tipo || capacidad !== String(h.capacidad ?? '') || tarifa !== (h.tarifa_base === null ? '' : miles(h.tarifa_base))
+
   return (
-    <Dialogo titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending || creando}>
+    <Dialogo tipo="habitacion" titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending || creando} sinGuardar={sinGuardar} resumen={tipo}>
       <form className="mdl-form" onSubmit={guardar} onChange={() => setAviso('')} noValidate>
         <div className="mdl-b">
           <div className="mdl-g">
@@ -92,7 +95,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
         </div>
         <div className="mdl-f">
           {aviso && <div className="mdl-sum bad" role="alert"><b>No se guardó.</b> {aviso}</div>}
-          <button type="button" className="btn" disabled={editar.isPending || creando} onClick={alCerrar}>Cancelar</button>
+          <BotonCancelar disabled={editar.isPending || creando} />
           <button className="cta" disabled={editar.isPending || creando}>{editar.isPending ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </form>

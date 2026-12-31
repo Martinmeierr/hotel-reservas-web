@@ -3,7 +3,9 @@ import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { admiteDesignar, useBorrarTipo, useEdicionTipo, useNuevoTipo, useTipos, type DatosTipo } from '../api/consultas.ts'
 import type { TipoHabitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
-import { aLaVista, BotonConfirmar, Campo, Datos, Dialogo } from '../componentes/Partes.tsx'
+import { Dialogo } from '../componentes/Dialogo.tsx'
+import { useSinGuardar } from '../componentes/ventana.ts'
+import { aLaVista, BotonConfirmar, Campo, Datos } from '../componentes/Partes.tsx'
 import { MAX_PAX } from '../lib/pax.ts'
 import { plural } from '../lib/texto.ts'
 
@@ -45,6 +47,7 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
   const [personas, setPersonas] = useState('')
   const cuantas = useRef<HTMLInputElement>(null)
   const conPersonas = admiteDesignar(useTipos().data?.tipos)
+  useSinGuardar(Boolean(limpio(texto) || personas.trim()))
 
   async function crear() {
     if (enviando.current || bloqueado) return
@@ -132,6 +135,7 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
   const campo = useRef<HTMLInputElement>(null)
   const boton = useRef<HTMLButtonElement>(null)
   const volver = useRef(false)
+  useSinGuardar(texto !== null && (texto !== t.nombre || personas !== abiertas))
 
   useEffect(() => {
     if (!editando) return
@@ -258,7 +262,7 @@ export function Tipos({ alCerrar }: { alCerrar: () => void }) {
   }
   const huerfano = fallo && !consulta.data?.tipos.some((t) => t.id === fallo.id)
   return (
-    <Dialogo titulo="Tipos de habitación" tamano="l" alCerrar={alCerrar} ocupado={ocupado || creando}>
+    <Dialogo tipo="tipos" titulo="Tipos de habitación" tamano="l" alCerrar={alCerrar} ocupado={ocupado || creando}>
       {/* Fuera del cuerpo: agregar queda a la vista por larga que sea la lista. */}
       <div className="mdl-fijo">
         <CrearTipo accion="Agregar" campo={campo} texto={nuevo} alCambiar={setNuevo} alCrear={() => setNuevo('')} alOcupar={setCreando} bloqueado={ocupado} />

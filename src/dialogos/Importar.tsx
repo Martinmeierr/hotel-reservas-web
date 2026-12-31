@@ -3,7 +3,8 @@ import { mensajeDe } from '../api/cliente.ts'
 import { simularImportacion, useImportar } from '../api/consultas.ts'
 import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
-import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { buscarEncabezado, CAMPOS, columnaPorNoche, leerFilas, leerTexto, mapearColumnas, MAX_FILAS, OBLIGATORIOS, type Campo as CampoExcel, type Hoja, type Mapeo } from '../lib/excel.ts'
 import { cargar } from '../lib/cargar.ts'
@@ -127,7 +128,10 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   }
   const muestra = duda && !porNoche ? [] : lectura?.filas.slice(0, 5) ?? []
   return (
-    <Dialogo tamano="l" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}>
+    <Dialogo
+      tipo="importar" tamano="l" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}
+      sinGuardar={!final && (archivo !== null || ocupado !== '')} resumen={archivo?.nombre ?? ''}
+    >
       <div className="mdl-b">
         {final ? (
           <>
@@ -225,7 +229,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
           <button type="button" className="cta" onClick={alCerrar}>Listo</button>
         ) : (
           <>
-            <button type="button" className="btn" disabled={importar.isPending} onClick={alCerrar}>Cancelar</button>
+            <BotonCancelar disabled={importar.isPending} />
             <button type="button" className="cta" disabled={!previa?.importadas || importar.isPending} onClick={confirmar}>{previa?.importadas ? `Importar ${plural(previa.importadas, 'reserva')}` : 'Importar'}</button>
           </>
         )}

@@ -261,6 +261,8 @@ test('@webkit sin lugar debajo, la lista abre hacia arriba y no se recorta', asy
   await abrirReserva(page, nombre)
   const medio = dialogo(page).getByLabel('Medio')
   await medio.evaluate((e) => e.scrollIntoView({ block: 'end' }))
+  // Al ras del borde, el propio clic de la prueba puede correr un píxel: se mide después de ese acomodo.
+  await medio.click({ trial: true })
   const antes = await caja(medio)
   await medio.click()
   await expect(lista(page)).toBeVisible()

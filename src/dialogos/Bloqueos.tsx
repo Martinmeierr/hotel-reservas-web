@@ -3,7 +3,8 @@ import { ErrorApi, mensajeDe } from '../api/cliente.ts'
 import { useDisponibilidad, useNuevoBloqueo, useQuitarBloqueo } from '../api/consultas.ts'
 import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
-import { BotonConfirmar, Campo, Dialogo, PastillaEstado } from '../componentes/Partes.tsx'
+import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { BotonConfirmar, Campo, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { corta, diasEntre, fechaUtil, sumarDias } from '../lib/fechas.ts'
 import { plural } from '../lib/texto.ts'
@@ -46,8 +47,9 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
     })
   }
   const listo = revision.tono === 'ok'
+  const sinGuardar = d.habitacion !== '' || d.motivo !== '' || d.desde !== desde || d.hasta !== sumarDias(desde, 1)
   return (
-    <Dialogo titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending}>
+    <Dialogo tipo="bloqueo" titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending} sinGuardar={sinGuardar} resumen={[d.habitacion && `Hab. ${d.habitacion}`, d.motivo].filter(Boolean).join(' · ')}>
       <form className="mdl-form" onSubmit={guardar} noValidate>
         <div className="mdl-b">
           <div className="mdl-g">
@@ -70,7 +72,7 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
             : falta
               ? <div className="mdl-sum bad" role="alert"><b>Falta el motivo.</b></div>
               : <div className={`mdl-sum ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `Se bloquea ${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}.` : revision.resto}</div>}
-          <button type="button" className="btn" disabled={nuevo.isPending} onClick={alCerrar}>Cancelar</button>
+          <BotonCancelar disabled={nuevo.isPending} />
           <button className="cta" disabled={!listo || nuevo.isPending}>{nuevo.isPending ? 'Bloqueando…' : 'Bloquear'}</button>
         </div>
       </form>
@@ -81,7 +83,7 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
 export function VerBloqueo({ b, alCerrar }: { b: Barra; alCerrar: () => void }) {
   const quitar = useQuitarBloqueo()
   return (
-    <Dialogo titulo={`Habitación ${b.habitacion}`} extra={<PastillaEstado estado="bloqueo" />} alCerrar={alCerrar}>
+    <Dialogo tipo="verBloqueo" titulo={`Habitación ${b.habitacion}`} extra={<PastillaEstado estado="bloqueo" />} alCerrar={alCerrar} resumen={b.nombre}>
       <div className="mdl-b">
         <dl className="dl">
           <dt>Motivo</dt><dd>{b.nombre}</dd>

@@ -1,10 +1,11 @@
-import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { admiteDesignar, useAlta, useDisponibilidad, useEdicion, useHabitaciones, useTipos } from '../api/consultas.ts'
 import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
-import { Campo, Dialogo } from '../componentes/Partes.tsx'
+import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { aLaVista, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { vigentes } from '../lib/comprobante.ts'
 import { corta, diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
@@ -79,12 +80,12 @@ const importe = (t: string) => (t.trim() === '' ? 0 : leerPesos(t))
 const PUEDE_SER_ESA = 'Puede ser la reserva que acabás de cargar: revisá Reservas antes de elegir otra habitación.'
 
 /** Un grupo del formulario. `nota` acompaña al título; con poco ancho, baja debajo de sus campos. */
-function GrupoCampos({ titulo, nota, children }: { titulo: string; nota?: ReactNode; children: ReactNode }) {
+function GrupoCampos({ titulo, nota, grilla, children }: { titulo: string; nota?: ReactNode; grilla?: Ref<HTMLDivElement>; children: ReactNode }) {
   const id = useId()
   return (
     <section className="mdl-grp" aria-labelledby={id}>
       <h3 id={id}>{titulo}</h3>
-      <div className="mdl-g">{children}</div>
+      <div ref={grilla} className="mdl-g">{children}</div>
       <div className="mdl-nota">{nota}</div>
     </section>
   )
@@ -130,11 +131,16 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     desayuno: r?.desayuno == null ? '' : r.desayuno ? 'si' : 'no',
     estacionamiento: r?.estacionamiento ?? '',
   }))
+  /** Como estaba antes de que nadie tocara nada: lo que propone el sistema no cuenta como cargado. */
+  const [inicial, setInicial] = useState(d)
   // A las 10 el alta que nadie fechó pasa al día nuevo: si no, guardaría una noche que ya terminó.
   const [dia, setDia] = useState(hoy)
   if (dia !== hoy) {
     setDia(hoy)
-    if (!r && !entradaInicial && d.entrada === dia && d.salida === sumarDias(dia, 1)) setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
+    if (!r && !entradaInicial && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
+      setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
+      setInicial({ ...inicial, entrada: hoy, salida: sumarDias(hoy, 1) })
+    }
   }
   /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
   const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
@@ -145,6 +151,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const idPax = useId()
   const nombre = useRef<HTMLInputElement>(null)
   const comprobante = useRef<HTMLDetailsElement>(null)
+  const estadia = useRef<HTMLDivElement>(null)
+  /** La línea que se completó desde la planilla y hay que mostrar. */
+  const [mostrar, setMostrar] = useState<{ linea: number } | null>(null)
+  useEffect(() => {
+    if (!mostrar) return
+    const campos = estadia.current?.querySelectorAll('.is-otra')
+    aLaVista((mostrar.linea ? campos?.[mostrar.linea - 1] : estadia.current) ?? null)
+  }, [mostrar])
   const alta = useAlta()
   const edicion = useEdicion(r?.id ?? 0)
 
@@ -190,10 +204,32 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const cuenta = cuentaDe(d)
   const sobrePax = preparando ? undefined : ayudaPax(d.pax, cuenta)
   /** Cambia habitaciones o designaciones, y con ellas el Pax si corresponde. */
-  function ponerHabitaciones(cambio: Partial<Pick<Borrador, 'habitacion' | 'otras' | 'designaciones'>>, designo = false) {
+  function ponerHabitaciones(cambio: Partial<Pick<Borrador, 'habitacion' | 'otras' | 'designaciones' | 'entrada' | 'salida'>>, designo = false) {
     const despues = cuentaDe({ ...d, ...cambio })
     poner({ ...cambio, pax: completarPax(d.pax, cuenta, despues, designo) })
   }
+  /** Un casillero vacío de la planilla, con esta alta abierta: la completa en lugar de abrir otra. */
+  function completar(habitacion: string, entrada: string) {
+    if (enviando.current) return avisar('Esperá a que termine de guardar.')
+    let linea = 0
+    if (!d.otras.length) {
+      // Se corren las fechas y se conservan las noches.
+      ponerHabitaciones({ habitacion, entrada, salida: sumarDias(entrada, Math.max(1, noches)) })
+    } else {
+      if (todas.includes(habitacion)) return avisar(`La ${habitacion} ya está en esta reserva.`)
+      linea = todas.indexOf('')
+      if (linea < 0) return avisar('Ya están elegidas todas las habitaciones: cambiala desde el formulario.')
+      // Las fechas son de todo el grupo: no se tocan.
+      ponerHabitaciones(linea ? { otras: d.otras.map((x, j) => (j === linea - 1 ? habitacion : x)) } : { habitacion })
+    }
+    setMostrar({ linea })
+    avisar(d.otras.length ? `Habitación ${habitacion} agregada. Las fechas no cambiaron.` : `Habitación ${habitacion}, entrada ${corta(entrada)}`)
+  }
+
+  const comparable = (b: Borrador) => JSON.stringify({ ...b, pax: b.pax.texto })
+  const sinGuardar = comparable(d) !== comparable(inicial) || (monto !== null && monto !== (r ? miles(r.monto) : sugerido === null ? '' : miles(sugerido)))
+  const resumen = [error?.fuerte, todas.some(Boolean) && `Hab. ${todas.filter(Boolean).join(', ')}`, esFecha(d.entrada) && esFecha(d.salida) && `${corta(d.entrada)} al ${corta(d.salida)}`, [d.nombre, d.apellido].join(' ').trim()].filter(Boolean).join(' · ')
+
   const designar = (i: number) => {
     const [n = '', valor = ''] = [todas[i], d.designaciones[i]]
     const tipo = lasHabitaciones.data?.habitaciones.find((h) => h.numero === n)?.tipo ?? opciones.find((h) => h.numero === n)?.tipo
@@ -321,11 +357,15 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   )
 
   return (
-    <Dialogo titulo={r ? 'Editar reserva' : 'Nueva reserva'} tamano="l" extra={deMadrugada} alCerrar={alCerrar} ocupado={guardando}>
+    <Dialogo
+      tipo={r ? 'edicion' : 'alta'} titulo={r ? 'Editar reserva' : 'Nueva reserva'} tamano="l" extra={deMadrugada}
+      alCerrar={alCerrar} ocupado={guardando} sinGuardar={sinGuardar} resumen={resumen} {...(!r && { alCompletar: completar })}
+    >
       <form className="mdl-form" onSubmit={(e) => void guardar(e)} noValidate>
         <div className="mdl-b">
           <GrupoCampos
             titulo="Estadía"
+            grilla={estadia}
             nota={
               <>
                 {!r && d.habitacion && !todas.includes('') && todas.length < MAX_HABITACIONES && (
@@ -453,7 +493,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
         </div>
         <div className="mdl-f">
           <div className={`mdl-sum ${mensaje.tono}`} role="status"><b>{mensaje.fuerte}</b> {mensaje.resto}</div>
-          <button type="button" className="btn" disabled={guardando} onClick={alCerrar}>Cancelar</button>
+          <BotonCancelar disabled={guardando} />
           <button className="cta" disabled={guardando || revision.tono !== 'ok'}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
         </div>
       </form>

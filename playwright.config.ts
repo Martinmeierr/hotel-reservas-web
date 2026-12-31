@@ -39,14 +39,15 @@ export default defineConfig({
   },
   projects: [
     { name: 'preparar', testMatch: 'preparar.setup.ts' },
-    { name: 'escritorio', testIgnore: ['celular.spec.ts', 'acceso.spec.ts', 'modales.spec.ts'], use: { ...pagina, ...conSesion }, dependencies: ['preparar'] },
+    { name: 'escritorio', testIgnore: ['celular.spec.ts', 'acceso.spec.ts', 'modales.spec.ts', 'ventana.spec.ts'], use: { ...pagina, ...conSesion }, dependencies: ['preparar'] },
     { name: 'celular', testMatch: 'celular.spec.ts', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, ...conSesion }, dependencies: ['preparar'] },
     // Cómo se escribe una fecha depende del navegador. Sólo en Mac: el WebKit de Linux no trae el mismo campo que Safari.
     ...(process.platform === 'darwin' ? [{ name: 'webkit', testMatch: ['planilla.spec.ts', 'selectores.spec.ts'], grep: /@webkit/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 }, ...conSesion }, dependencies: ['preparar'] }] : []),
     // Los diálogos se miden en muchas pantallas y reusan habitaciones de las otras pruebas: van después y de a una.
-    { name: 'modales', testMatch: 'modales.spec.ts', workers: 1, use: { ...pagina, ...conSesion }, dependencies: ['escritorio', 'celular'] },
+    { name: 'modales', testMatch: ['modales.spec.ts', 'ventana.spec.ts'], workers: 1, use: { ...pagina, ...conSesion }, dependencies: process.platform === 'darwin' ? ['escritorio', 'celular', 'webkit'] : ['escritorio', 'celular'] },
+    ...(process.platform === 'darwin' ? [{ name: 'ventana-webkit', testMatch: 'ventana.spec.ts', grep: /@webkit/, workers: 1, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 }, ...conSesion }, dependencies: ['modales'] }] : []),
     // Cambia la contraseña y bloquea el ingreso: va al final para no molestar al resto.
-    { name: 'acceso', testMatch: 'acceso.spec.ts', use: { ...pagina, ...conSesion }, dependencies: ['modales'] },
+    { name: 'acceso', testMatch: 'acceso.spec.ts', use: { ...pagina, ...conSesion }, dependencies: process.platform === 'darwin' ? ['ventana-webkit'] : ['modales'] },
   ],
   webServer: [
     simulado

@@ -28,7 +28,7 @@ Había 15 `<select>` en el código. No había `<datalist>` ni listas desplegable
 
 ## Decisiones
 
-- **Biblioteca: Headless UI 2.2.10.** Radix UI Select agrega etiquetas `<style>` al abrir (su lista y el bloqueo de scroll) y la política de seguridad del sitio (`style-src 'self'`) las rechaza. React Aria hace lo mismo al registrar la pulsación.
+- **Biblioteca: Headless UI 2.2.10.** React Aria agrega etiquetas `<style>` al registrar la pulsación y la política de seguridad del sitio (`style-src 'self'`) las rechaza. Radix UI Select no se probó en esta versión: sobre él no se afirma nada.
 - **Dentro de un diálogo** la lista se monta en el `<dialog>` (afuera quedaría inerte) y se muestra en la capa superior (`popover`): ni el scroll, ni `overflow: hidden`, ni `container-type` de la caja que la contiene la recortan o la corren.
 - **Con pantalla táctil** (`pointer: coarse`) el mismo componente usa el `<select>` del teléfono, con el campo cerrado igual. El motivo de las no disponibles va entre paréntesis.
 - **Borde de 1,5 px:** Chrome lo dibuja de 1 px; Safari, entero.
