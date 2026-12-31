@@ -253,9 +253,17 @@ test('grupo: alta de dos habitaciones, un solo comprobante, y al cancelar una de
   await d.getByRole('button', { name: 'Tocá de nuevo para confirmar' }).click()
   await expect(d.getByText('Cancelada', { exact: true })).toBeVisible()
   await d.getByRole('button', { name: 'Ver comprobante' }).click()
-  await expect(hoja(page)).toContainText(/TOTAL\$\s150\.001/)
+  // Abierto desde la cancelada, es el de ella.
+  await expect(hoja(page).getByText('CANCELADA')).toBeVisible()
+  await expect(hoja(page)).toContainText(/TOTAL\$\s150\.000/)
+  await expect(hoja(page).getByText('130', { exact: true })).toBeVisible()
+  await sacar(page, 'grupo-desde-la-cancelada', [`N° ${numero}`, 'Saldo $ 100.000'])
+  await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+  await d.getByRole('button', { name: 'Ver la 139' }).click()
+  await d.getByRole('button', { name: 'Ver comprobante' }).click()
   await expect(hoja(page).getByText('139', { exact: true })).toBeVisible()
   await expect(hoja(page).getByText('CANCELADA')).toHaveCount(0)
+  await sacar(page, 'grupo-con-una-cancelada', ['$ 150.001', '$ 50.000', 'La 130 se canceló: su seña de $ 50.000 no está incluida'])
 })
 
 test('con diez habitaciones el encabezado aguanta', async ({ page, api }) => {
@@ -277,6 +285,67 @@ test('con diez habitaciones el encabezado aguanta', async ({ page, api }) => {
   expect(await desbordes(page)).toEqual([])
   expect(await hoja(page).locator('.cmp-head').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThanOrEqual(54)
   await sacar(page, 'grupo-de-diez', ['129 · 130 · 131 · 132 · 133', '135 · 136 · 137 · 138 · 139', '2 noches × $ 900.000', '$ 1.800.000'])
+})
+
+test('las notas entran sin mover nada, solas o las dos juntas, con los importes más largos', async ({ page, api }) => {
+  await api.vaciar('130')
+  const r = await api.reservar({ habitacion: '130', nombre: nombreDe('Notas Largas'), entrada: api.dia(140), salida: api.dia(143), monto: 1_250_000 })
+  const g = (habitacion: string, i: number, mas: object = {}) => ({ ...r, id: i ? 9_000_000 + i : r.id, habitacion, grupo: 1, tramos: r.tramos.map((t) => ({ ...t, habitacion })), ...mas })
+  let grupo: ReturnType<typeof g>[] = []
+  await page.route(/\/api\/reservas\/\d+(\/historial)?$/, async (ruta) => {
+    const x = grupo.find((y) => ruta.request().url().endsWith(`/${y.id}`))
+    await ruta.fulfill({ json: x ? { ...x, grupo_reservas: grupo } : { cambios: [] }, headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  const medir = async (otras: ReturnType<typeof g>[]) => {
+    grupo = [g('130', 0), ...otras]
+    await page.goto('/#/reservas')
+    await page.reload()
+    await page.getByLabel('Buscar reservas').fill(r.nombre)
+    await page.getByRole('button', { name: `Abrir la reserva de ${r.nombre}` }).click()
+    await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+    await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeEnabled()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await desbordes(page)).toEqual([])
+    return hoja(page).evaluate((h) => {
+      const firma = h.querySelector('.cmp-sign')!.getBoundingClientRect().top
+      return {
+        filas: [...h.querySelectorAll<HTMLElement>('.cmp-row, .cmp-sign, .cmp-foot, .cmp-rule')].map((e) => [e.offsetTop, e.offsetHeight]),
+        notas: [...h.querySelectorAll<HTMLElement>('.cmp-nota')].map((e) => ({ texto: e.textContent.replaceAll('\u00a0', ' '), entra: e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().bottom <= firma })),
+      }
+    })
+  }
+  const cancelada = { estado: 'cancelada', sena: 1_250_000 }
+  const limpia = await medir([])
+  for (const [otras, notas] of [
+    [[g('131', 1, cancelada)], ['La 131 se canceló: su seña de $ 1.250.000 no está incluida']],
+    [[g('131', 1, { ...cancelada, estado: 'no_show' })], ['La 131 no se presentó: su seña de $ 1.250.000 no está incluida']],
+    [[g('131', 1, cancelada), g('132', 2, cancelada), g('133', 3, cancelada)], ['Canceladas 131, 132 y 133: señas por $ 3.750.000 no incluidas']],
+    [['131', '132', '133', '135'].map((h, i) => g(h, i + 1, { ...cancelada, estado: i ? 'cancelada' : 'no_show' })), ['No cuentan 4 habitaciones: señas por $ 5.000.000 no incluidas']],
+    [[g('139', 1, { salida: api.dia(142) }), g('131', 2, cancelada), g('132', 3, cancelada), g('133', 4, cancelada)], ['Canceladas 131, 132 y 133: señas por $ 3.750.000 no incluidas', 'Importes del grupo completo (A y B): se cobran una sola vez']],
+  ] as const) {
+    const m = await medir([...otras])
+    expect(m.notas).toEqual(notas.map((texto) => ({ texto, entra: true })))
+    expect(m.filas).toEqual(limpia.filas)
+  }
+  await sacar(page, 'grupo-dos-notas', ['Canceladas 131, 132 y 133', 'Importes del grupo completo'], { paginas: 2 })
+})
+
+test('si no se pudieron actualizar los datos, ni Ctrl+P saca una hoja vieja', async ({ page, api, permitidos }) => {
+  permitidos.push(/403/)
+  await api.vaciar('130')
+  const nombre = nombreDe('Hoja Vieja')
+  await api.reservar({ habitacion: '130', nombre, entrada: api.dia(60), salida: api.dia(61) })
+  await abrirReserva(page, nombre)
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeEnabled()
+  await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+  await page.route(/\/api\/reservas\/\d+$/, (r) => r.fulfill({ status: 403, json: { error: 'x', mensaje: 'Falló.' }, headers: { 'Access-Control-Allow-Origin': '*' } }))
+  await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
+  await expect(comprobante(page).getByText('Esto puede estar desactualizado.')).toBeVisible()
+  await expect(comprobante(page).getByRole('button', { name: 'Imprimir' })).toBeDisabled()
+  const ruta = test.info().outputPath('ctrl-p.pdf')
+  await page.pdf({ path: ruta, preferCSSPageSize: true })
+  expect(leerPdf(ruta).texto).not.toContain('Documento no válido como factura')
 })
 
 test('si se publicó una versión nueva con la pestaña abierta, dice que recargue; sin internet, dice eso', async ({ page, api, permitidos }) => {

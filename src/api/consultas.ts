@@ -6,6 +6,7 @@ import type {
   AltaReserva, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
   ResultadoImportar, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
+import { VACIABLES } from '../lib/comprobante.ts'
 
 const MEDIO_MINUTO = 30_000
 /** Importar 2000 filas o exportar todo puede tardar. */
@@ -55,8 +56,15 @@ export const useComprobante = (id: number) =>
     queryKey: ['comprobante', id],
     queryFn: async ({ signal }) => {
       const una = await pedir<ReservaDetalle>('GET', `/api/reservas/${id}`, { signal })
-      if (!una.grupo_reservas.length) return [una]
-      return Promise.all(una.grupo_reservas.map((g) => (g.id === id ? Promise.resolve(una) : pedir<ReservaDetalle>('GET', `/api/reservas/${g.id}`, { signal }))))
+      if (!una.grupo_reservas.length) return { grupo: [una], vaciados: {} }
+      const grupo = await Promise.all(una.grupo_reservas.map((g) => (g.id === id ? Promise.resolve(una) : pedir<ReservaDetalle>('GET', `/api/reservas/${g.id}`, { signal }))))
+      // Vacío en una y cargado en otra: el historial dice si se borró a propósito o si nunca se cargó.
+      const dudosas = grupo.filter((r) => VACIABLES.some((k) => !r[k] && grupo.some((x) => x[k])))
+      const vaciados = await Promise.all(dudosas.map(async (r) => {
+        const { cambios } = await pedir<{ cambios: Cambio[] }>('GET', `/api/reservas/${r.id}/historial`, { signal })
+        return [r.id, VACIABLES.filter((k) => !r[k] && cambios.some((c) => c.entidad === 'reserva' && c.antes?.[k] && c.despues?.[k] === ''))] as const
+      }))
+      return { grupo, vaciados: Object.fromEntries(vaciados) }
     },
     staleTime: 0,
   })

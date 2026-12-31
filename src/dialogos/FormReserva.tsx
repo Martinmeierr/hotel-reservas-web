@@ -70,12 +70,18 @@ function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, hoy: stri
 /** Una seña vacía vale 0; una que no se entiende, null. */
 const importe = (t: string) => (t.trim() === '' ? 0 : leerPesos(t))
 
-function errorServidor(e: unknown, esAlta: boolean): Resultado {
+const PUEDE_SER_ESA = 'Puede ser la reserva que acabás de cargar: revisá Reservas antes de elegir otra habitación.'
+
+/** `repetida`: el intento anterior quedó sin respuesta y era por estas mismas habitaciones. */
+function errorServidor(e: unknown, esAlta: boolean, repetida: boolean): Resultado {
   if (esIncierto(e)) {
     return {
       tono: 'bad', fuerte: 'No sabemos si se guardó.',
       resto: esAlta ? 'La reserva pudo haberse guardado: revisá Reservas antes de repetirla.' : 'Los cambios pudieron haberse guardado. Volver a guardarlos no los duplica.',
     }
+  }
+  if (repetida && e instanceof ErrorApi && e.estado === 409 && e.codigo !== 'fuera_de_servicio' && e.choque?.reserva_id !== null) {
+    return { tono: 'bad', fuerte: 'Este intento no se guardó.', resto: `${e.choque ? textoChoque(e.choque) : mensajeDe(e)} ${PUEDE_SER_ESA}` }
   }
   if (e instanceof ErrorApi && e.choque) return { tono: 'bad', fuerte: 'No se guardó.', resto: textoChoque(e.choque) }
   return { tono: 'bad', fuerte: 'No se guardó.', resto: mensajeDe(e) }
@@ -108,6 +114,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
   const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
   const [error, setError] = useState<Resultado | null>(null)
+  /** Las habitaciones de un alta que quedó sin respuesta: pudo haberse guardado. */
+  const [dudosas, setDudosas] = useState<string[]>([])
   const enviando = useRef(false)
   const nombre = useRef<HTMLInputElement>(null)
   const comprobante = useRef<HTMLDetailsElement>(null)
@@ -137,7 +145,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
         entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, otras: d.otras, monto: montoTexto.trim() === '' ? undefined : leerPesos(montoTexto), sena: importe(d.sena), pagado: r?.pagado ?? 0,
         habitaciones: controla ? habitaciones : null,
       })
-  const mensaje = error ?? revision
+  const ocupadaPorEsa = opciones.some((h) => !h.libre && h.choque && h.choque.reserva_id !== null && todas.includes(h.numero) && dudosas.includes(h.numero))
+  const mensaje = error ?? (ocupadaPorEsa && revision.tono === 'bad' ? { ...revision, resto: `${revision.resto} ${PUEDE_SER_ESA}` } : revision)
   const guardando = alta.isPending || edicion.isPending
 
   function poner(cambio: Partial<Borrador>) {
@@ -216,7 +225,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       avisar(`Reserva guardada: ${d.otras.length ? `habitaciones ${enumerar(todas)}` : `habitación ${guardada.habitacion}`}, ${plural(guardada.noches, 'noche')}`)
       alGuardar(guardada)
     } catch (err) {
-      setError(errorServidor(err, !r))
+      if (!r && esIncierto(err)) setDudosas((l) => [...l, ...todas])
+      setError(errorServidor(err, !r, todas.some((h) => dudosas.includes(h))))
     } finally {
       enviando.current = false
     }

@@ -69,6 +69,42 @@ describe('alta con resultado incierto', () => {
     expect(await dialogo().findByText(/pudo haberse guardado/)).toHaveTextContent(/Reservas/)
     expect(dialogo().queryByText('No se guardó.')).toBeNull()
   })
+  it('se guardó pero la respuesta se perdió: al reintentar avisa que puede ser ésa misma', async () => {
+    const t = montar()
+    await abrirAlta(t)
+    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    // La disponibilidad queda vieja: así el reintento llega a la API y vuelve con 409.
+    const vieja = t.llamar('GET', `/api/disponibilidad?entrada=${HOY}&salida=2027-01-11`)
+    let lista: unknown = vieja
+    t.control.interceptar = (m, r) => {
+      if (r.startsWith('/api/disponibilidad')) return lista ? { estado: 200, cuerpo: lista } : undefined
+      if (m !== 'POST' || r !== '/api/reservas') return undefined
+      t.control.interceptar = (_, otra) => (otra.startsWith('/api/disponibilidad') && lista ? { estado: 200, cuerpo: lista } : undefined)
+      t.llamar('POST', r, t.pedidos.at(-1)?.cuerpo)
+      throw new TypeError('Failed to fetch')
+    }
+    await t.usuario.click(guardar())
+    await dialogo().findByText(/pudo haberse guardado/)
+    await t.usuario.click(guardar())
+    const aviso = await dialogo().findByText(/ya está tomada/)
+    expect(aviso).toHaveTextContent(/Puede ser la reserva que acabás de cargar: revisá Reservas antes de elegir otra habitación/)
+    expect(dialogo().queryByText('No se guardó.')).toBeNull()
+    // Y también si lo dice el control previo, sin llegar a guardar.
+    lista = undefined
+    await t.usuario.clear(dialogo().getByLabelText('Salida'))
+    await t.usuario.type(dialogo().getByLabelText('Salida'), '2027-01-12')
+    expect(await dialogo().findByText(/No se puede guardar/)).toBeVisible()
+    expect(dialogo().getByText(/ya está tomada/)).toHaveTextContent(/Puede ser la reserva que acabás de cargar/)
+  })
+  it('un 409 sin intento dudoso previo no lo insinúa', async () => {
+    const t = montar()
+    await abrirAlta(t)
+    await t.usuario.type(dialogo().getByLabelText('Monto total ($)'), '1000')
+    const h = dialogo().getByLabelText<HTMLSelectElement>(/^Habitación/).value
+    t.reservar({ habitacion: h, nombre: 'Se Adelantó' })
+    await t.usuario.click(guardar())
+    expect(await dialogo().findByText(/ya está tomada/)).not.toHaveTextContent(/Puede ser la reserva/)
+  })
 })
 
 describe('un diálogo no se cierra mientras guarda', () => {

@@ -14,6 +14,8 @@ const Importe = ({ k, r, clase = '', importe = '' }: { k: ReactNode; r: Renglon;
 )
 
 export function HojaComprobante({ c }: { c: Comprobante }) {
+  // Una nota por columna: abajo de las filas hay lugar para un solo renglón.
+  const [izquierda, derecha] = c.aclaracion ? [c.sinContar, c.aclaracion] : ['', c.sinContar]
   const { tamano, renglones } = letraHabitacion(c.habitacion)
   return (
     <article className="cmp" aria-label={`Comprobante ${c.numero}`}>
@@ -34,6 +36,7 @@ export function HojaComprobante({ c }: { c: Comprobante }) {
           <Dato k="Pasaporte / DNI" v={c.documento} />
           <Dato k="Tel. celular" v={c.telefono} />
           <Dato k="Coche patente N°" v={c.patente} />
+          {izquierda && <span className="cmp-nota">{izquierda}</span>}
         </section>
         <section className="cmp-col is-stay">
           <Dia k="ENTRADA" fecha={c.entrada} hora={c.horaEntrada} />
@@ -42,7 +45,7 @@ export function HojaComprobante({ c }: { c: Comprobante }) {
           <Importe k={<span className="k">Estacionamiento</span>} r={c.estacionamiento} importe="is-soft" />
           <Importe k={<span className="k">Precio habitación</span>} r={c.precio} />
           <Importe k={<span className="k is-strong">Seña o depósito</span>} clase="is-soft" r={{ texto: `Saldo ${c.saldo}`, importe: c.sena }} />
-          {c.aclaracion && <span className="cmp-nota">{c.aclaracion}</span>}
+          {derecha && <span className="cmp-nota">{derecha}</span>}
         </section>
       </div>
       <div className="cmp-sign">

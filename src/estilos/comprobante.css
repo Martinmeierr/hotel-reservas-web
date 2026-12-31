@@ -27,7 +27,8 @@
 .cmp-row .v.is-soft { font-weight: 400; }
 .cmp-row .v.is-time { flex: none; width: 52px; }
 .cmp-row .v.is-amount { flex: none; min-width: 76px; text-align: right; }
-.cmp-nota { font-size: 12px; white-space: nowrap; }
+/* Usa el lugar libre de abajo sin pedirlo (el margen descuenta su alto y la separación): con nota o sin ella, nada se mueve. */
+.cmp-nota { flex: none; height: 16px; margin-bottom: -21px; font-size: 12px; line-height: 16px; white-space: nowrap; }
 .cmp-sign { display: flex; align-items: flex-end; gap: 18px; }
 .cmp-sign .line { flex: 1; display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 700; }
 .cmp-sign .line i { flex: 1; height: 20px; border-bottom: 1px solid #0F172A; }
@@ -52,6 +53,8 @@ dialog.comprobante { width: min(850px, calc(100% - 24px)); }
 @media (max-width: 560px) { .cmp-acciones .f { flex-basis: 100%; max-width: none; } }
 @media print {
   body:has(> .cmp-print) > *:not(.cmp-print) { display: none !important; }
+  /* Sin datos recién traídos no se monta la hoja de imprimir, y la de la pantalla puede ser vieja. */
+  .cmp-vista { display: none; }
   .cmp-print { display: block; page: comprobante; }
   .cmp-print.a4 { page: comprobante-a4; }
   .cmp-print .cmp { width: 210mm; height: 99mm; break-inside: avoid; }

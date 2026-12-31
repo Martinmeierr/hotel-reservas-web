@@ -2,11 +2,10 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { mensajeDe } from '../api/cliente.ts'
 import { useComprobante } from '../api/consultas.ts'
-import type { ReservaDetalle } from '../api/tipos.ts'
 import { ANCHO, HojaComprobante } from '../componentes/HojaComprobante.tsx'
 import { Campo, Datos, Dialogo, variables } from '../componentes/Partes.tsx'
 import { cargar } from '../lib/cargar.ts'
-import { comprobantes, numeroComprobante } from '../lib/comprobante.ts'
+import { comprobantes, numeroComprobante, type Comprobante } from '../lib/comprobante.ts'
 import { descargar } from '../lib/descargar.ts'
 import { avisoImpresion, elegirPapel, usePapel, type Papel } from '../lib/preferencias.ts'
 
@@ -23,6 +22,11 @@ async function prepararHojas(raiz: HTMLElement) {
     ...[...document.querySelectorAll<HTMLImageElement>('.cmp-logo')].map((i) => i.decode()),
   ])
   await Promise.race([todo.catch(() => undefined), new Promise((r) => setTimeout(r, 5000))])
+}
+
+/** Mientras se preparaba, los datos pudieron volver a pedirse, o fallar. */
+function exigirVigente() {
+  if (!document.querySelector('.cmp-print')) throw new Error('Los datos se están actualizando. Probá de nuevo en un momento.')
 }
 
 /** Tamaño real, o reducido para que entre. */
@@ -42,29 +46,30 @@ function useEscala(ref: RefObject<HTMLElement | null>): number {
   return escala
 }
 
-function Vista({ grupo, papel, raiz }: { grupo: ReservaDetalle[]; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
+/** `vigente`: recién traído. Con datos viejos se mira, pero no se imprime: tampoco con Ctrl+P. */
+function Vista({ hojas, vigente, papel, raiz }: { hojas: Comprobante[]; vigente: boolean; papel: Papel; raiz: RefObject<HTMLDivElement | null> }) {
   const escala = useEscala(raiz)
-  const hojas = comprobantes(grupo)
   return (
     <>
       <div ref={raiz} className="cmp-vista" style={variables({ '--e': escala })}>
         {hojas.map((c) => <div key={c.numero} className="cmp-marco"><HojaComprobante c={c} /></div>)}
       </div>
       {/* Lo que sale por la impresora: aparte y suelto en el documento, para no arrastrar el diálogo ni la escala. */}
-      {createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
+      {vigente && createPortal(<div className={papel === 'a4' ? 'cmp-print a4' : 'cmp-print'} aria-hidden="true">{hojas.map((c) => <HojaComprobante key={c.numero} c={c} />)}</div>, document.body)}
     </>
   )
 }
 
 export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => void }) {
   const consulta = useComprobante(id)
-  const r = consulta.data?.[0]
+  const r = consulta.data?.grupo[0]
+  const vigente = consulta.isSuccess && consulta.fetchStatus === 'idle'
   const papel = usePapel()
   const raiz = useRef<HTMLDivElement>(null)
   const [avisando, setAvisando] = useState(false)
   const [ocupado, setOcupado] = useState<'imprimir' | 'pdf' | null>(null)
   const [error, setError] = useState('')
-  const listo = r !== undefined && !consulta.isFetching && ocupado === null
+  const listo = vigente && ocupado === null
 
   async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<void> | void) {
     if (!raiz.current) return
@@ -72,6 +77,7 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
     setError('')
     try {
       await prepararHojas(raiz.current)
+      if (raiz.current) exigirVigente()
       // Si se cerró mientras tanto, ya no hay nada que imprimir.
       if (raiz.current) await tarea(raiz.current)
     } catch (e) {
@@ -89,6 +95,7 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   const bajar = () => hacer('pdf', async (hojas) => {
     if (!r) return
     const { armarPdf } = await cargar(() => import('../lib/comprobantePdf.ts'))
+    exigirVigente()
     const numero = numeroComprobante(r.comprobante)
     descargar(await armarPdf([...hojas.querySelectorAll<HTMLElement>('.cmp')], `Comprobante de reserva ${numero}`), `comprobante-${numero}.pdf`)
   })
@@ -96,7 +103,7 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   return (
     <Dialogo titulo={r ? `Comprobante N° ${numeroComprobante(r.comprobante)}` : 'Comprobante'} clase="comprobante" sinCerrar alCerrar={alCerrar}>
       <div className="db">
-        <Datos de={consulta}>{(grupo) => <Vista grupo={grupo} papel={papel} raiz={raiz} />}</Datos>
+        <Datos de={consulta}>{({ grupo, vaciados }) => <Vista hojas={comprobantes(grupo, id, vaciados)} vigente={vigente} papel={papel} raiz={raiz} />}</Datos>
         {avisando && (
           <div className="msg info" role="status">
             <b>Antes de imprimir:</b> en la ventana que se abre, destildá «Encabezados y pies de página» (en «Más opciones»). Si no, el navegador agrega la fecha y la dirección de la página. Este aviso no se vuelve a mostrar.

@@ -3,7 +3,7 @@ import * as fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReservaDetalle, Tramo } from '../src/api/tipos.ts'
 import { cargar } from '../src/lib/cargar.ts'
-import { comprobantes, letraHabitacion } from '../src/lib/comprobante.ts'
+import { comprobantes as armar, letraHabitacion } from '../src/lib/comprobante.ts'
 import { legible } from '../src/lib/historial.ts'
 import { nombreCompleto } from '../src/lib/textos.ts'
 import { cerrarComprobante, HOY, montar } from './ayuda.tsx'
@@ -18,6 +18,8 @@ const reserva = (r: Partial<ReservaDetalle> = {}): ReservaDetalle => ({
   comprobante: 124, apellido: 'Gómez', fecha_nacimiento: '1978-03-14', patente: 'AB 123 CD', pax: 1, hora_entrada: '14:00', hora_salida: '10:00', desayuno_personas: 1,
   tramos: [tramo('2', '2026-12-26', '2026-12-30')], pagos: [], puede_checkin: false, motivo_no_checkin: null, mudanza_pendiente: null, grupo: null, grupo_reservas: [], ...r,
 })
+/** Abierta desde la primera, salvo que se diga otra cosa. */
+const comprobantes = (g: ReservaDetalle[], id = g[0]!.id, vaciados: Record<number, string[]> = {}) => armar(g, id, vaciados)
 const uno = (r: Partial<ReservaDetalle> = {}) => llano(comprobantes([reserva(r)])[0]!)
 
 describe('datos del comprobante', () => {
@@ -25,7 +27,7 @@ describe('datos del comprobante', () => {
     expect(llano(comprobantes([reserva()]))).toEqual([{
       numero: '000124', habitacion: '2', pax: '1', nombre: 'Carlos', apellido: 'Gómez', nacimiento: '14/03/1978', documento: '12.345.678', telefono: '11 5555-0142', patente: 'AB 123 CD',
       entrada: '26/12/2026', horaEntrada: '14:00', salida: '30/12/2026', horaSalida: '10:00', desayuno: { texto: 'Sí (1)', importe: 'incluido' }, estacionamiento: { texto: 'Sí', importe: 'incluido' },
-      precio: { texto: '4 noches × $ 65.000', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '',
+      precio: { texto: '4 noches × $ 65.000', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '', sinContar: '',
     }])
   })
   it('sin seña: $ 0 y el saldo es el total', () => {
@@ -62,6 +64,9 @@ describe('datos del comprobante', () => {
   it('sólo la cancelada va marcada', () => {
     expect(uno({ estado: 'cancelada' }).cancelada).toBe(true)
     for (const estado of ['reservada', 'alojado', 'finalizada', 'no_show'] as const) expect(uno({ estado }).cancelada).toBe(false)
+  })
+  it('si ya terminó no pone precio por noche: pudo haber salido antes', () => {
+    expect(uno({ estado: 'finalizada', noches: 2, salida: '2026-12-28' }).precio).toEqual({ texto: '2 noches', importe: '$ 260.000' })
   })
   it('un número de más de seis cifras no se corta', () => expect(uno({ comprobante: 1_234_567 }).numero).toBe('1234567'))
 })
@@ -104,7 +109,7 @@ describe('cambio de habitación', () => {
 
 describe('grupo', () => {
   const de = (habitacion: string, r: Partial<ReservaDetalle> = {}) => {
-    const x = { habitacion, monto: 130_000, sena: 40_000, pagado: 40_000, saldo: 90_000, grupo: 7, ...r }
+    const x = { id: Number(habitacion), habitacion, monto: 130_000, sena: 40_000, pagado: 40_000, saldo: 90_000, grupo: 7, ...r }
     return reserva({ tramos: [tramo(habitacion, x.entrada ?? '2026-12-26', x.salida ?? '2026-12-30')], ...x })
   }
   it('uno solo, con las habitaciones juntas y los importes sumados', () => {
@@ -138,6 +143,46 @@ describe('grupo', () => {
   })
   it('lo que se completó en una sola habitación igual sale', () => {
     expect(comprobantes([de('130', { patente: '', pax: null }), de('131', { patente: 'AB123CD', pax: 4 })])[0]).toMatchObject({ patente: 'AB123CD', pax: '4' })
+  })
+  it('abierta desde la cancelada, es el de esa habitación, con lo suyo', () => {
+    const g = [de('130'), de('131', { estado: 'cancelada', monto: 100_000, sena: 50_000, saldo: 50_000 })]
+    const [c, ...mas] = llano(comprobantes(g, 131))
+    expect(mas).toEqual([])
+    expect(c).toMatchObject({ numero: '000124', habitacion: '131', total: '$ 100.000', sena: '$ 50.000', saldo: '$ 50.000', cancelada: true, aclaracion: '', sinContar: '' })
+    expect(llano(comprobantes(g, 130))[0]).toMatchObject({ habitacion: '130', cancelada: false })
+  })
+  it('los datos son los de la que se abrió; de las otras sale sólo lo que falta', () => {
+    const g = [
+      de('130', { nombre: 'Ana', apellido: 'Vieja', pax: 1, patente: 'AA111AA', desayuno: true, estacionamiento: 'auto', documento: '11111111', telefono: '1', fecha_nacimiento: '1970-01-01' }),
+      de('131', { nombre: 'Berta', apellido: 'Nueva', pax: 3, patente: '', desayuno: false, estacionamiento: 'no', documento: '', telefono: '2', fecha_nacimiento: null }),
+    ]
+    expect(comprobantes(g, 131)[0]).toMatchObject({ habitacion: '130 · 131', nombre: 'Berta', apellido: 'Nueva', pax: '3', patente: 'AA111AA', desayuno: { texto: 'No' }, estacionamiento: { texto: 'No' }, documento: '11.111.111', telefono: '2', nacimiento: '01/01/1970' })
+  })
+  it('no le pone a un huésped el apellido de otro', () => {
+    const g = (nombre: string) => [de('130', { nombre: 'Ana Gómez', apellido: '' }), de('131', { nombre, apellido: 'Sosa' })]
+    expect(comprobantes(g('Ana'))[0]?.apellido).toBe('')
+    expect(comprobantes(g('Ana Gómez'))[0]?.apellido).toBe('Sosa')
+  })
+  it('lo que se vació a propósito no reaparece desde otra', () => {
+    const g = [de('130', { patente: '' }), de('131', { patente: 'AB123CD' })]
+    expect(comprobantes(g, 130)[0]?.patente).toBe('AB123CD')
+    expect(comprobantes(g, 130, { 130: ['patente'] })[0]?.patente).toBe('')
+  })
+  it('en hojas separadas, cada una usa primero lo de su reserva', () => {
+    const g = [de('130', { nombre: 'Ana', pax: 1, telefono: '1' }), de('131', { nombre: 'Berta', pax: 2, telefono: '', salida: '2026-12-28' })]
+    expect(comprobantes(g, 130).map((c) => [c.habitacion, c.nombre, c.pax, c.telefono])).toEqual([['130', 'Ana', '1', '1'], ['131', 'Berta', '2', '1']])
+  })
+  it.each<[string, Partial<ReservaDetalle>[], string]>([
+    ['una', [{ estado: 'cancelada', sena: 50_000 }], 'La 131 se canceló: su seña de $ 50.000 no está incluida'],
+    ['sin seña', [{ estado: 'cancelada', sena: 0 }], ''],
+    ['dos, una sin seña', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 0 }], 'La 131 se canceló: su seña de $ 50.000 no está incluida'],
+    ['dos', [{ estado: 'cancelada', sena: 50_000 }, { estado: 'cancelada', sena: 40_000 }], 'Canceladas 131 y 132: señas por $ 90.000 no incluidas'],
+    ['no se presentó', [{ estado: 'no_show', sena: 50_000 }], 'La 131 no se presentó: su seña de $ 50.000 no está incluida'],
+    ['mezcladas', [{ estado: 'no_show', sena: 50_000 }, { estado: 'cancelada', sena: 50_000 }], 'No cuentan 131 y 132: señas por $ 100.000 no incluidas'],
+    ['muchas', Array<Partial<ReservaDetalle>>(4).fill({ estado: 'cancelada', sena: 50_000 }), 'Canceladas 4 habitaciones: señas por $ 200.000 no incluidas'],
+  ])('seña de las que no cuentan: %s', (_, otras, nota) => {
+    const [c] = llano(comprobantes([de('130'), ...otras.map((o, i) => de(String(131 + i), o))]))
+    expect(c).toMatchObject({ habitacion: '130', sena: '$ 40.000', sinContar: nota })
   })
   it.each([[1, 24, 1], [2, 24, 1], [3, 24, 1], [4, 20, 1], [10, 13, 2]])('%i habitaciones de tres cifras: letra de %i px en %i renglones', (n, tamano, renglones) => {
     const r = letraHabitacion(Array.from({ length: n }, (_, i) => String(130 + i)).join(' · '))
@@ -305,6 +350,48 @@ describe('vista previa', () => {
     t.llamar('PATCH', `/api/reservas/${id}`, { nombre: 'Cambió Afuera' })
     await t.usuario.click(dialogo().getByRole('button', { name: 'Ver comprobante' }))
     expect(await within(await vista()).findByText('Cambió Afuera')).toBeVisible()
+  })
+  it('mientras se consulta o si el refresco falla no hay nada que imprimir', async () => {
+    const t = montar()
+    t.reservar({})
+    await abrirDetalle(t)
+    const ver = async () => { await t.usuario.click(await screen.findByRole('button', { name: 'Ver comprobante' })); await vista() }
+    const impresas = () => document.querySelectorAll('.cmp-print').length
+    const boton = (name: string) => dialogo().getByRole('button', { name })
+    await ver()
+    await waitFor(() => expect(boton('Imprimir')).toBeEnabled())
+    expect(impresas()).toBe(1)
+    await t.usuario.click(boton('Cerrar'))
+    let soltar = () => {}
+    const espera = new Promise<void>((r) => { soltar = r })
+    t.control.interceptar = (m, r) => (m === 'GET' && /^\/api\/reservas\/\d+$/.test(r) ? espera.then(() => ({ estado: 403, cuerpo: { error: 'x', mensaje: 'Falló.' } })) : undefined)
+    await ver()
+    expect(await hoja()).toBeVisible()
+    expect(impresas()).toBe(0)
+    expect(boton('Imprimir')).toBeDisabled()
+    soltar()
+    expect(await dialogo().findByText(/puede estar desactualizado/)).toBeVisible()
+    expect(impresas()).toBe(0)
+    expect(boton('Imprimir')).toBeDisabled()
+    expect(boton('Descargar PDF')).toBeDisabled()
+    t.control.interceptar = undefined
+    await t.usuario.click(boton('Reintentar'))
+    await waitFor(() => expect(boton('Imprimir')).toBeEnabled())
+    expect(impresas()).toBe(1)
+  })
+  it('la patente que se borró en la que se abre no vuelve desde la otra', async () => {
+    const t = montar({ ruta: '#/reservas' })
+    const { id } = t.llamar<{ id: number }>('POST', '/api/reservas', { nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-12', habitaciones: ['4', '5'], monto: 1000, patente: 'AB123CD' })
+    t.llamar('PATCH', `/api/reservas/${id}`, { patente: '' })
+    t.abrir()
+    for (const [n, patente] of [['4', false], ['5', true]] as const) {
+      await t.usuario.click(await screen.findByRole('button', { name: `Abrir la reserva de Ana Prueba, habitación ${n}` }))
+      await t.usuario.click(await screen.findByRole('button', { name: 'Ver comprobante' }))
+      expect((await hoja()).textContent.includes('AB123CD')).toBe(patente)
+      await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+      await screen.findByText('Huésped')
+      await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+    }
   })
   it('imprimir avisa de los encabezados una sola vez, y el papel se recuerda', async () => {
     const imprimir = vi.fn()
