@@ -3,7 +3,7 @@
  * Sólo para pruebas y desarrollo sin base: no entra al paquete de producción.
  */
 import type {
-  Bloqueo, Cambio, Choque, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea,
+  Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea,
 } from '../../src/api/tipos.ts'
 import { diasEntre, esFecha, mesDe, sumarDias, sumarMeses } from '../../src/lib/fechas.ts'
 
@@ -11,7 +11,7 @@ const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30
 
 interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
 interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; liberada_el: number | null; libero_dia: string | null }
-interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string }
+interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null }
 interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
 interface L { habitacion: string; fecha: string; tipo: Tarea['tipo']; orden: number }
 type Cuerpo = Record<string, unknown>
@@ -133,6 +133,12 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     if (v === undefined || v === null) return undefined
     return typeof v === 'number' && Number.isInteger(v) ? v : no(422, 'cuerpo_invalido', `El campo ${k} no es un número entero.`)
   }
+  const servicios = (c: Cuerpo): { desayuno?: boolean; estacionamiento?: Estacionamiento } => {
+    const [d, e] = [c.desayuno ?? undefined, texto(c, 'estacionamiento')]
+    if (d !== undefined && typeof d !== 'boolean') no(422, 'cuerpo_invalido', 'El campo desayuno no es sí o no.')
+    if (e !== undefined && !['no', 'si', 'auto', 'moto', 'camioneta'].includes(e)) no(422, 'cuerpo_invalido', 'El campo estacionamiento no es válido.')
+    return { ...(d !== undefined && { desayuno: d as boolean }), ...(e !== undefined && { estacionamiento: e as Estacionamiento }) }
+  }
   const fecha = (c: Cuerpo, k: string): string => {
     const v = texto(c, k) ?? ''
     return esFecha(v) ? v : no(400, 'fecha_invalida', `Falta la fecha «${k}» o no es válida.`)
@@ -163,6 +169,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const r: R = {
       id: serie++, nombre, telefono: texto(c, 'telefono') ?? '', documento: texto(c, 'documento') ?? '', monto, estado: forzarEstado ?? 'reservada',
       origen: (texto(c, 'origen') as Origen | undefined) ?? null, codigo_externo: texto(c, 'codigo_externo') ?? '', notas: texto(c, 'notas') ?? '',
+      desayuno: null, estacionamiento: null, ...servicios(c),
     }
     reservas.push(r)
     anotar(r.id, 'reserva', null, r)
@@ -200,7 +207,7 @@ export function crearSimulado({ hoy, clave = '12345', ahora = () => performance.
     const antes = { ...r }
     Object.assign(r, {
       nombre: texto(c, 'nombre') ?? r.nombre, telefono: texto(c, 'telefono') ?? r.telefono, documento: texto(c, 'documento') ?? r.documento, monto,
-      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas,
+      origen: texto(c, 'origen') ?? r.origen, codigo_externo: texto(c, 'codigo_externo') ?? r.codigo_externo, notas: texto(c, 'notas') ?? r.notas, ...servicios(c),
     })
     if (JSON.stringify(antes) !== JSON.stringify(r)) anotar(r.id, 'reserva', antes, r)
   }

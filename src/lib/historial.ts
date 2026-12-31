@@ -1,7 +1,7 @@
-import type { Cambio, Estado, Medio, Origen } from '../api/tipos.ts'
+import type { Cambio, Estacionamiento, Estado, Medio, Origen } from '../api/tipos.ts'
 import { esFecha, numerica } from './fechas.ts'
 import { pesos } from './plata.ts'
-import { ESTADOS, nombreMedio, nombreOrigen } from './textos.ts'
+import { ESTADOS, nombreEstacionamiento, nombreMedio, nombreOrigen } from './textos.ts'
 
 type Fila = Record<string, unknown>
 
@@ -25,6 +25,8 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['medio', 'Medio', (v) => (typeof v === 'string' ? nombreMedio(v as Medio) : texto(v))],
   ['origen', 'Origen', (v) => (typeof v === 'string' && v ? nombreOrigen(v as Origen) : texto(v))],
   ['codigo_externo', 'Código externo', texto],
+  ['desayuno', 'Desayuno', (v) => (v == null ? 'sin cargar' : texto(v))],
+  ['estacionamiento', 'Estacionamiento', (v) => (typeof v === 'string' ? nombreEstacionamiento(v as Estacionamiento).toLowerCase() : 'sin cargar')],
   ['notas', 'Notas', texto],
 ]
 

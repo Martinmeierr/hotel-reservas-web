@@ -10,7 +10,7 @@ import { corta, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
 import { leerPesos, miles, pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
-import { MEDIOS, nombreMedio, nombreOrigen, textoChoque } from '../lib/textos.ts'
+import { MEDIOS, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { CambioHabitacion } from './CambioHabitacion.tsx'
 
 const textoError = (e: unknown) => (e instanceof ErrorApi && e.choque ? textoChoque(e.choque) : mensajeDe(e))
@@ -19,12 +19,14 @@ function Ficha({ r }: { r: ReservaDetalle }) {
   return (
     <dl className="dl">
       <dt>Huésped</dt><dd>{r.nombre}</dd>
-      <dt>Teléfono</dt><dd>{r.telefono || 'Sin cargar'}</dd>
+      <dt>Teléfono</dt><dd>{r.telefono || SIN_CARGAR}</dd>
       {r.documento && <><dt>Documento</dt><dd>{r.documento}</dd></>}
       <dt>Estadía</dt><dd>{corta(r.entrada)} a {corta(r.salida)} · {plural(r.noches, 'noche')}</dd>
       {r.tramos.length > 1 && (
         <><dt>Habitaciones</dt><dd>{r.tramos.map((t) => <div key={t.id}>{t.habitacion}: {corta(t.entrada)} a {corta(t.salida)}{t.liberada ? ' (ya la dejó)' : ''}</div>)}</dd></>
       )}
+      <dt>Desayuno</dt><dd>{nombreDesayuno(r.desayuno) || SIN_CARGAR}</dd>
+      <dt>Estacionamiento</dt><dd>{nombreEstacionamiento(r.estacionamiento) || SIN_CARGAR}</dd>
       <dt>Monto</dt><dd>{pesos(r.monto)}</dd>
       <dt>Seña</dt><dd>{pesos(r.sena)}</dd>
       <dt>Pagado</dt><dd>{pesos(r.pagado)}</dd>

@@ -1,4 +1,4 @@
-import type { Barra, Choque, Estado, EstadoHab, Medio, Origen } from '../api/tipos.ts'
+import type { Barra, Choque, Estacionamiento, Estado, EstadoHab, Medio, Origen, Reserva } from '../api/tipos.ts'
 import { corta } from './fechas.ts'
 
 export type Tono = 'arr' | 'dep' | 'dirty' | 'ok' | 'acc' | 'block' | 'muted'
@@ -29,6 +29,19 @@ export const MEDIOS: [Medio, string][] = [
 export const ORIGENES: [Origen, string][] = [
   ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['mostrador', 'Mostrador'], ['plataforma', 'Plataforma'], ['otro', 'Otro'],
 ]
+export const ESTACIONAMIENTOS: [Estacionamiento, string][] = [
+  ['no', 'No'], ['si', 'Sí'], ['auto', 'Auto'], ['moto', 'Moto'], ['camioneta', 'Camioneta'],
+]
+export const SIN_CARGAR = 'Sin cargar'
+/** Vacío si está sin cargar. */
+export const nombreDesayuno = (d: Reserva['desayuno']): string => (d == null ? '' : d ? 'Sí' : 'No')
+export const nombreEstacionamiento = (e: Reserva['estacionamiento']): string => (e == null ? '' : ESTACIONAMIENTOS.find(([v]) => v === e)?.[1] ?? e)
+
+/** Lo que esté cargado de los dos, para la lista. */
+export function textoServicios(r: Pick<Reserva, 'desayuno' | 'estacionamiento'>): string[] {
+  const [d, e] = [nombreDesayuno(r.desayuno), nombreEstacionamiento(r.estacionamiento)]
+  return [d && `Desayuno: ${d.toLowerCase()}`, e && `Estacionamiento: ${e.toLowerCase()}`].filter((t) => t !== '')
+}
 export const nombreMedio = (m: Medio): string => MEDIOS.find(([v]) => v === m)?.[1] ?? m
 export const nombreOrigen = (o: Origen): string => ORIGENES.find(([v]) => v === o)?.[1] ?? o
 

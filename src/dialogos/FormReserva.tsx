@@ -1,14 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useAlta, useDisponibilidad, useEdicion } from '../api/consultas.ts'
-import type { AltaReserva, EdicionReserva, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
+import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Campo, Dialogo } from '../componentes/Partes.tsx'
 import { diasEntre, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
 import { leerPesos, miles } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
-import { MEDIOS, ORIGENES, textoChoque } from '../lib/textos.ts'
+import { ESTACIONAMIENTOS, MEDIOS, ORIGENES, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion, revisar, type Resultado } from './validarReserva.ts'
 
 interface Props {
@@ -32,6 +32,8 @@ interface Borrador {
   origen: Origen | ''
   codigo_externo: string
   notas: string
+  desayuno: 'si' | 'no' | ''
+  estacionamiento: Estacionamiento | ''
 }
 
 /** Una seña vacía vale 0; una que no se entiende, null. */
@@ -61,6 +63,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     origen: r?.origen ?? '',
     codigo_externo: r?.codigo_externo ?? '',
     notas: r?.notas ?? '',
+    desayuno: r?.desayuno == null ? '' : r.desayuno ? 'si' : 'no',
+    estacionamiento: r?.estacionamiento ?? '',
   }))
   /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
   const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
@@ -104,11 +108,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     })
   }
 
+  /** Sin cargar no viaja: para la API, ausente es «no cambia». */
+  const servicios = { ...(d.desayuno && { desayuno: d.desayuno === 'si' }), ...(d.estacionamiento && { estacionamiento: d.estacionamiento }) }
+
   function cambios(): EdicionReserva {
     if (!r) return {}
     const nuevo = {
       nombre: d.nombre.trim(), telefono: d.telefono.trim(), documento: d.documento.trim(), codigo_externo: d.codigo_externo.trim(), notas: d.notas.trim(),
-      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }),
+      entrada: d.entrada, salida: d.salida, habitacion: d.habitacion, monto: leerPesos(montoTexto) ?? r.monto, ...(d.origen && { origen: d.origen }), ...servicios,
     }
     return Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== r[k as keyof ReservaDetalle]))
   }
@@ -142,6 +149,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           ...(d.origen && { origen: d.origen }),
           ...(d.codigo_externo.trim() && { codigo_externo: d.codigo_externo.trim() }),
           ...(d.notas.trim() && { notas: d.notas.trim() }),
+          ...servicios,
         }
         guardada = await alta.mutateAsync(cuerpo)
       }
@@ -198,6 +206,23 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 )}
               </Campo>
             )}
+            <Campo etiqueta="Desayuno">
+              {(id) => (
+                <select id={id} value={d.desayuno} onChange={(e) => poner({ desayuno: e.target.value as Borrador['desayuno'] })}>
+                  {r?.desayuno == null && <option value="">{SIN_CARGAR}</option>}
+                  <option value="si">Sí</option>
+                  <option value="no">No</option>
+                </select>
+              )}
+            </Campo>
+            <Campo etiqueta="Estacionamiento">
+              {(id) => (
+                <select id={id} value={d.estacionamiento} onChange={(e) => poner({ estacionamiento: e.target.value as Borrador['estacionamiento'] })}>
+                  {r?.estacionamiento == null && <option value="">{SIN_CARGAR}</option>}
+                  {ESTACIONAMIENTOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                </select>
+              )}
+            </Campo>
             <Campo etiqueta="Por dónde llegó">
               {(id) => (
                 <select id={id} disabled={alojado || cerrada} value={d.origen} onChange={(e) => poner({ origen: e.target.value as Origen })}>

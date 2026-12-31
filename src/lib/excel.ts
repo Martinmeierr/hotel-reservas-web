@@ -1,8 +1,8 @@
-import type { FilaImportar, Rechazo, Reserva } from '../api/tipos.ts'
+import type { Estacionamiento, FilaImportar, Origen, Rechazo, Reserva } from '../api/tipos.ts'
 import { diasEntre, esFecha } from './fechas.ts'
 import { leerPesos, TOPE } from './plata.ts'
 import { normalizar } from './texto.ts'
-import { ESTADOS, nombreOrigen } from './textos.ts'
+import { ESTADOS, nombreDesayuno, nombreEstacionamiento, nombreOrigen, ORIGENES } from './textos.ts'
 
 /** Lectura y armado de planillas, sin depender de ninguna librería: trabaja con celdas ya leídas. */
 export type Celda = string | number | boolean | Date | null
@@ -17,12 +17,15 @@ export const CAMPOS = {
   salida: 'Salida',
   monto: 'Monto',
   sena: 'Seña',
+  desayuno: 'Desayuno',
+  estacionamiento: 'Estacionamiento',
+  origen: 'Origen',
   notas: 'Notas',
   estado: 'Estado (canceladas y no-show no entran)',
 } as const
 export type Campo = keyof typeof CAMPOS
 export const OBLIGATORIOS: Campo[] = ['habitacion', 'nombre', 'entrada', 'salida']
-const CON_ERROR: Campo[] = ['habitacion', 'nombre', 'apellido', 'entrada', 'salida', 'monto', 'sena', 'estado']
+const CON_ERROR: Campo[] = ['habitacion', 'nombre', 'apellido', 'entrada', 'salida', 'monto', 'sena', 'estado', 'desayuno', 'estacionamiento', 'origen']
 /** Columna de cada campo, contada desde 0. */
 export type Mapeo = Partial<Record<Campo, number>>
 
@@ -39,16 +42,36 @@ const SINONIMOS: [Campo, string[]][] = [
   ['nombre', ['nombre', 'nombre y apellido', 'apellido y nombre', 'huesped', 'pasajero', 'cliente', 'nombres']],
   ['apellido', ['apellido', 'apellidos']],
   ['estado', ['estado', 'situacion', 'status']],
+  ['desayuno', ['desayuno', 'desayunos']],
+  ['estacionamiento', ['estacionamiento', 'parking', 'cochera', 'estac', 'garage', 'garaje']],
+  ['origen', ['origen', 'origen de la reserva', 'por donde llego', 'llego por']],
   ['notas', ['notas', 'nota', 'observaciones', 'observacion', 'comentarios', 'obs']],
 ]
+
+/** Cuando están las dos, «Habitación» suele ser el tipo («DOBLE») y el número va aparte. */
+const NUMERO_HAB = /^(n|nro|num|numero) (de )?hab(itacion)?$/
 
 const titulo = (c: Celda) => (typeof c === 'string' ? normalizar(c) : '')
 /** «Precio por noche», «tarifa» o «total noches» no son lo que se cobra por la estadía. */
 const noEsTotal = (t: string) => /\b(noches?|tarifas?|diari[ao]|(por|x) dia)\b/.test(t)
 
+const SERVICIO = /\b(desayunos?|parking|cocheras?|estac|estacionamientos?|garage|garaje)\b/
+/** «Precio cochera» o «N° de cochera» no dicen si la pidió. */
+const NO_ES_SERVICIO = /\b(precio|total|monto|importe|valor|costo|tarifa|sena|n|nro|num|numero|patente|hora|horario)\b/
+
+/** Si un título que contiene un sinónimo, sin ser igual, puede ser ese campo. */
+function admite(campo: Campo, t: string): boolean {
+  // «Rango de fechas (desde / hasta)» junta las dos: no sirve ni de entrada ni de salida.
+  if (t.startsWith('rango')) return false
+  // «Ciudad de origen» no es por dónde llegó la reserva.
+  if (campo === 'origen') return false
+  if (campo === 'desayuno' || campo === 'estacionamiento') return !NO_ES_SERVICIO.test(t)
+  return !(campo === 'monto' && noEsTotal(t)) && (campo === 'notas' || !SERVICIO.test(t))
+}
+
 /** Columna con el precio de cada noche, o -1. */
 export const columnaPorNoche = (encabezado: Celda[]): number =>
-  encabezado.map(titulo).findIndex((t) => noEsTotal(t) && /\b(tarifas?|precio|monto|importe|valor|costo)\b/.test(t))
+  encabezado.map(titulo).findIndex((t) => noEsTotal(t) && !SERVICIO.test(t) && /\b(tarifas?|precio|monto|importe|valor|costo)\b/.test(t))
 
 export function mapearColumnas(encabezado: Celda[]): Mapeo {
   const titulos = encabezado.map(titulo)
@@ -62,10 +85,10 @@ export function mapearColumnas(encabezado: Celda[]): Mapeo {
       usadas.add(i)
     }
   }
+  tomar('habitacion', (t) => NUMERO_HAB.test(t))
   for (const [campo, s] of SINONIMOS) tomar(campo, (t) => s.includes(t))
   for (const [campo, s] of SINONIMOS) {
-    // «Rango de fechas (desde / hasta)» junta las dos: no sirve ni de entrada ni de salida.
-    tomar(campo, (t) => !t.startsWith('rango') && !(campo === 'monto' && noEsTotal(t)) && s.some((x) => ` ${t} `.includes(` ${x} `)))
+    tomar(campo, (t) => admite(campo, t) && s.some((x) => ` ${t} `.includes(` ${x} `)))
   }
   return mapeo
 }
@@ -134,6 +157,30 @@ export function leerImporte(c: Celda): number | null | undefined {
   return t === '' || t === '-' ? undefined : leerPesos(t)
 }
 
+/** undefined: vacío. null: hay algo y no se entiende. Lo mismo en las tres que siguen. */
+function leerOpcion<V>(c: Celda, entender: (t: string) => V | undefined): V | null | undefined {
+  if (c === null) return undefined
+  const crudo = typeof c === 'boolean' ? (c ? 'si' : 'no') : leerTexto(c)
+  return crudo === '' || crudo === '-' ? undefined : entender(normalizar(crudo)) ?? null
+}
+/** «SI X 2»: el hotel anota también para cuántos. */
+const SI = /^si( x [1-9]\d*)?$/
+
+export const leerDesayuno = (c: Celda) => leerOpcion(c, (t) => (SI.test(t) ? true : t === 'no' ? false : undefined))
+
+const VEHICULOS: [Estacionamiento, RegExp][] = [
+  ['auto', /^(autos?|si( x [1-9]\d*)? ?(a|autos?))$/],
+  ['moto', /^(motos?|si( x [1-9]\d*)? ?(m|motos?))$/],
+  ['camioneta', /^(camionetas?|si( x [1-9]\d*)? ?(c|camionetas?))$/],
+]
+export const leerEstacionamiento = (c: Celda) =>
+  leerOpcion<Estacionamiento>(c, (t) => (SI.test(t) ? 'si' : t === 'no' ? 'no' : VEHICULOS.find(([, r]) => r.test(t))?.[0]))
+
+export const leerOrigen = (c: Celda) =>
+  leerOpcion<Origen>(c, (t) => (/^booking( com)?$/.test(t) ? 'plataforma' : ORIGENES.find(([, nombre]) => normalizar(nombre) === t)?.[0]))
+
+const vacia = (c: Celda) => c === null || (typeof c === 'string' && c.trim() === '')
+
 const ERROR_EXCEL = /^#(NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|SPILL!|CALC!|GETTING_DATA)$/
 const esError = (c: Celda) => typeof c === 'string' && ERROR_EXCEL.test(c)
 
@@ -151,6 +198,7 @@ export interface Lectura { filas: FilaImportar[]; rechazadas: Rechazo[] }
  */
 export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche?: number): Lectura {
   const multiplica = mapeo.monto === undefined && porNoche !== undefined
+  const usadas = new Set([...Object.values(mapeo), ...(multiplica ? [porNoche] : [])])
   const filas: FilaImportar[] = []
   const rechazadas: Rechazo[] = []
   hoja.forEach((celdas, i) => {
@@ -159,7 +207,8 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
       const n = campo === 'monto' && multiplica ? porNoche : mapeo[campo]
       return n === undefined ? null : (celdas[n] ?? null)
     }
-    if (celdas.every((c) => c === null || (typeof c === 'string' && c.trim() === ''))) return
+    // Una fórmula arrastrada («Resta») deja ceros hasta el fondo de la hoja: no son datos.
+    if (celdas.every((c, n) => vacia(c) || (c === 0 && !usadas.has(n)))) return
     const fila = i + 1
     const descarte = motivoEstado(de('estado'))
     if (descarte) return void rechazadas.push({ fila, motivo: descarte })
@@ -174,6 +223,9 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
     const total = multiplica && typeof precio === 'number' && entrada && salida ? precio * diasEntre(entrada, salida) : precio
     const monto = typeof total === 'number' && total > TOPE ? null : total
     const sena = leerImporte(de('sena'))
+    const desayuno = leerDesayuno(de('desayuno'))
+    const estacionamiento = leerEstacionamiento(de('estacionamiento'))
+    const origen = leerOrigen(de('origen'))
 
     const faltas: string[] = []
     if (!habitacion) faltas.push('falta la habitación')
@@ -183,6 +235,9 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
     if (entrada && salida && salida <= entrada) faltas.push('la salida tiene que ser posterior a la entrada')
     if (monto === null) faltas.push(`no se entiende el monto «${leerTexto(de('monto'))}»`)
     if (sena === null) faltas.push(`no se entiende la seña «${leerTexto(de('sena'))}»`)
+    if (desayuno === null) faltas.push(`no se entiende el desayuno «${leerTexto(de('desayuno'))}»`)
+    if (estacionamiento === null) faltas.push(`no se entiende el estacionamiento «${leerTexto(de('estacionamiento'))}»`)
+    if (origen === null) faltas.push(`no se entiende el origen «${leerTexto(de('origen'))}»`)
     if (faltas.length || !entrada || !salida) {
       const t = faltas.join('; ')
       rechazadas.push({ fila, motivo: t.charAt(0).toUpperCase() + t.slice(1) })
@@ -194,6 +249,9 @@ export function leerFilas(hoja: Hoja, encabezado: number, mapeo: Mapeo, porNoche
       ...(telefono && { telefono }),
       ...(typeof monto === 'number' && { monto }),
       ...(typeof sena === 'number' && { sena }),
+      ...(typeof desayuno === 'boolean' && { desayuno }),
+      ...(estacionamiento && { estacionamiento }),
+      ...(origen && { origen }),
       ...(notas && { notas }),
     })
   })
@@ -229,5 +287,7 @@ export const COLUMNAS: Columna[] = [
   { titulo: 'Estado', ancho: 15, tipo: 'texto', valor: (r) => ESTADOS[r.estado][0] },
   { titulo: 'Origen', ancho: 12, tipo: 'texto', valor: (r) => (r.origen ? nombreOrigen(r.origen) : '') },
   { titulo: 'Código externo', ancho: 16, tipo: 'texto', valor: (r) => r.codigo_externo },
+  { titulo: 'Desayuno', ancho: 11, tipo: 'texto', valor: (r) => nombreDesayuno(r.desayuno) },
+  { titulo: 'Estacionamiento', ancho: 17, tipo: 'texto', valor: (r) => nombreEstacionamiento(r.estacionamiento) },
   { titulo: 'Notas', ancho: 40, tipo: 'texto', valor: (r) => r.notas },
 ]

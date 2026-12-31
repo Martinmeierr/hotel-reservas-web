@@ -19,6 +19,15 @@ describe('columnas', () => {
   it('no usa «rango de fechas (desde - hasta)» como entrada', () => {
     expect(mapearColumnas(['Rango (desde hasta)', 'Hab', 'Nombre'])).toEqual({ habitacion: 1, nombre: 2 })
   })
+  it('desayuno, estacionamiento y origen no le sacan la columna a otro campo, ni al revés', () => {
+    expect(mapearColumnas(['NOMBRE', 'HABITACION', 'ENTRADA', 'SALIDA', 'DESAYUNO', 'PARKING', 'TOTAL', 'SEÑA', 'RESTA', 'N° HAB.', 'TELEFONO', 'Origen'])).toEqual({
+      nombre: 0, entrada: 2, salida: 3, desayuno: 4, estacionamiento: 5, monto: 6, sena: 7, habitacion: 9, telefono: 10, origen: 11,
+    })
+    for (const t of ['Parking', 'Cochera', 'Estac.', 'Estacionamiento', 'Con cochera']) expect(mapearColumnas(['Hab', t]), t).toEqual({ habitacion: 0, estacionamiento: 1 })
+    expect(mapearColumnas(['Hab', '¿Desayuno?'])).toEqual({ habitacion: 0, desayuno: 1 })
+    expect(mapearColumnas(['Precio cochera', 'Total desayuno', 'Seña parking', 'N° cochera', 'Ciudad de origen'])).toEqual({})
+    expect(mapearColumnas(['Total cochera', 'Teléfono de origen', 'Monto total'])).toEqual({ telefono: 1, monto: 2 })
+  })
   it('un precio por noche no es el monto total', () => {
     for (const t of ['Precio por noche', 'Tarifa', 'Tarifa diaria', 'Monto x noche', 'Valor noche', 'Precio/noche', 'Total noches', 'Noches']) {
       expect(mapearColumnas(['Hab', t]), t).toEqual({ habitacion: 0 })
@@ -92,6 +101,45 @@ describe('filas', () => {
     expect(r.rechazadas[0]?.motivo).toMatch(/no se entiende el monto «cara»/i)
     expect(leerFilas(h, 0, mapearColumnas(h[0] ?? [])).filas[0]).not.toHaveProperty('monto')
   })
+  const EXTRAS = ['Hab', 'Nombre', 'Entrada', 'Salida', 'Desayuno', 'Parking', 'Origen']
+  const conExtras = (...x: Hoja[number]) => {
+    const h: Hoja = [EXTRAS, [4, 'Ana', '05/01/2027', '06/01/2027', ...x]]
+    return leerFilas(h, 0, mapearColumnas(EXTRAS))
+  }
+  it.each([
+    ['SI', true], ['sí', true], ['NO', false], ['SI X 1', true], ['Si x 2', true], [true, true], [false, false], [null, undefined], [' ', undefined], ['-', undefined],
+  ])('desayuno %j → %j', (c, v) => {
+    const { filas, rechazadas } = conExtras(c)
+    expect(rechazadas).toEqual([])
+    expect(filas[0]?.desayuno).toBe(v)
+    expect('desayuno' in (filas[0] ?? {})).toBe(v !== undefined)
+  })
+  it.each([
+    ['SI A', 'auto'], ['SI AUTO', 'auto'], ['SI X 1A', 'auto'], ['SI X 2 AUTOS', 'auto'], ['Auto', 'auto'], ['SI M', 'moto'], ['Moto', 'moto'], ['SI C', 'camioneta'], ['Camioneta', 'camioneta'],
+    ['SI', 'si'], ['SI X 1', 'si'], ['NO', 'no'], [true, 'si'], [false, 'no'], [null, undefined], ['-', undefined],
+  ])('estacionamiento %j → %j', (c, v) => {
+    const { filas, rechazadas } = conExtras(null, c)
+    expect(rechazadas).toEqual([])
+    expect(filas[0]?.estacionamiento).toBe(v)
+  })
+  it.each([
+    ['WhatsApp', 'whatsapp'], ['TELÉFONO', 'telefono'], ['Mostrador', 'mostrador'], ['Plataforma', 'plataforma'], ['Otro', 'otro'], ['Booking', 'plataforma'], ['BOOKING.COM', 'plataforma'], [null, undefined],
+  ])('origen %j → %j', (c, v) => {
+    const { filas, rechazadas } = conExtras(null, null, c)
+    expect(rechazadas).toEqual([])
+    expect(filas[0]?.origen).toBe(v)
+  })
+  it('lo que no se entiende en esas columnas rechaza la fila y dice cuál', () => {
+    expect(conExtras('tal vez', 'SI Z', 'Un primo').rechazadas).toEqual([{ fila: 2, motivo: 'No se entiende el desayuno «tal vez»; no se entiende el estacionamiento «SI Z»; no se entiende el origen «Un primo»' }])
+    for (const c of ['SI NO', 'NO SI', 'SI X 0', '???', 3]) expect(conExtras(c).rechazadas, String(c)).toHaveLength(1)
+    for (const c of ['NO AUTO', 'SI A M', 'A', '???', 3]) expect(conExtras(null, c).rechazadas, String(c)).toHaveLength(1)
+    for (const c of [true, 3, '???']) expect(conExtras(null, null, c).rechazadas, String(c)).toHaveLength(1)
+    expect(conExtras('#REF!').rechazadas[0]?.motivo).toBe('Desayuno: la celda tiene un error de Excel (#REF!)')
+  })
+  it('una fila que sólo tiene el cero de una fórmula arrastrada cuenta como vacía', () => {
+    const h: Hoja = [['Hab', 'Nombre', 'Entrada', 'Salida', 'Total', 'Resta'], [null, null, null, null, null, 0], [null, null, null, null, 0, 0], [null, null, null, null, null, 7]]
+    expect(leerFilas(h, 0, mapearColumnas(h[0] ?? [])).rechazadas.map((x) => x.fila)).toEqual([3, 4])
+  })
   it('ninguna fila con datos se pierde en silencio', async () => {
     const celda = fc.oneof(fc.constant(null), fc.string(), fc.double(), fc.boolean(), fc.date())
     await fc.assert(fc.property(fc.array(fc.array(celda, { minLength: 7, maxLength: 7 })), (datos) => {
@@ -118,17 +166,19 @@ describe('archivo .xlsx', () => {
   })
   it('lo exportado se puede volver a importar tal cual', async () => {
     const hoja = await leerHoja(aFile(await armarArchivo([
-      reserva({ telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp' }),
-      reserva({ habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0 }),
+      reserva({ telefono: '+54 11 5555-0000', notas: '=HYPERLINK("http://x","y")', origen: 'whatsapp', desayuno: true, estacionamiento: 'camioneta' }),
+      reserva({ habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0, desayuno: false, estacionamiento: 'si' }),
+      ...(['no', 'auto', 'moto', null] as const).map((estacionamiento, i) => reserva({ habitacion: String(5 + i), estacionamiento, desayuno: null })),
     ])))
     expect(hoja[0]?.slice(0, 6)).toEqual(['Habitación', 'Nombre y apellido', 'Teléfono', 'Documento', 'Entrada', 'Salida'])
-    expect(hoja[1]?.[14]).toBe(`'=HYPERLINK("http://x","y")`)
+    expect(hoja[1]?.[hoja[0]?.indexOf('Notas') ?? -1]).toBe(`'=HYPERLINK("http://x","y")`)
     const i = buscarEncabezado(hoja)
     expect(leerFilas(hoja, i, mapearColumnas(hoja[i] ?? []))).toEqual({
       rechazadas: [],
       filas: [
-        { fila: 2, habitacion: '4', nombre: 'Ana Prueba', telefono: '+54 11 5555-0000', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, notas: '=HYPERLINK("http://x","y")' },
-        { fila: 3, habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0 },
+        { fila: 2, habitacion: '4', nombre: 'Ana Prueba', telefono: '+54 11 5555-0000', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, desayuno: true, estacionamiento: 'camioneta', origen: 'whatsapp', notas: '=HYPERLINK("http://x","y")' },
+        { fila: 3, habitacion: '129', nombre: '-Beto & <Cía> "ñ"', entrada: '2026-12-31', salida: '2027-01-01', monto: 0, sena: 0, desayuno: false, estacionamiento: 'si' },
+        ...['no', 'auto', 'moto', undefined].map((estacionamiento, i) => ({ fila: 4 + i, habitacion: String(5 + i), nombre: 'Ana Prueba', entrada: '2027-01-05', salida: '2027-01-08', monto: 50000, sena: 10000, ...(estacionamiento && { estacionamiento }) })),
       ],
     })
   })

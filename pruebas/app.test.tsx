@@ -194,7 +194,7 @@ describe('detalle', () => {
     await t.usuario.click(dialogo().getByRole('button', { name: 'Editar' }))
     await t.usuario.clear(await dialogo().findByLabelText('Teléfono'))
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
-    expect(await dialogo().findByText('Sin cargar')).toBeVisible()
+    expect((await dialogo().findByText('Teléfono', { selector: 'dt' })).nextElementSibling).toHaveTextContent('Sin cargar')
     expect(t.pedidos.find((p) => p.metodo === 'PATCH')).toEqual({ metodo: 'PATCH', ruta: `/api/reservas/${id}`, cuerpo: { telefono: '' } })
   })
 

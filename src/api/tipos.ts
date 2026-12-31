@@ -2,6 +2,9 @@ export type Estado = 'reservada' | 'alojado' | 'finalizada' | 'cancelada' | 'no_
 export type Medio = 'efectivo' | 'transferencia' | 'tarjeta' | 'mercado_pago' | 'otro'
 export type Origen = 'telefono' | 'whatsapp' | 'mostrador' | 'plataforma' | 'otro'
 
+/** `si`: pidió lugar, sin aclarar para qué vehículo. */
+export type Estacionamiento = 'no' | 'si' | 'auto' | 'moto' | 'camioneta'
+
 export interface Tramo { id: number; habitacion: string; entrada: string; salida: string; ocupada: boolean; liberada: boolean }
 
 export interface Reserva {
@@ -21,6 +24,9 @@ export interface Reserva {
   origen: Origen | null
   codigo_externo: string
   notas: string
+  /** null, o ausente si la API es anterior: sin cargar. */
+  desayuno?: boolean | null
+  estacionamiento?: Estacionamiento | null
   atrasada: boolean
 }
 
@@ -120,6 +126,8 @@ export interface AltaReserva {
   origen?: Origen
   codigo_externo?: string
   notas?: string
+  desayuno?: boolean
+  estacionamiento?: Estacionamiento
 }
 export type EdicionReserva = Partial<Omit<AltaReserva, 'sena' | 'medio_sena'>>
 
@@ -132,7 +140,10 @@ export interface FilaImportar {
   salida: string
   monto?: number
   sena?: number
+  origen?: Origen
   notas?: string
+  desayuno?: boolean
+  estacionamiento?: Estacionamiento
 }
 export interface Rechazo { fila: number; motivo: string }
 export interface ResultadoImportar { importadas: number; rechazadas: Rechazo[] }

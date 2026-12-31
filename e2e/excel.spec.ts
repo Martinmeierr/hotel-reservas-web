@@ -71,7 +71,7 @@ test('importar: columnas sin título se indican a mano, y un archivo cualquiera 
 test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', async ({ page, api }) => {
   await api.vaciar('30')
   const nombre = `=1+1 ${unico('Fórmula')}`
-  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000' })
+  await api.reservar({ habitacion: '30', nombre, entrada: api.dia(8), salida: api.dia(11), monto: 123_456, telefono: '+54 11 5555-0000', desayuno: true, estacionamiento: 'moto' })
   await page.goto('/#/reservas')
   const bajada = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar a Excel' }).click()
@@ -83,7 +83,7 @@ test('exportar: baja un .xlsx con todas las reservas, sin fórmulas activas', as
   const de = (t: string) => fila?.[titulos.indexOf(t)] ?? null
   expect(leerFecha(de('Entrada'))).toBe(api.dia(8))
   expect(leerFecha(de('Salida'))).toBe(api.dia(11))
-  expect([de('Habitación'), de('Teléfono'), de('Monto'), de('Estado')]).toEqual(['30', '+54 11 5555-0000', 123_456, 'Reservada'])
+  expect([de('Habitación'), de('Teléfono'), de('Monto'), de('Estado'), de('Desayuno'), de('Estacionamiento')]).toEqual(['30', '+54 11 5555-0000', 123_456, 'Reservada', 'Sí', 'Moto'])
   const { reservas } = await api.pedir<{ reservas: Reserva[] }>('GET', '/api/exportar')
   expect(hoja.length - 1).toBeGreaterThan(0)
   expect(reservas.some((r) => r.nombre === nombre)).toBe(true)
@@ -115,4 +115,32 @@ test('exportar 2000 reservas con notas largas', async ({ page, api }) => {
   const bajada = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar a Excel' }).click()
   expect(await readSheet(await (await bajada).path())).toHaveLength(2001)
+})
+
+test('importar desayuno, estacionamiento y origen como los escribe el hotel', async ({ page, api }) => {
+  await api.vaciar('131', '132', '133')
+  const [a, b, c] = [unico('Con Todo'), unico('Con Moto'), unico('Raro')]
+  const fila = (h: number, nombre: string, desayuno: string | null, parking: string | null, origen: string | null) =>
+    [{ value: nombre }, { value: 'DOBLE' }, fecha(api.dia(50)), fecha(api.dia(52)), ...[desayuno, parking].map((value) => value === null ? null : { value }), { value: 80_000 }, { value: h }, origen === null ? null : { value: origen }]
+  const buffer = await escribir([
+    [{ value: 'RESERVAS' }],
+    ['NOMBRE', 'HABITACION', 'ENTRADA', 'SALIDA', 'DESAYUNO', 'PARKING', 'TOTAL', 'N° HAB.', 'ORIGEN'].map((value) => ({ value })),
+    fila(131, a, 'SI X 1', 'SI X 1A', 'Booking'),
+    fila(132, b, 'NO', 'SI M', null),
+    fila(133, c, 'SI', 'SI Z', null),
+  ], {}).toBuffer()
+  await page.goto('/#/reservas')
+  await page.getByRole('button', { name: 'Importar Excel' }).click()
+  const d = dialogo(page)
+  await d.getByLabel('Archivo .xlsx con las reservas').setInputFiles({ name: 'hotel.xlsx', mimeType: XLSX, buffer })
+  await expect(d.getByText('Van a entrar 2 reservas.')).toBeVisible()
+  const previa = d.getByRole('table', { name: 'Vista previa' })
+  await expect(previa.getByRole('row').filter({ hasText: a })).toContainText(/Sí\s*Auto/)
+  await expect(previa.getByRole('row').filter({ hasText: b })).toContainText(/No\s*Moto/)
+  await expect(d.getByRole('region', { name: 'Filas rechazadas' })).toContainText('No se entiende el estacionamiento «SI Z»')
+  await d.getByRole('button', { name: 'Importar 2 reservas' }).click()
+  await expect(d.getByText('Se importaron 2 reservas.')).toBeVisible()
+  const de = async (n: string) => (await api.pedir<{ reservas: Reserva[] }>('GET', `/api/reservas?q=${encodeURIComponent(n)}`)).reservas[0]
+  expect(await de(a)).toMatchObject({ habitacion: '131', desayuno: true, estacionamiento: 'auto', origen: 'plataforma' })
+  expect(await de(b)).toMatchObject({ habitacion: '132', desayuno: false, estacionamiento: 'moto', origen: null })
 })

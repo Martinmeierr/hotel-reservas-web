@@ -77,7 +77,7 @@ for (const tema of ['light', 'dark'] as const) {
     const habitacion = tema === 'light' ? '39' : '40'
     await api.vaciar(habitacion)
     const nombre = unico('Para Mirar')
-    const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo' })
+    const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo', desayuno: true, estacionamiento: 'auto' })
     await api.accion(r.id, 'checkin')
     await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
     const revisar = async (donde: string) => {

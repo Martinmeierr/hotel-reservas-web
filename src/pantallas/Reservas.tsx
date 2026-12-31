@@ -6,6 +6,7 @@ import { Circulo, Datos, Pastilla, PastillaEstado, Titulo } from '../componentes
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
+import { textoServicios } from '../lib/textos.ts'
 
 const FILTROS = [
   ['activas', 'Reservadas y alojados'], ['reservada', 'Reservadas'], ['alojado', 'Alojados'], ['finalizada', 'Finalizadas'],
@@ -69,7 +70,7 @@ export function Reservas({ hoy }: { hoy: string }) {
                 {reservas.map((r) => (
                   <tr key={r.id}>
                     <td><Circulo habitacion={r.habitacion} /></td>
-                    <td className="wr"><b>{r.nombre}</b></td>
+                    <td className="wr"><b>{r.nombre}</b>{textoServicios(r).map((t) => <small key={t}>{t}</small>)}</td>
                     <td>{r.telefono}</td>
                     <td>{corta(r.entrada)}</td>
                     <td>{corta(r.salida)}</td>

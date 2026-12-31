@@ -8,6 +8,7 @@ import { buscarEncabezado, CAMPOS, columnaPorNoche, leerFilas, leerTexto, mapear
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
+import { nombreDesayuno, nombreEstacionamiento, SIN_CARGAR } from '../lib/textos.ts'
 
 interface Archivo { nombre: string; hojas: { nombre: string; hoja: Hoja }[]; elegida: number; hoja: Hoja; encabezado: number }
 /** Qué hacer con una columna de precio por noche cuando no hay monto total. */
@@ -196,8 +197,8 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
                 {faltan.length === 0 && muestra.length > 0 && (
                   <div className="tw">
                     <table aria-label="Vista previa">
-                      <thead><tr><th>Hab.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th className="n">Monto</th><th className="n">Seña</th></tr></thead>
-                      <tbody>{muestra.map((f) => <tr key={f.fila}><td>{f.habitacion}</td><td className="wr">{f.nombre}</td><td>{corta(f.entrada)}</td><td>{corta(f.salida)}</td><td className="n">{pesos(f.monto ?? 0)}</td><td className="n">{pesos(f.sena ?? 0)}</td></tr>)}</tbody>
+                      <thead><tr><th>Hab.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th className="n">Monto</th><th className="n">Seña</th><th>Desayuno</th><th>Estacionamiento</th></tr></thead>
+                      <tbody>{muestra.map((f) => <tr key={f.fila}><td>{f.habitacion}</td><td className="wr">{f.nombre}</td><td>{corta(f.entrada)}</td><td>{corta(f.salida)}</td><td className="n">{pesos(f.monto ?? 0)}</td><td className="n">{pesos(f.sena ?? 0)}</td><td>{nombreDesayuno(f.desayuno) || SIN_CARGAR}</td><td>{nombreEstacionamiento(f.estacionamiento) || SIN_CARGAR}</td></tr>)}</tbody>
                     </table>
                   </div>
                 )}

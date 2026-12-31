@@ -1,6 +1,8 @@
 import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
-test('ninguna pantalla desborda a lo ancho', async ({ page }) => {
+test('ninguna pantalla desborda a lo ancho', async ({ page, api }) => {
+  await api.vaciar('135')
+  await api.reservar({ habitacion: '135', nombre: unico('Con Cochera'), desayuno: true, estacionamiento: 'camioneta' })
   for (const p of ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']) {
     await page.goto(`/#/${p}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

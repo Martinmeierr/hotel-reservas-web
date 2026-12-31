@@ -5,6 +5,7 @@ import type { Simulado } from './simulado.ts'
 const TIPOS: [string, number, number][] = [['Doble', 2, 48000], ['Matrimonial', 2, 52000], ['Triple', 3, 64000], ['Doble', 2, 48000], ['Cuádruple', 4, 78000]]
 const NOMBRES = 'Patricia Carlos María José Silvia Rafael Tatiana Juan Milagros Andrea Lorena Ángel Graciela Pablo Carmen Viviana Thiago Marcela Fabricio Romina Claudio Stella Mario Laura Jaqueline Valeria Manuel Eduardo Leandro Érica Omar Enrique'.split(' ')
 const APELLIDOS = 'Gómez Fernández Rodríguez López Sosa Acosta Benítez Medina Herrera Ruiz Aguirre Giménez Molina Castro Ortiz Núñez Luna Cabrera Ríos Vera Ojeda Peralta Godoy Villalba'.split(' ')
+const SERVICIOS = [{}, { desayuno: true, estacionamiento: 'auto' }, { desayuno: false, estacionamiento: 'no' }, { desayuno: true, estacionamiento: 'moto' }, { desayuno: true }]
 
 export function sembrar(s: Simulado, hoy: string, token: string) {
   let a = 20270101
@@ -32,7 +33,7 @@ export function sembrar(s: Simulado, hoy: string, token: string) {
       const monto = noches * tarifa
       const q = azar()
       const sena = q < 0.2 && d >= hoy ? 0 : q < 0.8 ? Math.round((monto * 0.3) / 1000) * 1000 : monto
-      const r = api('POST', '/api/reservas', { habitacion: h.numero, nombre: `${uno(NOMBRES)} ${uno(APELLIDOS)}`, telefono: `11 5555-${String(Math.floor(azar() * 1e4)).padStart(4, '0')}`, entrada: d, salida, monto, sena, medio_sena: 'transferencia' })
+      const r = api('POST', '/api/reservas', { habitacion: h.numero, nombre: `${uno(NOMBRES)} ${uno(APELLIDOS)}`, telefono: `11 5555-${String(Math.floor(azar() * 1e4)).padStart(4, '0')}`, entrada: d, salida, monto, sena, medio_sena: 'transferencia', ...SERVICIOS[(Number(h.numero) + noches) % SERVICIOS.length] })
       if (r?.id && d <= hoy) {
         const reserva = s.datos.reservas.find((x) => x.id === r.id)
         const tramo = s.datos.tramos.find((x) => x.reserva_id === r.id)
