@@ -265,6 +265,34 @@ export function Dialogo(props: Props) {
     return () => vista?.removeEventListener('resize', seguir)
   }, [])
 
+  // Lo mismo si el que crece es el pie: un mensaje de dos renglones le saca lugar al cuerpo. Si el campo ya no se veía, no se lo busca.
+  useEffect(() => {
+    const d = ref.current
+    if (!d || typeof ResizeObserver === 'undefined') return
+    let [cuerpo, alto]: [Element | null, number] = [null, 0]
+    const observador = new ResizeObserver(() => {
+      if (!cuerpo) return
+      const [e, antes] = [document.activeElement, alto]
+      alto = cuerpo.clientHeight
+      if (alto >= antes || !e?.matches('input, textarea, select, .selector') || !cuerpo.contains(e)) return
+      const abajo = e.getBoundingClientRect().bottom - cuerpo.getBoundingClientRect().top
+      if (abajo > 0 && abajo <= antes + 1) aLaVista(e)
+    })
+    const mirar = (ev: Event) => {
+      const otro = ev.target instanceof Element ? ev.target.closest('.mdl-b') : null
+      if (!otro || otro === cuerpo) return
+      if (cuerpo) observador.unobserve(cuerpo)
+      cuerpo = otro
+      alto = otro.clientHeight
+      observador.observe(otro)
+    }
+    d.addEventListener('focusin', mirar)
+    return () => {
+      d.removeEventListener('focusin', mirar)
+      observador.disconnect()
+    }
+  }, [])
+
   function agarrar(e: PunteroReact<HTMLDivElement>) {
     const c = caja.current
     if (e.button !== 0 || movil || !c || (e.target as Element).closest('button, a, input')) return
