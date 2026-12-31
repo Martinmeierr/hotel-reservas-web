@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { Disponibilidad, Reserva } from '../src/api/tipos.ts'
 import { sumarDias } from '../src/lib/fechas.ts'
-import { cerrarComprobante, comprobante, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
+import { anchoUtil, cerrarComprobante, comprobante, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
 /** Fechas que ninguna otra prueba usa. */
 const LEJOS = 600
@@ -135,7 +135,7 @@ for (const e of ESTADOS) {
     const a = await caja(modal(page))
     expect(a.width).toBe(440)
     // Acoplada a la derecha, con el alto del contenido y sin pasarse de la pantalla.
-    expect(a.x + a.width).toBe(e.ancho - 16)
+    expect(a.x + a.width).toBe(await anchoUtil(page) - 16)
     expect(a.y).toBe(16)
     expect(a.height).toBeLessThanOrEqual(e.alto - 32)
     expect(a.height).toBeGreaterThanOrEqual(Math.min(e.achicada.alto, e.alto - 32) - 90)
@@ -152,7 +152,7 @@ for (const e of ESTADOS) {
     await arrastrar(page, titulo.x + 30, titulo.y - 6)
     expect(await bloquea(page)).toBe(false)
     await adentro(page)
-    expect((await caja(modal(page))).width).toBeGreaterThanOrEqual(Math.min(1120, e.ancho - 48))
+    expect((await caja(modal(page))).width).toBeGreaterThanOrEqual(Math.min(1120, await anchoUtil(page) - 48))
     if (e.movida) expect(Math.abs((await sinTapar(page, modal(page))) - e.movida)).toBeLessThanOrEqual(3)
     await medir(page, 'movida', modal(page))
     await muestra(page, `movida-${pantalla}`)
@@ -163,7 +163,7 @@ for (const e of ESTADOS) {
     await expect(habitacionAlta(page)).toBeHidden()
     const b = await caja(barra(page))
     expect(b.height).toBe(56)
-    expect([e.ancho - b.x - b.width, e.alto - b.y - b.height]).toEqual([20, 20])
+    expect([await anchoUtil(page) - b.x - b.width, e.alto - b.y - b.height]).toEqual([20, 20])
     // La última fila de la planilla se puede llevar por encima de la barra.
     await expect(page.locator('.pl-row')).toHaveCount(45)
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
@@ -209,14 +209,14 @@ test.describe('en un monitor de recepción', () => {
 
   test('@webkit se puede correr hasta asomar por los costados y por abajo, sin perder la cabecera', async ({ page, api }) => {
     await alta(page, api)
-    const [ancho, alto] = [1366, 640]
+    const alto = 640
     for (const [x, y, donde] of [[-3000, 300, 'izquierda'], [3000, 300, 'derecha'], [600, -900, 'arriba'], [600, 2000, 'abajo']] as const) {
       await arrastrar(page, x, y)
       await alAlcance(page, donde)
       const [m, h] = [await caja(modal(page)), await caja(ventana(page).locator('.mdl-h'))]
       const botones = await caja(ventana(page).locator('.mdl-acciones'))
       if (donde === 'izquierda') expect(m.x + m.width).toBeCloseTo(120 + botones.width, 0)
-      if (donde === 'derecha') expect(m.x).toBe(ancho - 120)
+      if (donde === 'derecha') expect(m.x).toBe(await anchoUtil(page) - 120)
       if (donde === 'arriba') expect(m.y).toBe(8)
       if (donde === 'abajo') expect(m.y).toBeCloseTo(alto - h.height - 8, 0)
       // Se vuelve a agarrar de lo que quedó a la vista.

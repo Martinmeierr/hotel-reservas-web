@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { Disponibilidad } from '../src/api/tipos.ts'
-import { abrirReserva, dialogo, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
+import { abrirReserva, anchoUtil, dialogo, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
 /** Área de página de cada pantalla del informe, y lo que se espera de un diálogo grande. */
 const PANTALLAS = [
@@ -35,7 +35,7 @@ async function entra(page: Page, donde: string, botones: Locator[]) {
     expect(m.y, donde).toBeGreaterThanOrEqual(24)
     expect(m.y + m.height, donde).toBeLessThanOrEqual(v.height - 24)
     // Centrado.
-    expect(Math.abs(m.x - (v.width - m.x - m.width)), donde).toBeLessThan(2)
+    expect(Math.abs(m.x - (await anchoUtil(page) - m.x - m.width)), donde).toBeLessThan(2)
     expect(Math.abs(m.y - (v.height - m.y - m.height)), donde).toBeLessThan(2)
   }
   expect(await cuerpo(page).evaluate((e) => e.scrollWidth - e.clientWidth), `${donde}: a lo ancho`).toBeLessThanOrEqual(0)
@@ -107,7 +107,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
         expect(await cuerpo(page).evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
         await expect(dialogo(page).getByText('Datos para el comprobante')).toBeInViewport({ ratio: 1 })
       }
-      if (ancho === 1024) expect(m.width).toBe(976)
+      if (ancho === 1024) expect(m.width).toBe(await anchoUtil(page) - 48)
       await filasAlineadas(page)
       await quietos(page)
       await muestra(page, `alta-${pantalla}`)
@@ -155,7 +155,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
       const como = dialogo(page).getByLabel('Designar como', { exact: true })
       const escribir = (campo: Locator, texto: string) => campo.locator('.selector-valor').evaluate((e, t) => { e.textContent = t }, texto)
       await escribir(habitacionAlta(page), '3 · Cuádruple Eco Sector Patio')
-      for (const texto of ['Lo que es (Cuádruple Eco Sector Patio)', 'Cuádruple Eco Sector Patio · 4 personas']) {
+      for (const texto of ['Lo que es (Cuádruple Eco Sector Patio)', 'Cuádruple Eco Sector Patio · 4 pers.']) {
         await escribir(como, texto)
         await sinCortes(page)
       }
