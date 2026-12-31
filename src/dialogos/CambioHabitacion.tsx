@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { ErrorApi, mensajeDe } from '../api/cliente.ts'
+import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useCambioHabitacion, useDisponibilidad } from '../api/consultas.ts'
 import type { ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
-import { useSinGuardar } from '../componentes/ventana.ts'
+import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
 import { corta, fechaUtil, sumarDias } from '../lib/fechas.ts'
 import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion } from './validarReserva.ts'
@@ -14,10 +14,13 @@ import { opcionHabitacion } from './validarReserva.ts'
 export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; hoy: string; alTerminar: () => void }) {
   const minimo = r.estado === 'alojado' && hoy > r.entrada ? hoy : r.entrada
   const maximo = sumarDias(r.salida, -1)
+  const [inicial] = useState(minimo)
   const [desde, setDesde] = useState(minimo)
   const [habitacion, setHabitacion] = useState('')
   const cambio = useCambioHabitacion(r.id)
-  useSinGuardar(habitacion !== '' || desde !== minimo)
+  useSinGuardar(habitacion !== '' || desde !== inicial, cambio.isError && esIncierto(cambio.error) ? 'revisá Reservas' : undefined)
+  useOcupado(cambio.isPending)
+  const { antesDe } = useVentana()
 
   const tramo = r.tramos.find((t) => !t.liberada && t.entrada <= desde && desde < t.salida)
   const valida = fechaUtil(desde) && desde >= minimo && desde <= maximo && tramo !== undefined
@@ -37,6 +40,7 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
         avisar(paso ? `Listo, pasó a la ${habitacion}` : `Desde el ${corta(desde)} queda en la ${habitacion}`)
         alTerminar()
       },
+      onError: (e) => { if (ventanas.actual?.minimizada()) avisar(`No se pudo cambiar. ${mensajeDe(e)}`) },
     })
   }
 
@@ -74,7 +78,7 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
                 : <><b>Hasta el {corta(desde)} sigue en la {tramo.habitacion}.</b> Después queda en la nueva hasta el {corta(tramo.salida)}.</>}
           </div>
         )}
-        <button type="button" className="btn" onClick={alTerminar}>Volver</button>
+        <button type="button" className="btn" onClick={() => antesDe(alTerminar)}>Volver</button>
         <button className="cta" disabled={!elegida || cambio.isPending}>{cambio.isPending ? 'Cambiando…' : 'Cambiar habitación'}</button>
       </div>
     </form>

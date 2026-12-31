@@ -86,20 +86,23 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
   }, [])
   const listo = vigente && ocupado === null
 
-  async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<void> | void) {
+  /** `tarea` devuelve true si dejó una impresión en marcha: ahí la hoja se queda hasta que termine. */
+  async function hacer(que: 'imprimir' | 'pdf', tarea: (hojas: HTMLElement) => Promise<boolean> | boolean) {
     if (!raiz.current) return
     // La hoja tiene que estar en el documento antes de seguir.
     flushSync(() => setPedido(true))
     setOcupado(que)
     setError('')
+    let imprimiendo = false
     try {
       await prepararHojas(raiz.current)
       if (raiz.current) exigirVigente()
       // Si se cerró mientras tanto, ya no hay nada que imprimir.
-      if (raiz.current) await tarea(raiz.current)
+      if (raiz.current) imprimiendo = await tarea(raiz.current)
     } catch (e) {
       setError(mensajeDe(e))
     } finally {
+      if (!imprimiendo) setPedido(false)
       setOcupado(null)
     }
   }
@@ -107,14 +110,18 @@ export function VerComprobante({ id, alCerrar }: { id: number; alCerrar: () => v
     if (!avisando && !avisoImpresion.visto()) return setAvisando(true)
     avisoImpresion.anotar()
     setAvisando(false)
-    void hacer('imprimir', () => window.print())
+    void hacer('imprimir', () => {
+      window.print()
+      return true
+    })
   }
   const bajar = () => hacer('pdf', async (hojas) => {
-    if (!r) return
+    if (!r) return false
     const { armarPdf } = await cargar(() => import('../lib/comprobantePdf.ts'))
     exigirVigente()
     const numero = numeroComprobante(r.comprobante)
     descargar(await armarPdf([...hojas.querySelectorAll<HTMLElement>('.cmp')], `Comprobante de reserva ${numero}`), `comprobante-${numero}.pdf`)
+    return false
   })
 
   return (

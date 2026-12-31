@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ErrorApi, mensajeDe } from '../api/cliente.ts'
+import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useDisponibilidad, useNuevoBloqueo, useQuitarBloqueo } from '../api/consultas.ts'
 import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
@@ -14,6 +14,8 @@ import { opcionHabitacion, revisar } from './validarReserva.ts'
 /** `desde`: la fecha de calendario. El día del hotel, antes de las 10, daría un bloqueo que vence esa misma mañana. */
 export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () => void }) {
   const [d, setD] = useState({ habitacion: '', desde, hasta: sumarDias(desde, 1), motivo: '' })
+  /** Como se abrió: a medianoche cambia la fecha y eso no es algo que alguien haya cargado. */
+  const [inicial] = useState(d)
   const [falta, setFalta] = useState(false)
   const nuevo = useNuevoBloqueo()
   const disponibilidad = useDisponibilidad(d.desde, d.hasta, null)
@@ -47,9 +49,9 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
     })
   }
   const listo = revision.tono === 'ok'
-  const sinGuardar = d.habitacion !== '' || d.motivo !== '' || d.desde !== desde || d.hasta !== sumarDias(desde, 1)
+  const sinGuardar = d.habitacion !== inicial.habitacion || d.motivo !== inicial.motivo || d.desde !== inicial.desde || d.hasta !== inicial.hasta
   return (
-    <Dialogo tipo="bloqueo" titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending} sinGuardar={sinGuardar} resumen={[d.habitacion && `Hab. ${d.habitacion}`, d.motivo].filter(Boolean).join(' · ')}>
+    <Dialogo tipo="bloqueo" titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending} sinGuardar={sinGuardar} incierto={nuevo.isError && esIncierto(nuevo.error) ? 'revisá Habitaciones' : undefined} resumen={[d.habitacion && `Hab. ${d.habitacion}`, d.motivo].filter(Boolean).join(' · ')}>
       <form className="mdl-form" onSubmit={guardar} noValidate>
         <div className="mdl-b">
           <div className="mdl-g">

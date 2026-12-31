@@ -162,6 +162,9 @@ td .pill + .pill { margin-left: 4px; }
 .mdl-min-abrir b, .mdl-min-abrir small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
 .mdl-min-abrir b { font-size: 13.5px; font-weight: 600; }
 .mdl-min-abrir small { font-size: 12px; color: var(--muted); }
+.mdl-f > .cta { white-space: nowrap; }
+/* El aviso de un guardado sin respuesta va sobre la validación, y los dos se tienen que leer. */
+.mdl-sum:has(.duda) { max-height: 40dvh; }
 .mdl-aviso { flex: 1 1 360px; padding: 4px 12px; font-size: 12.5px; line-height: 1.4; }
 .mdl-aviso .btn { margin: 0; min-height: 26px; padding-block: 1px; }
 .mdl-fijo { flex: none; padding: 0 28px 12px; }
@@ -240,6 +243,13 @@ td .pill + .pill { margin-left: 4px; }
   .mdl-f { padding: 10px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
   .mdl-sum { flex-basis: 100%; }
   .mdl-f > button { flex: 1 1 140px; min-height: 44px; }
+}
+/* Con muy poco alto (zoom grande) cabecera y pie no entran fijos: se desplaza la caja entera. */
+@media (max-height: 400px) {
+  .mdl { padding-block: 8px; }
+  .mdl-caja { overflow-y: auto; }
+  .mdl-caja > *, .mdl-form > * { flex: none; }
+  .mdl-b { overflow: visible; }
 }
 
 .grupo ul { list-style: none; margin: 0; padding: 0; }

@@ -131,13 +131,15 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     desayuno: r?.desayuno == null ? '' : r.desayuno ? 'si' : 'no',
     estacionamiento: r?.estacionamiento ?? '',
   }))
+  /** Las fechas las eligió alguien, escribiéndolas o desde la planilla: no se corren solas. */
+  const [fechada, setFechada] = useState(false)
   /** Como estaba antes de que nadie tocara nada: lo que propone el sistema no cuenta como cargado. */
   const [inicial, setInicial] = useState(d)
   // A las 10 el alta que nadie fechó pasa al día nuevo: si no, guardaría una noche que ya terminó.
   const [dia, setDia] = useState(hoy)
   if (dia !== hoy) {
     setDia(hoy)
-    if (!r && !entradaInicial && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
+    if (!r && !entradaInicial && !fechada && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
       setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
       setInicial({ ...inicial, entrada: hoy, salida: sumarDias(hoy, 1) })
     }
@@ -145,6 +147,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   /** null mientras nadie lo tocó: ahí manda la tarifa sugerida. */
   const [monto, setMonto] = useState<string | null>(r ? miles(r.monto) : null)
   const [error, setError] = useState<Resultado | null>(null)
+  /** Un guardado sin respuesta: el aviso queda hasta que otro la tenga, cambie lo que cambie el formulario. */
+  const [duda, setDuda] = useState<Resultado | null>(null)
   /** Las habitaciones de un alta que quedó sin respuesta: pudo haberse guardado. */
   const [dudosas, setDudosas] = useState<string[]>([])
   const enviando = useRef(false)
@@ -227,8 +231,8 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   }
 
   const comparable = (b: Borrador) => JSON.stringify({ ...b, pax: b.pax.texto })
-  const sinGuardar = comparable(d) !== comparable(inicial) || (monto !== null && monto !== (r ? miles(r.monto) : sugerido === null ? '' : miles(sugerido)))
-  const resumen = [error?.fuerte, todas.some(Boolean) && `Hab. ${todas.filter(Boolean).join(', ')}`, esFecha(d.entrada) && esFecha(d.salida) && `${corta(d.entrada)} al ${corta(d.salida)}`, [d.nombre, d.apellido].join(' ').trim()].filter(Boolean).join(' · ')
+  const sinGuardar = duda !== null || comparable(d) !== comparable(inicial) || (monto !== null && monto !== (r ? miles(r.monto) : sugerido === null ? '' : miles(sugerido)))
+  const resumen = [duda?.fuerte ?? error?.fuerte, todas.some(Boolean) && `Hab. ${todas.filter(Boolean).join(', ')}`, esFecha(d.entrada) && esFecha(d.salida) && `${corta(d.entrada)} al ${corta(d.salida)}`, [d.nombre, d.apellido].join(' ').trim()].filter(Boolean).join(' · ')
 
   const designar = (i: number) => {
     const [n = '', valor = ''] = [todas[i], d.designaciones[i]]
@@ -254,6 +258,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
 
   function poner(cambio: Partial<Borrador>) {
     setError(null)
+    if (cambio.entrada !== undefined || cambio.salida !== undefined) setFechada(true)
     setD((antes) => {
       const n = { ...antes, ...cambio }
       // Correr la entrada más allá de la salida deja una noche en vez de un error.
@@ -338,11 +343,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
         }
         guardada = await alta.mutateAsync(cuerpo)
       }
+      setDuda(null)
       avisar(`Reserva guardada: ${d.otras.length ? `habitaciones ${enumerar(todas)}` : `habitación ${guardada.habitacion}`}, ${plural(guardada.noches, 'noche')}`)
       alGuardar(guardada)
     } catch (err) {
       if (!r && esIncierto(err)) setDudosas((l) => [...l, ...todas])
-      setError(errorServidor(err, !r, todas.some((h) => dudosas.includes(h))))
+      const respuesta = errorServidor(err, !r, todas.some((h) => dudosas.includes(h)))
+      setDuda(esIncierto(err) ? respuesta : null)
+      setError(esIncierto(err) ? null : respuesta)
     } finally {
       enviando.current = false
     }
@@ -359,7 +367,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   return (
     <Dialogo
       tipo={r ? 'edicion' : 'alta'} titulo={r ? 'Editar reserva' : 'Nueva reserva'} tamano="l" extra={deMadrugada}
-      alCerrar={alCerrar} ocupado={guardando} sinGuardar={sinGuardar} resumen={resumen} {...(!r && { alCompletar: completar })}
+      alCerrar={alCerrar} ocupado={guardando} sinGuardar={sinGuardar} incierto={duda ? 'revisá Reservas' : undefined} resumen={resumen} {...(!r && { alCompletar: completar })}
     >
       <form className="mdl-form" onSubmit={(e) => void guardar(e)} noValidate>
         <div className="mdl-b">
@@ -492,7 +500,10 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           </details>
         </div>
         <div className="mdl-f">
-          <div className={`mdl-sum ${mensaje.tono}`} role="status"><b>{mensaje.fuerte}</b> {mensaje.resto}</div>
+          <div className={`mdl-sum ${mensaje.tono}`} role="status">
+            {duda && <div className="bad duda"><b>{duda.fuerte}</b> {duda.resto}</div>}
+            <b>{mensaje.fuerte}</b> {mensaje.resto}
+          </div>
           <BotonCancelar disabled={guardando} />
           <button className="cta" disabled={guardando || revision.tono !== 'ok'}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
         </div>

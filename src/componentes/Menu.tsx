@@ -6,6 +6,7 @@ import { media } from '../lib/fechas.ts'
 import { alternarMenu, alternarTema, useMenuMini, useTema } from '../lib/preferencias.ts'
 import { PANTALLAS, type Pantalla } from '../lib/rutas.ts'
 import { Icono } from './Iconos.tsx'
+import { ventanas } from './ventana.ts'
 
 const mayus = (p: Pantalla) => p.charAt(0).toUpperCase() + p.slice(1)
 
@@ -55,9 +56,14 @@ export function Menu({ pantalla, hoy }: { pantalla: Pantalla; hoy: string | unde
         <BotonSecundario
           icono="salir" texto="Salir"
           alTocar={() => {
-            // Se avisa al servidor, pero acá se sale igual aunque no haya conexión.
-            void salir().catch(() => undefined)
-            sesion.poner(null)
+            const fuera = () => {
+              // Se avisa al servidor, pero acá se sale igual aunque no haya conexión.
+              void salir().catch(() => undefined)
+              sesion.poner(null)
+            }
+            // Con una ventana abierta, primero lo que tenga cargado o guardándose.
+            if (ventanas.actual) ventanas.actual.antesDe(fuera)
+            else fuera()
           }}
         />
       </div>

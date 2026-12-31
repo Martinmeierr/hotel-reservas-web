@@ -3,6 +3,7 @@ import {
   type FocusEvent, type KeyboardEvent, type PointerEvent as PunteroReact, type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import { avisar } from './avisos.ts'
 import { Icono } from './Iconos.tsx'
 import { aLaVista } from './Partes.tsx'
 import { ContextoVentana, lugares, useVentana, ventanas, type Abierta, type Lugar } from './ventana.ts'
@@ -19,6 +20,8 @@ const esCelular = () => celular?.matches ?? false
 
 /** Margen que la ventana libre guarda contra los bordes, y el de cuando se acopla a la derecha. */
 const BORDE = 8
+/** Lo que tiene que quedar a la vista de la cabecera cuando asoma por un costado. */
+const AGARRE = 120
 const ACOPLE = 16
 /** Menos que esto es un clic, no un arrastre. */
 const UMBRAL = 4
@@ -36,6 +39,8 @@ interface Props {
   ocupado?: boolean
   /** Lo que se escribió y se perdería al cerrar. Lo de adentro avisa con `useSinGuardar`. */
   sinGuardar?: boolean
+  /** Un guardado quedó sin respuesta: dónde fijarse antes de repetirlo. */
+  incierto?: string | undefined
   /** Lo que se lee en la barra cuando está minimizada. */
   resumen?: string
   alCompletar?: (habitacion: string, entrada: string) => void
@@ -44,7 +49,7 @@ interface Props {
 }
 
 export function Dialogo(props: Props) {
-  const { tipo, titulo, extra, alCerrar, tamano = 'm', ocupado = false, resumen, children } = props
+  const { tipo, titulo, extra, tamano = 'm', resumen, children } = props
   const ref = useRef<HTMLDialogElement>(null)
   const caja = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -53,7 +58,11 @@ export function Dialogo(props: Props) {
   const [inicio] = useState(() => ({ lugar: lugares.get(tipo), minimizada: ventanas.seguirMinimizada }))
   const [modo, setModo] = useState<Modo>(inicio.minimizada ? 'minimizada' : inicio.lugar ? 'libre' : 'centrada')
   const [compacta, setCompacta] = useState(inicio.lugar?.compacta ?? false)
-  const [confirmando, setConfirmando] = useState(false)
+  /** Lo que se hará si se descarta, mientras está la pregunta. */
+  const [pregunta, setPregunta] = useState<{ hacer: () => void; incierto: string | undefined } | null>(null)
+  /** Los cambios en camino de lo que hay adentro. */
+  const [enCamino, setEnCamino] = useState<ReadonlySet<string>>(new Set())
+  const ocupado = Boolean(props.ocupado) || enCamino.size > 0
   // En el celular no hay ventana libre: entera o minimizada.
   const visto: Modo = movil && modo === 'libre' ? 'centrada' : modo
 
@@ -63,33 +72,57 @@ export function Dialogo(props: Props) {
   const vistoAhora = useRef(visto)
   /** El campo en el que se estaba, para volver a él. */
   const ultimoFoco = useRef<HTMLElement | null>(null)
-  const sucios = useRef(new Set<string>())
-  const actual = useRef({ props, modo })
+  const sucios = useRef(new Map<string, string | undefined>())
+  const actual = useRef({ props, modo, ocupado })
   useLayoutEffect(() => {
-    actual.current = { props, modo }
+    actual.current = { props, modo, ocupado }
   })
 
   const hayCambios = () => Boolean(actual.current.props.sinGuardar) || sucios.current.size > 0
-  function cerrar() {
-    if (actual.current.props.ocupado) return
-    if (hayCambios()) setConfirmando(true)
-    else actual.current.props.alCerrar()
+  function antesDe(hacer: () => void) {
+    if (actual.current.ocupado) return avisar('Esperá a que termine de guardar.')
+    if (!hayCambios()) return hacer()
+    setPregunta({ hacer, incierto: actual.current.props.incierto ?? [...sucios.current.values()].find(Boolean) })
   }
-  const cerrarRef = useRef(cerrar)
+  function cerrar() {
+    if (!actual.current.ocupado) antesDe(() => actual.current.props.alCerrar())
+  }
+  const ultimos = useRef({ antesDe, cerrar })
   useLayoutEffect(() => {
-    cerrarRef.current = cerrar
+    ultimos.current = { antesDe, cerrar }
   })
-  const marcar = useCallback((quien: string, hay: boolean) => void (hay ? sucios.current.add(quien) : sucios.current.delete(quien)), [])
-  const pedirCerrar = useCallback(() => cerrarRef.current(), [])
-  const contexto = useMemo(() => ({ marcar, cerrar: pedirCerrar, centrada: visto === 'centrada' }), [marcar, pedirCerrar, visto])
+  const marcar = useCallback((quien: string, hay: boolean, incierto?: string) => {
+    if (hay) sucios.current.set(quien, incierto)
+    else sucios.current.delete(quien)
+  }, [])
+  const ocupar = useCallback((quien: string, hay: boolean) => {
+    setEnCamino((antes) => {
+      if (antes.has(quien) === hay) return antes
+      const despues = new Set(antes)
+      if (hay) despues.add(quien)
+      else despues.delete(quien)
+      return despues
+    })
+  }, [])
+  const pedirCerrar = useCallback(() => ultimos.current.cerrar(), [])
+  const pedirAntes = useCallback((hacer: () => void) => ultimos.current.antesDe(hacer), [])
+  const contexto = useMemo(() => ({ marcar, ocupar, antesDe: pedirAntes, cerrar: pedirCerrar, centrada: visto === 'centrada' }), [marcar, ocupar, pedirAntes, pedirCerrar, visto])
 
-  /** Dentro de la pantalla, entera. */
-  const acomodar = useCallback(() => {
+  /** Está toda a la vista: si crece lo que tiene adentro, sigue así. */
+  const entera = useRef(true)
+  /**
+   * La mantiene al alcance: puede asomar por los costados y por abajo mientras queden `AGARRE` px de cabecera;
+   * por arriba, no. Con `toda`, entera dentro de la pantalla.
+   */
+  const acomodar = useCallback((toda = false) => {
     const [d, c, l] = [ref.current, caja.current, lugar.current]
     if (!d || !c || !l || vistoAhora.current !== 'libre') return
-    const meter = (v: number, libre: number) => Math.max(BORDE, Math.min(v, libre - BORDE))
-    l.x = meter(l.x, d.clientWidth - c.offsetWidth)
-    l.y = meter(l.y, d.clientHeight - c.offsetHeight)
+    const [ancho, alto] = [c.offsetWidth, c.offsetHeight]
+    const cabecera = c.querySelector<HTMLElement>('.mdl-h')?.offsetHeight ?? 0
+    const entre = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max))
+    l.x = toda ? entre(l.x, BORDE, d.clientWidth - ancho - BORDE) : entre(l.x, AGARRE - ancho, d.clientWidth - AGARRE)
+    l.y = entre(l.y, BORDE, d.clientHeight - (toda ? alto : cabecera) - BORDE)
+    entera.current = l.x >= 0 && l.x + ancho <= d.clientWidth && l.y + alto <= d.clientHeight
     c.style.setProperty('--x', `${l.x}px`)
     c.style.setProperty('--y', `${l.y}px`)
     lugares.set(tipo, { ...l })
@@ -120,6 +153,8 @@ export function Dialogo(props: Props) {
   }
   const restaurar = () => setModo(antesDeMinimizar.current)
 
+  /** Al abrirse con un lugar recordado, entra entera. */
+  const recienAbierta = useRef(Boolean(inicio.lugar))
   // De layout, no de efecto común: hay que cerrarlo antes de que salga del documento para que devuelva el foco.
   useLayoutEffect(() => {
     const d = ref.current
@@ -175,35 +210,39 @@ export function Dialogo(props: Props) {
       if (l.ancho) c.style.setProperty('width', `${l.ancho}px`)
       if (l.alto) c.style.setProperty('height', `${l.alto}px`)
     }
-    acomodar()
-    // Al estirarla, al crecer el contenido o al achicar el navegador, sigue entera a la vista.
+    acomodar(recienAbierta.current || l.compacta && l.y === ACOPLE && l.x === d.clientWidth - c.offsetWidth - ACOPLE)
+    recienAbierta.current = false
     const seguir = () => {
       // Lo que escribe el navegador al estirarla de la esquina.
       const [ancho, alto] = [parseFloat(c.style.width), parseFloat(c.style.height)]
+      const estirada = Boolean(lugar.current) && ((ancho > 0 && ancho !== lugar.current?.ancho) || (alto > 0 && alto !== lugar.current?.alto))
       if (lugar.current && ancho) lugar.current.ancho = ancho
       if (lugar.current && alto) lugar.current.alto = alto
-      acomodar()
+      // Si creció sola estando entera, sigue entera: que no se vaya para abajo lo que se está cargando.
+      acomodar(!estirada && entera.current)
     }
+    const alAchicar = () => acomodar()
     const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(seguir)
     observador?.observe(c)
-    window.addEventListener('resize', seguir)
+    window.addEventListener('resize', alAchicar)
     return () => {
       observador?.disconnect()
-      window.removeEventListener('resize', seguir)
+      window.removeEventListener('resize', alAchicar)
     }
   }, [visto, compacta, acomodar])
 
   useLayoutEffect(() => {
     const yo: Abierta = {
       tipo,
-      retiene: () => Boolean(actual.current.props.ocupado) || hayCambios(),
+      retiene: () => actual.current.ocupado || hayCambios(),
+      antesDe: (hacer) => ultimos.current.antesDe(hacer),
       minimizada: () => actual.current.modo === 'minimizada',
       traer: () => {
         if (actual.current.modo === 'minimizada') restaurar()
         else if (ref.current) enfocar(ref.current, ultimoFoco.current)
       },
       completar: (habitacion, entrada) => {
-        if (actual.current.modo === 'minimizada' && !actual.current.props.ocupado) flushSync(restaurar)
+        if (actual.current.modo === 'minimizada' && !actual.current.ocupado) flushSync(restaurar)
         actual.current.props.alCompletar?.(habitacion, entrada)
       },
     }
@@ -260,7 +299,7 @@ export function Dialogo(props: Props) {
 
   /** Escape no dispara «cancel» en un diálogo que no bloquea. Con una lista abierta, la tecla ya viene usada. */
   function tecla(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || confirmando || visto === 'centrada') return
+    if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || pregunta || visto === 'centrada') return
     e.preventDefault()
     cerrar()
   }
@@ -284,6 +323,8 @@ export function Dialogo(props: Props) {
         // Chrome deja cerrar con un segundo Escape aunque se haya cancelado el primero.
         const d = e.currentTarget
         if (e.target === d && d.isConnected && !d.open) {
+          // Reabrirlo lo pone encima de la pregunta, que quedaría tapada.
+          setPregunta(null)
           if (vistoAhora.current === 'centrada') d.showModal()
           else d.show()
         }
@@ -313,14 +354,15 @@ export function Dialogo(props: Props) {
           <BotonVentana nombre="Cerrar" icono="cerrar" disabled={ocupado} alTocar={cerrar} />
         </div>
       )}
-      {confirmando && (
+      {pregunta && (
         <Confirmacion
           titulo={titulo}
-          seguir={() => setConfirmando(false)}
+          incierto={pregunta.incierto}
+          seguir={() => setPregunta(null)}
           descartar={() => {
             // Primero se va la pregunta: si no, el foco no vuelve a donde estaba.
-            flushSync(() => setConfirmando(false))
-            alCerrar()
+            flushSync(() => setPregunta(null))
+            pregunta.hacer()
           }}
         />
       )}
@@ -349,7 +391,7 @@ function BotonVentana({ nombre, icono, alTocar, disabled, soloPc }: {
 }
 
 /** El único diálogo chico: siempre centrado y bloqueante. */
-function Confirmacion({ titulo, seguir, descartar }: { titulo: string; seguir: () => void; descartar: () => void }) {
+function Confirmacion({ titulo, incierto, seguir, descartar }: { titulo: string; incierto: string | undefined; seguir: () => void; descartar: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const principal = useRef<HTMLButtonElement>(null)
   const id = useId()
@@ -368,10 +410,16 @@ function Confirmacion({ titulo, seguir, descartar }: { titulo: string; seguir: (
         e.preventDefault()
         seguir()
       }}
+      onClose={(e) => {
+        // Chrome puede cerrarla sin pasar por «cancel» al repetir Escape.
+        if (e.currentTarget.isConnected && !e.currentTarget.open) seguir()
+      }}
     >
       <div className="mdl-caja is-s">
         <div className="mdl-h"><h2 id={id}>¿Descartar lo cargado?</h2></div>
-        <div className="mdl-b"><p>Lo que escribiste en «{titulo}» no se guardó.</p></div>
+        <div className="mdl-b">
+          <p>{incierto ? `No se sabe si lo de «${titulo}» llegó a guardarse: antes de repetirlo, ${incierto}.` : `Lo que escribiste en «${titulo}» no se guardó.`}</p>
+        </div>
         <div className="mdl-f">
           <button type="button" className="btn warn" onClick={descartar}>Descartar</button>
           <button ref={principal} type="button" className="cta" onClick={seguir}>Seguir cargando</button>

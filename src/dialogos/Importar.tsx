@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { mensajeDe } from '../api/cliente.ts'
+import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { simularImportacion, useImportar } from '../api/consultas.ts'
 import type { Rechazo, ResultadoImportar } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
@@ -130,7 +130,7 @@ export function Importar({ alCerrar }: { alCerrar: () => void }) {
   return (
     <Dialogo
       tipo="importar" tamano="l" titulo="Importar desde Excel" alCerrar={alCerrar} ocupado={importar.isPending}
-      sinGuardar={!final && (archivo !== null || ocupado !== '')} resumen={archivo?.nombre ?? ''}
+      sinGuardar={!final && (archivo !== null || ocupado !== '')} incierto={importar.isError && esIncierto(importar.error) ? 'revisá Reservas' : undefined} resumen={archivo?.nombre ?? ''}
     >
       <div className="mdl-b">
         {final ? (

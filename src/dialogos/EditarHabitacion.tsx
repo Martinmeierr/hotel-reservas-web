@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { mensajeDe } from '../api/cliente.ts'
+import { mensajeDe, esIncierto } from '../api/cliente.ts'
 import { useEdicionHabitacion, useTipos, type EdicionHabitacion } from '../api/consultas.ts'
 import type { Habitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
@@ -62,7 +62,7 @@ export function EditarHabitacion({ h, alCerrar }: { h: Habitacion; alCerrar: () 
   const sinGuardar = tipo !== h.tipo || capacidad !== String(h.capacidad ?? '') || tarifa !== (h.tarifa_base === null ? '' : miles(h.tarifa_base))
 
   return (
-    <Dialogo tipo="habitacion" titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending || creando} sinGuardar={sinGuardar} resumen={tipo}>
+    <Dialogo tipo="habitacion" titulo={`Habitación ${h.numero}`} alCerrar={alCerrar} ocupado={editar.isPending || creando} sinGuardar={sinGuardar} incierto={editar.isError && esIncierto(editar.error) ? 'revisá Habitaciones' : undefined} resumen={tipo}>
       <form className="mdl-form" onSubmit={guardar} onChange={() => setAviso('')} noValidate>
         <div className="mdl-b">
           <div className="mdl-g">

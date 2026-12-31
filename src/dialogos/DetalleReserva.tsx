@@ -6,7 +6,7 @@ import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
-import { useSinGuardar } from '../componentes/ventana.ts'
+import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { sumar, vigentes } from '../lib/comprobante.ts'
@@ -18,6 +18,8 @@ import { MEDIOS, nombreCompleto, nombreDesayuno, nombreEstacionamiento, nombreMe
 import { CambioHabitacion } from './CambioHabitacion.tsx'
 
 const textoError = (e: unknown) => (e instanceof ErrorApi && e.choque ? textoChoque(e.choque) : mensajeDe(e))
+/** Minimizada, el error del pie no se ve: se avisa además abajo. */
+const avisarSiNoSeVe = (e: unknown) => { if (ventanas.actual?.minimizada()) avisar(textoError(e)) }
 
 /** Las otras habitaciones que se reservaron con ésta. Cada una se maneja por separado; el total es el de las que siguen en pie. */
 function Grupo({ r, ver }: { r: ReservaDetalle; ver: (id: number) => void }) {
@@ -71,6 +73,7 @@ function Ficha({ r }: { r: ReservaDetalle }) {
 
 function FilaPago({ p }: { p: Pago }) {
   const anular = useAnularPago()
+  useOcupado(anular.isPending)
   return (
     <tr className={p.anulado ? 'anulado' : undefined}>
       <td>{numerica(p.fecha.slice(0, 10))}</td>
@@ -91,7 +94,9 @@ function FilaPago({ p }: { p: Pago }) {
 }
 
 function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; registrar: (importe: number, medio: Medio) => void; ocupado: boolean; alCambiar: () => void }) {
-  const [texto, setTexto] = useState(miles(r.saldo))
+  /** null mientras nadie lo tocó: ahí sigue al saldo. */
+  const [escrito, setTexto] = useState<string | null>(null)
+  const texto = escrito ?? miles(r.saldo)
   const [medio, setMedio] = useState<Medio>('efectivo')
   const importe = leerPesos(texto)
   const problema = importe === null || importe <= 0 ? 'Ingresá un importe en pesos enteros.' : importe > r.saldo ? `El pago no puede superar el saldo (${pesos(r.saldo)}).` : ''
@@ -121,8 +126,14 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
 function Cobrar({ r }: { r: ReservaDetalle }) {
   const pago = usePago(r.id)
   const pendiente = useCobroPendiente(r.id)
+  /** Cambia con cada pago que entra, y rearma el formulario. */
+  const [vuelta, setVuelta] = useState(0)
+  useOcupado(pago.isPending)
   const enviar = (c: Cobro) =>
-    void pago.mutateAsync(c).then(() => avisar(`Pago registrado: ${pesos(c.importe)}`), () => undefined)
+    void pago.mutateAsync(c).then(() => {
+      setVuelta((v) => v + 1)
+      avisar(`Pago registrado: ${pesos(c.importe)}`)
+    }, avisarSiNoSeVe)
 
   if (pendiente && pendiente.estado !== 'nuevo') {
     const { cobro, estado } = pendiente
@@ -141,8 +152,7 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
   }
   return (
     <>
-      {/* La clave rearma el importe sugerido cuando cambia el saldo. */}
-      {cobrable(r) && <NuevoPago key={r.saldo} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio) => enviar({ importe, medio, operacion: crypto.randomUUID() })} />}
+      {cobrable(r) && <NuevoPago key={vuelta} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio) => enviar({ importe, medio, operacion: crypto.randomUUID() })} />}
       {pago.isError && <p ref={aLaVista} className="hint saldo" role="alert">{mensajeDe(pago.error)}</p>}
     </>
   )
@@ -190,7 +200,9 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   verComprobante: () => void
 }) {
   const accion = useAccion(r.id)
-  const hacer = (a: Accion) => accion.mutate(a, { onSuccess: (n) => avisar(HECHO[a](n, r)) })
+  useOcupado(accion.isPending)
+  const { antesDe } = useVentana()
+  const hacer = (a: Accion) => accion.mutate(a, { onSuccess: (n) => avisar(HECHO[a](n, r)), onError: avisarSiNoSeVe })
   const ocupado = accion.isPending
   const reservada = r.estado === 'reservada'
   const alojado = r.estado === 'alojado'
@@ -202,7 +214,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
     <>
       <div className="mdl-b">
         <Ficha r={r} />
-        {r.grupo_reservas.length > 1 && <Grupo r={r} ver={ver} />}
+        {r.grupo_reservas.length > 1 && <Grupo r={r} ver={(id) => antesDe(() => ver(id))} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
           <div className={r.entrada > fecha ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>
         )}
@@ -222,9 +234,9 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
         {accion.isError && <div className="mdl-sum bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}
         {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
         {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
-        {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={cambiar}>Cambiar de habitación</button>}
-        <button type="button" className="btn" onClick={verComprobante}>Ver comprobante</button>
-        {(reservada || alojado || r.estado === 'finalizada') && <button type="button" className="btn" onClick={editar}>Editar</button>}
+        {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={() => antesDe(cambiar)}>Cambiar de habitación</button>}
+        <button type="button" className="btn" onClick={() => antesDe(verComprobante)}>Ver comprobante</button>
+        {(reservada || alojado || r.estado === 'finalizada') && <button type="button" className="btn" onClick={() => antesDe(editar)}>Editar</button>}
         {reservada && <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>}
         {alojado && (dudas.length
           ? <BotonConfirmar className="btn pri" confirmar={`Confirmar: ${dudas.join(' y ')}`} disabled={ocupado} alConfirmar={() => hacer('checkout')}>Hacer check-out</BotonConfirmar>

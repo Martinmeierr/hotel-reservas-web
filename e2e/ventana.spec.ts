@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
-import type { Reserva } from '../src/api/tipos.ts'
+import type { Disponibilidad, Reserva } from '../src/api/tipos.ts'
 import { sumarDias } from '../src/lib/fechas.ts'
 import { cerrarComprobante, comprobante, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
@@ -53,6 +53,24 @@ async function adentro(page: Page, donde = '') {
   expect(m.y + m.height, donde).toBeLessThanOrEqual(v.height)
   expect((await caja(ventana(page).locator('.mdl-h'))).width, donde).toBeGreaterThanOrEqual(120)
 }
+
+/** Puede asomar por los costados y por abajo, con 120 px de cabecera a la vista; por arriba, no. */
+async function alAlcance(page: Page, donde = '') {
+  const v = page.viewportSize()!
+  const h = await caja(ventana(page).locator('.mdl-h'))
+  expect(Math.min(h.x + h.width, v.width) - Math.max(h.x, 0), donde).toBeGreaterThanOrEqual(120)
+  expect(h.y, donde).toBeGreaterThanOrEqual(0)
+  expect(h.y + h.height, donde).toBeLessThanOrEqual(v.height)
+}
+
+const adentroDeLosCostados = async (page: Page) => expect((await caja(modal(page))).x).toBeCloseTo(123, 0)
+
+/** En cuántos renglones se lee. */
+const renglones = (l: Locator) => l.evaluate((e) => {
+  const r = document.createRange()
+  r.selectNodeContents(e)
+  return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size
+})
 
 /** Con `MUESTRAS`, además de las capturas quedan las medidas para la auditoría. */
 const medir = async (page: Page, estado: string, l: Locator) => {
@@ -130,7 +148,8 @@ for (const e of ESTADOS) {
 
     await boton(page, 'Agrandar').click()
     expect(await bloquea(page)).toBe(true)
-    await arrastrar(page, e.ancho - 100, e.alto - 100)
+    const titulo = await caja(ventana(page).getByRole('heading', { level: 2 }))
+    await arrastrar(page, titulo.x + 30, titulo.y - 6)
     expect(await bloquea(page)).toBe(false)
     await adentro(page)
     expect((await caja(modal(page))).width).toBeGreaterThanOrEqual(Math.min(1120, e.ancho - 48))
@@ -188,22 +207,46 @@ test.describe('en un monitor de recepción', () => {
     await expect(page.locator('html')).toHaveCSS('overflow', 'visible')
   })
 
-  test('@webkit no sale de la pantalla: esquinas, afuera y navegador más chico', async ({ page, api }) => {
+  test('@webkit se puede correr hasta asomar por los costados y por abajo, sin perder la cabecera', async ({ page, api }) => {
     await alta(page, api)
-    for (const [x, y] of [[0, 0], [1365, 0], [0, 639], [1365, 639], [-900, -900], [3000, 2000]] as const) {
+    const [ancho, alto] = [1366, 640]
+    for (const [x, y, donde] of [[-3000, 300, 'izquierda'], [3000, 300, 'derecha'], [600, -900, 'arriba'], [600, 2000, 'abajo']] as const) {
       await arrastrar(page, x, y)
-      await adentro(page, `${x},${y}`)
-      await expect(boton(page, 'Cerrar')).toBeInViewport({ ratio: 1 })
-      await expect(boton(page, 'Guardar reserva')).toBeInViewport({ ratio: 1 })
+      await alAlcance(page, donde)
+      const [m, h] = [await caja(modal(page)), await caja(ventana(page).locator('.mdl-h'))]
+      if (donde === 'izquierda') expect(m.x + m.width).toBe(120)
+      if (donde === 'derecha') expect(m.x).toBe(ancho - 120)
+      if (donde === 'arriba') expect(m.y).toBe(8)
+      if (donde === 'abajo') expect(m.y).toBeCloseTo(alto - h.height - 8, 0)
+      // Se vuelve a agarrar de lo que quedó a la vista.
+      // En el extremo izquierdo lo que asoma son los botones: queda el margen de su derecha.
+      const desde = donde === 'izquierda' ? m.x + m.width - 10 : m.x + 10
+      await page.mouse.move(desde, h.y + 10)
+      await page.mouse.down()
+      // Vuelve al medio, con el título otra vez a la vista.
+      await page.mouse.move(desde + 123 - m.x, 100, { steps: 5 })
+      await page.mouse.up()
+      await adentroDeLosCostados(page)
     }
+    await arrastrar(page, 3000, 2000)
     for (const [width, height] of [[900, 500], [700, 420], [1366, 640]] as const) {
       await page.setViewportSize({ width, height })
-      await expect.poll(async () => {
-        const m = await caja(modal(page))
-        return m.x >= 0 && m.y >= 0 && m.x + m.width <= width && m.y + m.height <= height
-      }, `${width}×${height}`).toBe(true)
-      await expect(boton(page, 'Cerrar')).toBeInViewport({ ratio: 1 })
+      await expect.poll(async () => (await caja(modal(page))).x <= width - 120, `${width}×${height}`).toBe(true)
+      await alAlcance(page, `${width}×${height}`)
     }
+  })
+
+  test('@webkit achicada con el botón y al abrirse entra entera', async ({ page, api }) => {
+    await alta(page, api)
+    await arrastrar(page, 3000, 2000)
+    await boton(page, 'Achicar').evaluate((e: HTMLButtonElement) => e.click())
+    await adentro(page)
+    await arrastrar(page, 3000, 2000)
+    await alAlcance(page)
+    await boton(page, 'Cerrar').evaluate((e: HTMLButtonElement) => e.click())
+    await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
+    await masNueva(page).click()
+    await adentro(page)
   })
 
   test('@webkit sólo arrastra la cabecera con el botón principal; doble clic la centra', async ({ page, api }) => {
@@ -244,17 +287,22 @@ test.describe('en un monitor de recepción', () => {
     await expect.poll(async () => (await caja(modal(page))).width).toBeCloseTo(800, -1)
     expect(await columnas(page)).toBe(4)
     await estirar(3000, 3000)
-    await adentro(page)
+    await alAlcance(page)
     const grande = await caja(modal(page))
     expect(grande.width).toBeLessThanOrEqual(1366 - 32)
     expect(grande.height).toBeLessThanOrEqual(640 - 32)
     expect(await columnas(page)).toBe(6)
+    // Con la esquina fuera de la pantalla no hay de dónde agarrarla: primero se corre.
+    const [antes, punta] = [await caja(modal(page)), await caja(ventana(page).getByRole('heading', { level: 2 }))]
+    await arrastrar(page, punta.x + 10 - antes.x + 8, punta.y + 10)
     await estirar(100, 100)
+    expect((await caja(modal(page))).width).toBeLessThan(grande.width)
     const chica = await caja(modal(page))
     expect(chica.width).toBeGreaterThanOrEqual(360)
     expect(chica.height).toBeGreaterThanOrEqual(260)
     await expect(boton(page, 'Guardar reserva')).toBeInViewport({ ratio: 1 })
     await estirar(520, 420)
+    await arrastrar(page, 300, 60)
     const dejada = await caja(modal(page))
     await boton(page, 'Cerrar').click()
     // Entrada quedó escrita: pregunta.
@@ -544,6 +592,80 @@ test.describe('en un monitor de recepción', () => {
     await expect(page.locator('.pl-wrap')).toBeHidden()
   })
 
+  test('seis Escape seguidos no la dejan trabada', async ({ page, api }) => {
+    await alta(page, api)
+    await campo(page, 'Nombre').fill('Con Escape')
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Escape')
+    if (await pregunta(page).isVisible()) await pregunta(page).getByRole('button', { name: 'Seguir cargando' }).click()
+    await expect(campo(page, 'Nombre')).toHaveValue('Con Escape')
+    await boton(page, 'Cerrar').click()
+    await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('si el navegador cierra la pregunta por su cuenta, se puede volver a pedir', async ({ page, api }) => {
+    await alta(page, api)
+    await boton(page, 'Cerrar').click()
+    // Lo que hace Chrome con un Escape repetido: la cierra sin pasar por «cancel». Acá no se puede provocar con el teclado.
+    await pregunta(page).evaluate((d: HTMLDialogElement) => d.close())
+    await expect(pregunta(page)).toHaveCount(0)
+    await boton(page, 'Cerrar').click()
+    await expect(pregunta(page)).toBeVisible()
+    // Y si cierra la ventana misma, vuelve a abrirse sin la pregunta tapada detrás.
+    await ventana(page).evaluate((d: HTMLDialogElement) => d.close())
+    await expect(pregunta(page)).toHaveCount(0)
+    await boton(page, 'Cerrar').click()
+    await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  for (const [width, height] of [[455, 213], [640, 240]] as const) {
+    test(`@webkit en una ventana de ${width}×${height} se llega a «Guardar» desplazando`, async ({ page, api }) => {
+      await api.vaciar('22')
+      await alta(page, api, LEJOS + 200)
+      await page.setViewportSize({ width, height })
+      // Los campos no quedan apretados en una rendija entre la cabecera y el pie: se desplaza todo junto.
+      await expect.poll(() => cuerpo(page).evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
+      // Con la rueda, como una persona: el navegador de la prueba puede desplazar hasta lo que está recortado.
+      await page.mouse.move(width / 2, height / 2)
+      await expect.poll(async () => {
+        await page.mouse.wheel(0, 600)
+        const b = await caja(boton(page, 'Guardar reserva'))
+        return b.y >= 0 && b.y + b.height <= height && (await boton(page, 'Guardar reserva').evaluate((e) => {
+          const r = e.getBoundingClientRect()
+          return e.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 3))
+        }))
+      }).toBe(true)
+    })
+  }
+
+  test('«Guardar reserva» y «Seguir cargando» van en un renglón', async ({ page, api }) => {
+    for (const [width, height] of [[360, 760], [390, 760], [1366, 640]] as const) {
+      await page.setViewportSize({ width, height })
+      await alta(page, api)
+      expect(await renglones(boton(page, 'Guardar reserva')), `${width}`).toBe(1)
+      expect(await modal(page).evaluate((e) => e.scrollWidth - e.clientWidth), `${width}`).toBeLessThanOrEqual(0)
+      await boton(page, 'Cerrar').click()
+      expect(await renglones(pregunta(page).getByRole('button', { name: 'Seguir cargando' })), `${width}`).toBe(1)
+      await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
+    }
+  })
+
+  test('después de descargar el PDF, el comprobante no queda esperando para salir con otra cosa', async ({ page, api }) => {
+    const h = (await api.pedir<Disponibilidad>('GET', `/api/disponibilidad?entrada=${api.dia(LEJOS + 210)}&salida=${api.dia(LEJOS + 212)}`)).habitaciones.find((x) => x.libre)!.numero
+    const nombre = unico('Baja El PDF')
+    await api.reservar({ habitacion: h, nombre, entrada: api.dia(LEJOS + 210), salida: api.dia(LEJOS + 212) })
+    await planilla(page, api.dia(LEJOS + 208))
+    await page.getByRole('button', { name: new RegExp(`^${nombre}`) }).click()
+    await boton(page, 'Ver comprobante').click()
+    await boton(page, 'Achicar').click()
+    const descarga = page.waitForEvent('download')
+    await boton(page, 'Descargar PDF').click()
+    await descarga
+    await expect(boton(page, 'Descargar PDF')).toBeEnabled()
+    await expect(page.locator('.cmp-print')).toHaveCount(0)
+  })
+
   test('al salir del sistema la ventana desaparece', async ({ page, api, permitidos }) => {
     permitidos.push(/401/)
     await alta(page, api)
@@ -551,6 +673,7 @@ test.describe('en un monitor de recepción', () => {
     // Se corta acá: la sesión de las pruebas es compartida y no hay que cerrarla en el servidor.
     await page.route('**/api/sesion', (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()))
     await page.getByRole('button', { name: 'Salir' }).click()
+    await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
     await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -771,7 +894,7 @@ test.describe('en el celular', () => {
     await expect(campo(page, 'Nombre')).toHaveValue('Se Achica')
     await page.setViewportSize({ width: 1024, height: 680 })
     await expect.poll(() => bloquea(page)).toBe(false)
-    await adentro(page)
+    await alAlcance(page)
     await expect(campo(page, 'Nombre')).toHaveValue('Se Achica')
   })
 })

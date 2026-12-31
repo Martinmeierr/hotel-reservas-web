@@ -12,7 +12,9 @@ Todos usan `src/componentes/Dialogo.tsx`: cabecera y pie fijos, y el cuerpo (`.m
 | Minimizada | «Minimizar»: barra de 56 px abajo a la derecha (en el celular, a lo ancho) | Se usa |
 
 - En el celular (hasta 600 px) sólo existe «Minimizar». Si el navegador se angosta con la ventana corrida, pasa a pantalla completa.
-- Movida o achicada se estira desde la esquina (con mouse; con el dedo no). Nunca sale de la pantalla.
+- Movida o achicada se estira desde la esquina (con mouse; con el dedo no).
+- Arrastrando, estirando o al angostar el navegador puede asomar por los costados y por abajo mientras queden 120 px de cabecera a la vista; por arriba, no. Al achicarla con el botón y al abrirse entra entera. Del lado izquierdo lo que asoma son sobre todo los botones: para volver a agarrarla queda el margen de la derecha.
+- Con 400 px de alto o menos (zoom grande) no hay cabecera y pie fijos: se desplaza la caja entera.
 - El lugar y el tamaño se recuerdan por tipo de diálogo mientras dura la sesión. Minimizada no se recuerda.
 - Cambiar de estado no desmonta el formulario: se conservan valores, desplazamiento y foco.
 - Escape cierra primero la lista abierta. Movida o achicada, sólo si el foco está en la ventana.
@@ -22,7 +24,11 @@ Todos usan `src/componentes/Dialogo.tsx`: cabecera y pie fijos, y el cuerpo (`.m
 
 - Si se cambió algo respecto de como estaba, cerrar (✕, «Cancelar» o Escape) pregunta «Seguir cargando» o «Descartar». Lo que propone el sistema no cuenta.
 - Hay una sola ventana. Con algo cargado, guardando, o siendo un alta cuando se pide otra, no se reemplaza: se restaura y, si se pidió otra cosa, un aviso lo dice.
-- Los pasos propios de la ventana (guardar y ver el comprobante, detalle y edición) no preguntan.
+- Guardar y ver el comprobante no pregunta. «Editar», «Ver comprobante», «Cambiar de habitación», otra habitación del grupo y «Volver» preguntan si descartarían algo a medio cargar.
+- «Salir» con una ventana abierta hace la misma pregunta; si está guardando, avisa y no sale. Si vence la sesión, se cierra sin preguntar.
+- Con un check-in, check-out, cancelación, pago, anulación, mudanza o cambio de habitación en camino, el diálogo no se cierra ni se reemplaza hasta la respuesta. Un pago que quedó en duda sí se puede cerrar: queda guardado aparte.
+- Un guardado sin respuesta deja su aviso en el pie y en la barra hasta que otro guardado tenga respuesta, y la pregunta de descartar dice que no se sabe si se guardó.
+- El cambio de día no corre las fechas elegidas a mano o desde la planilla.
 
 ## Casillero de la planilla con «Nueva reserva» abierta
 
@@ -68,4 +74,4 @@ Ventana con «Nueva reserva» de una habitación (entre paréntesis, la parte de
 | Achicada | 440×608 (69 %) | 440×918 (78 %) | 440×1079 (86 %) | 440×648 (59 %) |
 | Minimizada | 366×56 | 366×56 | 366×56 | 366×56 |
 
-Las pruebas están en `e2e/modales.spec.ts` (tamaños, columnas, desplazamiento, accesibilidad clara y oscura) y `e2e/ventana.spec.ts` (estados y casillero; en macOS también en WebKit). Con `MUESTRAS=<carpeta>` guardan capturas e imprimen las medidas.
+Las pruebas están en `e2e/modales.spec.ts` (tamaños, columnas, desplazamiento, accesibilidad clara y oscura) y `e2e/ventana.spec.ts` (estados y casillero; en macOS también en WebKit) y `pruebas/ventana.test.tsx` (lo que no se puede perder ni duplicar). Con `MUESTRAS=<carpeta>` guardan capturas e imprimen las medidas.
