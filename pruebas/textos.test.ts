@@ -55,10 +55,12 @@ describe('historial', () => {
     ['reserva', null, { estado: 'reservada' }, 'Se cargó la reserva'],
     ['reserva', { estado: 'reservada' }, { estado: 'alojado' }, 'Check-in'],
     ['reserva', { estado: 'reservada' }, { estado: 'no_show' }, 'Se marcó que no se presentó'],
+    ['reserva', { estado: 'alojado' }, { estado: 'reservada' }, 'Se deshizo el check-in'],
     ['pago', null, { es_sena: true, importe: 5 }, 'Se registró la seña'],
     ['pago', { anulado_el: null }, { anulado_el: 'x' }, 'Se anuló un pago'],
     ['tramo', { activo: true }, { activo: false }, 'Se liberó la habitación'],
     ['tramo', { ocupada_el: null }, { ocupada_el: 'x' }, 'El huésped ocupó la habitación'],
+    ['tramo', { ocupada_el: 'x' }, { ocupada_el: null }, 'La habitación dejó de figurar ocupada'],
     ['otra', null, {}, 'Se registró un cambio'],
   ])('%s: %o → %o', (entidad, antes, despues, titulo) => {
     expect(legible({ ...c, entidad, antes, despues }).titulo).toBe(titulo)

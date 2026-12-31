@@ -128,6 +128,18 @@ describe('escenarios del día hotelero en la API simulada', () => {
     expect(e.tarea()).toMatchObject({ tipo: 'repaso', estado: 'limpiar' })
   })
 
+  it('un check-in hecho por error se deshace, salvo que el huésped ya haya cambiado de habitación', () => {
+    const e = escena('2027-01-05T15:00:00')
+    const id = e.reservar('2027-01-05', '2027-01-08')
+    expect(e.crudo('POST', `reservas/${id}/deshacer-checkin`).estado, 'sin check-in no hay nada que deshacer').toBe(409)
+    e.accion(id, 'checkin')
+    expect(e.accion(id, 'deshacer-checkin')).toMatchObject({ estado: 'reservada', puede_checkin: true })
+    expect(e.habitacion(), 'no quedó para limpiar').not.toBe('para_limpiar')
+    expect(e.accion(id, 'checkin').estado).toBe('alojado')
+    e.pedir('POST', `reservas/${id}/cambio`, { habitacion: '5', desde: '2027-01-05' })
+    expect(e.crudo('POST', `reservas/${id}/deshacer-checkin`)).toMatchObject({ estado: 409, cuerpo: { error: 'ya_se_mudo' } })
+  })
+
   it('quien entró temprano se puede ir, editar, cobrar y cambiar de habitación antes de las 10', () => {
     const e = escena('2027-01-05T08:00:00')
     const id = e.reservar('2027-01-05', '2027-01-08')

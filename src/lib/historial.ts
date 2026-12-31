@@ -48,6 +48,7 @@ function titulo(entidad: string, antes: Fila | null, despues: Fila | null): stri
   if (entidad === 'reserva') {
     if (!antes) return 'Se cargó la reserva'
     if (despues && !igual(antes.estado, despues.estado)) {
+      if (antes.estado === 'alojado' && despues.estado === 'reservada') return 'Se deshizo el check-in'
       const t: Partial<Record<string, string>> = {
         alojado: 'Check-in', finalizada: 'Check-out', cancelada: 'Se canceló la reserva', no_show: 'Se marcó que no se presentó',
       }
@@ -66,6 +67,7 @@ function titulo(entidad: string, antes: Fila | null, despues: Fila | null): stri
     if (despues && antes.activo === true && despues.activo === false) return 'Se liberó la habitación'
     if (despues?.liberada_el && !antes.liberada_el) return 'El huésped dejó la habitación'
     if (despues?.ocupada_el && !antes.ocupada_el) return 'El huésped ocupó la habitación'
+    if (despues && antes.ocupada_el && !despues.ocupada_el) return 'La habitación dejó de figurar ocupada'
     return 'Cambió la estadía'
   }
   return despues ? 'Se registró un cambio' : 'Se quitó un dato'

@@ -378,6 +378,19 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       if (t) ocupar(t)
       pasar(r, 'alojado')
     },
+    'deshacer-checkin'(r) {
+      if (r.estado !== 'alojado') no(409, 'estado_no_permite', 'No se puede deshacer el ingreso: el huésped no está alojado.')
+      // La habitación que dejó quedó para limpiar: eso no se desanda.
+      if (tramos.some((t) => t.reserva_id === r.id && t.liberada_el)) no(409, 'ya_se_mudo', 'No se puede deshacer el ingreso: el huésped ya cambió de habitación')
+      const t = deReserva(r.id).find((x) => x.ocupada_el && !x.liberada_el)
+      if (t) {
+        const antes = { ...t }
+        t.ocupada_el = null
+        delete t.ocupada_dia
+        anotar(r.id, 'tramo', antes, t)
+      }
+      pasar(r, 'reservada')
+    },
     checkout(r) {
       if (r.estado !== 'alojado') no(409, 'estado_no_permite', 'El huésped no está alojado.')
       for (const t of deReserva(r.id)) {

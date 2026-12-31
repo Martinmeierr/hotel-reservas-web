@@ -162,7 +162,7 @@ function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryCl
 
 export const useAlta = () => useCambio((d: AltaReserva) => pedir<ReservaDetalle>('POST', '/api/reservas', { cuerpo: d }))
 export const useEdicion = (id: number) => useCambio((d: EdicionReserva) => pedir<ReservaDetalle>('PATCH', `/api/reservas/${id}`, { cuerpo: d }))
-export type Accion = 'checkin' | 'checkout' | 'cancelar' | 'noshow' | 'mudar'
+export type Accion = 'checkin' | 'deshacer-checkin' | 'checkout' | 'cancelar' | 'noshow' | 'mudar'
 export const useAccion = (id: number) => useCambio((a: Accion) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/${a}`))
 export const useCambioHabitacion = (id: number) =>
   useCambio((d: { habitacion: string; desde: string }) => pedir<ReservaDetalle>('POST', `/api/reservas/${id}/cambio`, { cuerpo: d }))

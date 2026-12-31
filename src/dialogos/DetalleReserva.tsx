@@ -193,6 +193,7 @@ function Historial({ id }: { id: number }) {
 
 const HECHO: Record<Accion, (r: ReservaDetalle, antes: ReservaDetalle) => string> = {
   checkin: (r) => `Check-in hecho: ${nombreCompleto(r)}, habitación ${r.habitacion}`,
+  'deshacer-checkin': (r) => `Check-in deshecho: ${nombreCompleto(r)} volvió a quedar como reservada`,
   checkout: (_, antes) => `Check-out hecho. La ${antes.habitacion} pasó a limpieza`,
   cancelar: () => 'Listo, la habitación quedó libre en esas fechas',
   noshow: () => 'Quedó marcada como que no se presentó',
@@ -252,6 +253,8 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
         {accion.isError && <div className="mdl-sum bad" role="alert"><b>No se pudo hacer.</b> {textoError(accion.error)}</div>}
         {reservada && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('cancelar')}>Cancelar reserva</BotonConfirmar>}
         {reservada && r.entrada <= hoy && <BotonConfirmar disabled={ocupado} alConfirmar={() => hacer('noshow')}>No se presentó</BotonConfirmar>}
+        {/* Para un ingreso registrado por error. Si el huésped ya cambió de habitación, la API lo rechaza y dice por qué. */}
+        {alojado && <BotonConfirmar confirmar="¿Deshacer? Tocá de nuevo" disabled={ocupado} alConfirmar={() => hacer('deshacer-checkin')}>Deshacer check-in</BotonConfirmar>}
         {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={() => antesDe(cambiar)}>Cambiar de habitación</button>}
         <button type="button" className="btn" onClick={() => antesDe(verComprobante)}>Ver comprobante</button>
         {(reservada || alojado || r.estado === 'finalizada') && <button type="button" className="btn" onClick={() => antesDe(editar)}>Editar</button>}

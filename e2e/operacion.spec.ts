@@ -82,13 +82,21 @@ test('repaso de una habitación ocupada', async ({ page, api }) => {
   await expect(page.getByRole('region', { name: 'Listas' }).getByRole('article', { name: 'Habitación 8', exact: true })).toBeVisible()
 })
 
-test('check-out con saldo y antes de tiempo: avisa, pide confirmar y libera las noches', async ({ page, api }) => {
+test('deshacer un check-in, y check-out con saldo y antes de tiempo: avisa, pide confirmar y libera las noches', async ({ page, api }) => {
   await api.vaciar('10')
   const nombre = unico('Se Va Antes')
   const r = await api.reservar({ habitacion: '10', nombre, entrada: api.dia(-1), salida: api.dia(4), monto: 50_000 })
   await api.accion(r.id, 'checkin')
   await abrirReserva(page, nombre)
   const d = dialogo(page)
+  // Antes, un check-in hecho por error: se deshace con dos toques y se puede volver a hacer.
+  // «Deshacer check-in» contiene «hacer check-in»: ese nombre va exacto.
+  await d.getByRole('button', { name: 'Deshacer check-in' }).click()
+  await d.getByRole('button', { name: /¿Deshacer\?/ }).click()
+  await aviso(page, /Check-in deshecho/)
+  await expect(d.getByRole('button', { name: 'Deshacer check-in' })).toHaveCount(0)
+  expect((await api.ver(r.id)).estado).toBe('reservada')
+  await d.getByRole('button', { name: 'Hacer check-in', exact: true }).click()
   await d.getByRole('button', { name: 'Hacer check-out' }).click()
   await d.getByRole('button', { name: /Confirmar: quedan \$\s50\.000 sin cobrar y se libera antes/ }).click()
   await expect(d.getByText('Finalizada')).toBeVisible()

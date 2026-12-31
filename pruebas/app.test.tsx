@@ -209,6 +209,20 @@ describe('detalle', () => {
     expect(await dialogo().findByText('Finalizada')).toBeVisible()
   })
 
+  it('deshacer un check-in pide un segundo toque y la reserva vuelve a quedar reservada', async () => {
+    const t = montar()
+    const { id } = t.reservar({})
+    t.llamar('POST', `/api/reservas/${id}/checkin`)
+    await abrirDetalle(t)
+    expect(dialogo().queryByRole('button', { name: 'Hacer check-in' })).toBeNull()
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Deshacer check-in' }))
+    expect(t.pedidos.some((p) => p.ruta.endsWith('/deshacer-checkin'))).toBe(false)
+    await t.confirmar(/¿Deshacer\?/)
+    expect(await dialogo().findByRole('button', { name: 'Hacer check-in' })).toBeEnabled()
+    expect(dialogo().queryByRole('button', { name: 'Deshacer check-in' })).toBeNull()
+    expect(t.pedidos.filter((p) => p.ruta.endsWith('/deshacer-checkin'))).toHaveLength(1)
+  })
+
   it('no deja pagar más que el saldo ni importes raros', async () => {
     const t = montar()
     t.reservar({})
