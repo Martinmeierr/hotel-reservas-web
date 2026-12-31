@@ -248,7 +248,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             opciones={[
               { valor: '', texto: `Lo que es${tipo ? ` (${tipo})` : ''}` },
               ...(valor && !otros.some((t) => t.nombre === valor) ? [{ valor, texto: valor }] : []),
-              ...otros.map((t) => ({ valor: t.nombre, texto: `${t.nombre} · ${t.personas ? plural(t.personas, 'persona') : 'sin personas cargadas'}` })),
+              ...otros.map((t) => ({ valor: t.nombre, texto: `${t.nombre} · ${t.personas ? `${t.personas} pers.` : 'sin personas cargadas'}` })),
             ]}
           />
         )}

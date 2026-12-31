@@ -429,7 +429,7 @@ test.describe('designación', () => {
     await expect(designar(page)).toBeDisabled()
     await elegir(habitacionAlta(page), hab('130'))
     await expect(designar(page)).toHaveText(`Lo que es (${cuadruple})`)
-    await conLaLista(designar(page), (lista) => expect(lista.getByRole('option', { name: `${doble} · 2 personas`, exact: true })).toBeVisible())
+    await conLaLista(designar(page), (lista) => expect(lista.getByRole('option', { name: `${doble} · 2 pers.`, exact: true })).toBeVisible())
     await elegir(designar(page), new RegExp(`^${doble} · `))
     await expect(pax(page)).toHaveValue('2')
     await d.getByLabel('Nombre', { exact: true }).fill(nombre)

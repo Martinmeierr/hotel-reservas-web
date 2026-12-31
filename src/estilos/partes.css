@@ -211,6 +211,10 @@ td .pill + .pill { margin-left: 4px; }
 @container (max-width: 419px) {
   .mdl-g { grid-template-columns: minmax(0, 1fr); }
   .mdl-g > .is-2, .mdl-g > .is-otra { grid-column: auto; }
+  /* En lo mínimo que se puede achicar, los botones siguen en un renglón y el título también. */
+  .mdl-f > button { flex-basis: 120px; padding-inline: 10px; }
+  .mdl-f > .cta { letter-spacing: 0.06em; }
+  .mdl.libre .mdl-h h2 { font-size: 18px; }
 }
 
 .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -222,12 +226,13 @@ td .pill + .pill { margin-left: 4px; }
 
 /* Con un diálogo abierto la página no se desplaza, y el lugar de la barra queda reservado para que no se corra. Al imprimir, no. */
 @media screen {
-  html { scrollbar-gutter: stable; }
   html:has(dialog.centrada[open]) { overflow: hidden; }
   /* Que la barra no tape el final de la página ni el aviso. */
   html:has(.mdl.minimizada) .app { padding-bottom: 88px; }
   html:has(.mdl.minimizada) .toast { bottom: 88px; }
 }
+/* En el celular la ventana ocupa todo: no hay nada que se pueda correr, y reservar lugar la dejaría angosta. */
+@media screen and (min-width: 601px) { html { scrollbar-gutter: stable; } }
 /* Corrida o minimizada, no sale en lo que se imprima. */
 @media print { .mdl:not(.centrada) { display: none !important; } }
 @media (max-width: 600px) {

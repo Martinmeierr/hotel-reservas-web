@@ -116,6 +116,8 @@ export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => strin
 })
 export { expect }
 
+/** El ancho que tiene la ventana del diálogo: sin la barra de desplazamiento de la página, que en Windows y Linux ocupa lugar y en una Mac no. */
+export const anchoUtil = (p: Page) => p.locator('dialog.mdl').first().evaluate((d) => d.clientWidth)
 export const dialogo = (p: Page) => p.getByRole('dialog')
 export const aviso = (p: Page, texto: string | RegExp) => expect(p.locator('.toast').getByText(texto)).toBeVisible()
 export const habitacionAlta = (p: Page) => dialogo(p).getByLabel('Habitación', { exact: true })
