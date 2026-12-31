@@ -113,6 +113,14 @@ export function posicionBarra(desde: string, dias: number, entrada: string, sali
   return { izquierda, ancho: derecha - izquierda, cortaAntes: a < 0, cortaDespues: b > dias }
 }
 
+/** La columna «Hab.»: `--lab` en planilla.css. */
+export const ANCHO_HAB = 58
+export const DIA_MIN = 34
+export const DIA_MAX = 64
+
+/** En pantalla completa: cuánto mide cada día para llenar `util` px, el ancho de la grilla sin bordes ni barra. */
+export const anchoDia = (util: number, dias: number): number => Math.min(DIA_MAX, Math.max(DIA_MIN, Math.floor((util - ANCHO_HAB) / dias)))
+
 /** Columna (desde 0) que corresponde a un clic. */
 export function columnaDe(x: number, anchoDia: number, dias: number): number {
   return Math.min(dias - 1, Math.max(0, Math.floor(x / anchoDia)))

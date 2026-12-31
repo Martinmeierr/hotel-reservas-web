@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { crearSimulado } from '../e2e/simulado/simulado.ts'
 import type { Planilla } from '../src/api/tipos.ts'
 import { diasEntre, sumarDias } from '../src/lib/fechas.ts'
-import { atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, hojasDeImpresion, largo, leerRango, MAX_DIAS, mesesDe, posicionBarra, type Rango } from '../src/lib/planilla.ts'
+import { anchoDia, atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, hojasDeImpresion, largo, leerRango, MAX_DIAS, mesesDe, posicionBarra, type Rango } from '../src/lib/planilla.ts'
 
 const HOY = '2026-12-31'
 const r = (desde: string, hasta: string): Rango => ({ desde, hasta })
@@ -69,6 +69,36 @@ describe('barras de la planilla', () => {
     expect(columnaDe(34, 34, 31)).toBe(1)
     expect(columnaDe(-1, 34, 31)).toBe(0)
     expect(columnaDe(34 * 31, 34, 31)).toBe(30)
+  })
+})
+
+describe('ancho de cada día en pantalla completa', () => {
+  /** Lo que ocupa la grilla: la columna «Hab.» y los días. */
+  const grilla = (util: number, dias: number) => 58 + anchoDia(util, dias) * dias
+
+  it.each([[1316, 42, 34], [1869, 42, 43], [1854, 42, 42], [358, 42, 34], [1869, 7, 64], [0, 1, 34], [58 + 34 * 42, 42, 34], [57 + 35 * 42, 42, 34], [58 + 35 * 42, 42, 35], [58 + 64 * 42, 42, 64], [5000, 120, 41]])('%i px útiles y %i días: %i px', (util, dias, w) => {
+    expect(anchoDia(util, dias)).toBe(w)
+  })
+  const util = fc.integer({ min: 0, max: 10_000 })
+  const dias = fc.integer({ min: 1, max: MAX_DIAS })
+  it('entero, entre 34 y 64', async () => {
+    await fc.assert(fc.property(util, dias, (u, d) => {
+      const w = anchoDia(u, d)
+      expect(Number.isInteger(w) && w >= 34 && w <= 64).toBe(true)
+    }), { numRuns: 1000 })
+  })
+  it('si el rango entra no desborda, y sólo sobra un píxel por día salvo en el máximo', async () => {
+    await fc.assert(fc.property(util, dias, (u, d) => {
+      fc.pre(58 + 34 * d <= u)
+      expect(grilla(u, d)).toBeLessThanOrEqual(u)
+      if (anchoDia(u, d) < 64) expect(u - grilla(u, d)).toBeLessThan(d)
+    }), { numRuns: 1000 })
+  })
+  it('con más lugar nunca se achica, y con más días nunca se agranda', async () => {
+    await fc.assert(fc.property(util, dias, fc.integer({ min: 0, max: 500 }), (u, d, mas) => {
+      expect(anchoDia(u + mas, d)).toBeGreaterThanOrEqual(anchoDia(u, d))
+      expect(anchoDia(u, d + 1)).toBeLessThanOrEqual(anchoDia(u, d))
+    }), { numRuns: 1000 })
   })
 })
 

@@ -239,6 +239,7 @@ export function Dialogo(props: Props) {
       retiene: () => actual.current.ocupado || hayCambios(),
       antesDe: (hacer) => ultimos.current.antesDe(hacer),
       minimizada: () => actual.current.modo === 'minimizada',
+      cerrar: () => ultimos.current.cerrar(),
       traer: () => {
         if (actual.current.modo === 'minimizada') restaurar()
         else if (ref.current) enfocar(ref.current, ultimoFoco.current)
@@ -329,7 +330,8 @@ export function Dialogo(props: Props) {
 
   /** Escape no dispara «cancel» en un diálogo que no bloquea. Con una lista abierta, la tecla ya viene usada. */
   function tecla(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || pregunta || visto === 'centrada') return
+    // Repetida, la tecla viene de algo que ya se hizo con ella.
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.nativeEvent.isComposing || pregunta || visto === 'centrada') return
     e.preventDefault()
     cerrar()
   }

@@ -11,6 +11,8 @@ export interface Abierta {
   /** Tiene algo sin guardar, o está guardando: no se la puede reemplazar. */
   retiene: () => boolean
   minimizada: () => boolean
+  /** Lo que hace «Cerrar»: si hay algo cargado, pregunta. */
+  cerrar: () => void
   /** Antes de algo que la descartaría: si está guardando avisa, y si hay algo cargado pregunta. */
   antesDe: (hacer: () => void) => void
   /** La restaura y le lleva el foco. */
