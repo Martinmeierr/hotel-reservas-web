@@ -297,6 +297,62 @@ test('@webkit con una ventana centrada, Esc es para ella: cierra, o pregunta, y 
   await esta(page, false)
 })
 
+test('@webkit Esc apretado sin soltar hace una sola cosa, también con algo cargado o una lista abierta', async ({ page }) => {
+  await abrir(page, '2029-04-01')
+  await expandir(page)
+  const mantener = async () => { for (let i = 0; i < 5; i++) await page.keyboard.down('Escape'); await page.keyboard.up('Escape') }
+  for (const libre of [false, true]) {
+    await nueva(page).click()
+    if (libre) await boton(page, 'Achicar').click()
+    await habitacionAlta(page).click()
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await mantener()
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect(boton(page, 'Cerrar')).toBeVisible()
+    await campo(page, 'Nombre').fill('Tecla Trabada')
+    await mantener()
+    await expect(pregunta(page)).toBeVisible()
+    await esta(page, true)
+    await pregunta(page).getByRole('button', { name: 'Descartar' }).click()
+    await expect(dialogo(page)).toHaveCount(0)
+  }
+})
+
+test('@webkit al salir el foco no se pierde, aunque estuviera en un botón que ya no está', async ({ page }) => {
+  await abrir(page, '2029-04-01')
+  await expandir(page)
+  await nueva(page).focus()
+  await page.keyboard.press('Escape')
+  await esta(page, false)
+  await expect(completa(page)).toBeFocused()
+  // La ventana que se abrió desde ahí, cerrada cuando el botón ya no existe.
+  await expandir(page)
+  await nueva(page).focus()
+  await page.keyboard.press('Enter')
+  await boton(page, 'Minimizar').click()
+  await page.keyboard.press('Escape')
+  await esta(page, false)
+  await page.locator('.mdl-min').getByRole('button', { name: 'Cerrar' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialogo(page)).toHaveCount(0)
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+})
+
+test('tras un rango que no se pudo cargar, volver al anterior deja la grilla donde estaba', async ({ page, permitidos }) => {
+  permitidos.push(/ERR_|Failed to (load|fetch)/)
+  await abrir(page, '2029-04-01', 90)
+  await expandir(page)
+  await desplazar(page, 20, 10)
+  await enElMismoLugar(page, 20, 10, 'antes')
+  await page.route(/api\/planilla\?.*2029-04-08/, (r) => r.abort('connectionreset'))
+  await page.getByRole('button', { name: 'Avanzar 7 días' }).click()
+  await expect(marco(page)).toHaveCount(0, { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Retroceder 7 días' }).click()
+  await enElMismoLugar(page, 20, 10, 'al volver')
+  await page.setViewportSize({ width: 1300, height: 700 })
+  await enElMismoLugar(page, 20, 10, 'al cambiar el tamaño')
+})
+
 test('@webkit con la lista o el calendario abiertos, Esc cierra sólo eso', async ({ page, browserName }) => {
   await abrir(page, '2029-04-01')
   await expandir(page)

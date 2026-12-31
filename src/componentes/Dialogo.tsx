@@ -166,7 +166,9 @@ export function Dialogo(props: Props) {
       if (!d) return
       const adentro = d.contains(document.activeElement) || document.activeElement === document.body
       d.close()
-      if (adentro && origen instanceof HTMLElement && origen.isConnected) origen.focus({ preventScroll: true })
+      // Si el botón que la abrió ya no está, el foco va al contenido.
+      const destino = origen?.isConnected ? origen : document.querySelector('main')
+      if (adentro && destino instanceof HTMLElement) destino.focus({ preventScroll: true })
     }
   }, [])
 
@@ -330,8 +332,9 @@ export function Dialogo(props: Props) {
 
   /** Escape no dispara «cancel» en un diálogo que no bloquea. Con una lista abierta, la tecla ya viene usada. */
   function tecla(e: KeyboardEvent) {
-    // Repetida, la tecla viene de algo que ya se hizo con ella.
-    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.nativeEvent.isComposing || pregunta || visto === 'centrada') return
+    // Repetida, la tecla viene de algo que ya se hizo con ella: que el navegador tampoco cierre nada, ni la pregunta.
+    if (e.key === 'Escape' && e.repeat) return e.preventDefault()
+    if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || pregunta || visto === 'centrada') return
     e.preventDefault()
     cerrar()
   }

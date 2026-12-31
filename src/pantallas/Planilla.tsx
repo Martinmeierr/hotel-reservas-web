@@ -190,7 +190,8 @@ function useGrilla(completa: boolean, p: DatosPlanilla | undefined) {
     const m = marco.current
     // Sin ancho está escondida (se está imprimiendo): no hay nada que medir.
     if (!p || !m || (visto.current && !m.clientWidth)) return
-    const debe = completa ? anchoDia(m.clientWidth, largo(p)) : DIA_MIN
+    // Un píxel menos: con zoom el ancho real tiene decimales y `clientWidth` los redondea.
+    const debe = completa ? anchoDia(m.clientWidth - 1, largo(p)) : DIA_MIN
     if (debe !== ancho) return setAncho(debe)
     const q = puesto.current
     const clave = `${p.desde}/${p.hasta}`
@@ -211,7 +212,11 @@ function useGrilla(completa: boolean, p: DatosPlanilla | undefined) {
     if (!m || typeof ResizeObserver === 'undefined') return
     const observador = new ResizeObserver(() => flushSync(() => setMedida((n) => n + 1)))
     observador.observe(m)
-    return () => observador.disconnect()
+    return () => {
+      observador.disconnect()
+      // Si la grilla se vuelve a montar, hay que ubicarla de nuevo.
+      puesto.current.w = -1
+    }
   }, [hay])
 
   return { marco, ancho, anotar }
@@ -261,6 +266,7 @@ export function Planilla({ params, hoy }: { params: URLSearchParams; hoy: string
   const { marco, ancho, anotar } = useGrilla(completa, consulta.data)
   /** Dónde estaba la página, que en pantalla completa no se desplaza. */
   const pagina = useRef<number | null>(null)
+  const boton = useRef<HTMLButtonElement>(null)
 
   function alternar() {
     anotar()
@@ -269,7 +275,10 @@ export function Planilla({ params, hoy }: { params: URLSearchParams; hoy: string
   }
   useEscape(completa, alternar)
   useLayoutEffect(() => {
-    if (!completa && pagina.current !== null) window.scrollTo(0, pagina.current)
+    if (completa || pagina.current === null) return
+    window.scrollTo(0, pagina.current)
+    // Estaba en «+ Nueva reserva», que en la vista normal no existe.
+    if (document.activeElement === document.body) boton.current?.focus({ preventScroll: true })
   }, [completa])
 
   /** El de la dirección en este momento: al tocar un botón, el campo que se deja pudo haberlo cambiado recién. */
@@ -306,7 +315,7 @@ export function Planilla({ params, hoy }: { params: URLSearchParams; hoy: string
           <div className="pl-derecha">
             {completa && <Leyenda />}
             {/* El mismo botón en las dos vistas: el foco se queda en él. */}
-            <button type="button" className="btn sm pl-completa" aria-pressed={completa} title={completa ? 'Volver a la vista normal (también con Esc)' : 'Agrandar la planilla a toda la ventana'} onClick={alternar}>
+            <button ref={boton} type="button" className="btn sm pl-completa" aria-pressed={completa} title={completa ? 'Volver a la vista normal (también con Esc)' : 'Agrandar la planilla a toda la ventana'} onClick={alternar}>
               <Icono de={completa ? 'achicar' : 'agrandar'} />
               {completa ? <><span><span className="sr">Pantalla completa: </span>Salir</span><kbd aria-hidden="true">Esc</kbd></> : 'Pantalla completa'}
             </button>
