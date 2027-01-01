@@ -1,0 +1,65 @@
+/* Medialunas, mucamas y reclamos. */
+.franja { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 20px; border-radius: 18px; background: color-mix(in srgb, var(--dep) 12%, var(--panel)); }
+.franja > svg { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--dep); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.franja > div { flex: 1 1 240px; min-width: 0; }
+.franja b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.35; }
+.franja p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.franja strong, .ml-total strong { font-weight: 600; color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
+.franja.incompleta { box-shadow: inset 0 0 0 1.5px var(--dep); }
+.franja .cta { min-height: 44px; }
+@media (max-width: 560px) { .franja > div { flex-basis: calc(100% - 50px); } .franja .cta { flex: 1; } }
+
+/* Un nombre largo se queda con el renglón y los botones bajan. */
+.mucamas .fila-tipo { flex-wrap: wrap; }
+.mucamas .fila-tipo > div:first-child { flex-basis: 170px; }
+.mucamas .fila-tipo .botones { margin-left: auto; }
+
+.ml-lista { list-style: none; margin: 0; padding: 0; }
+.ml-lista li { border-bottom: 1px solid var(--line); border-radius: 0; }
+.ml-lista li:last-child { border-bottom: 0; }
+td.ml-nombre { white-space: normal; overflow-wrap: anywhere; }
+td.ml-hab { white-space: normal; }
+tfoot th, tfoot td { font-size: 13.5px; font-weight: 600; color: var(--ink); border-top: 1.5px solid var(--line); border-bottom: 0; padding: 11px 10px; }
+.ml-total { flex: 1 1 100%; min-width: 0; max-height: 30dvh; overflow-y: auto; }
+.ml-total b { font-size: 18px; font-weight: 600; display: block; line-height: 1.35; }
+.ml-total p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+/* Desplegada la pregunta, las demás tarjetas de la fila conservan su alto. */
+.lgrid:has(.quien) { align-items: start; }
+.quien { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.quien > span { font-size: 13px; color: var(--muted); }
+.quien > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.quien .btn { min-height: 48px; padding: 8px 18px; font-size: 15px; border-radius: 99px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--field-line); overflow-wrap: anywhere; }
+.quien .btn.ultima { background: var(--accent); color: #fff; box-shadow: none; font-weight: 600; }
+.quien .enlace { min-height: 40px; }
+.lc .hecha { align-self: flex-start; white-space: normal; border-radius: 12px; }
+
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; }
+.filtros input { min-width: 0; }
+main .filtros { max-width: 760px; }
+.f textarea { width: 100%; resize: vertical; background: var(--side); border: 1.5px solid var(--field-line); border-radius: 10px; padding: 10px 14px; }
+.f textarea:focus { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.marcar { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 500; }
+.marcar input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+@media (max-width: 560px) { .f textarea { font-size: 16px; } }
+td.quien-fue { white-space: normal; overflow-wrap: anywhere; }
+
+.reclamos { list-style: none; margin: 0; padding: 0; }
+.reclamos.viejo { opacity: 0.6; }
+.reclamo { flex-wrap: wrap; border-bottom: 1px solid var(--line); border-radius: 0; }
+.reclamo:last-child { border-bottom: 0; }
+.reclamo .g { flex-basis: 220px; }
+.reclamo .g b { white-space: pre-line; }
+.reclamo.resuelto .g b { color: var(--muted); }
+.reclamo .acc { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.reclamo .acc .btn { min-width: 118px; }
+.corte { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.marca-reclamo { align-self: flex-start; text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
+.aviso-reclamos ul { margin: 6px 0 0; padding-left: 18px; white-space: pre-line; }
+
+/* La cantidad de pendientes, junto a «Reclamos» en el menú. */
+nav a .cuenta { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 8px; padding: 0 5px; border-radius: 11px; background: #e0403a; color: #fff; font-size: 12px; font-weight: 600; vertical-align: 2px; }
+@media (min-width: 941px) {
+  .mini nav a { position: relative; }
+  .mini nav a .cuenta { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 19px; height: 19px; font-size: 11px; }
+}

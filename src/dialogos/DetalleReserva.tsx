@@ -8,6 +8,7 @@ import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { Recargo, useRecargo } from '../componentes/Recargo.tsx'
 import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
+import { AvisoDetalle } from '../componentes/Reclamos.tsx'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { numeroComprobante, sumar, vigentes } from '../lib/comprobante.ts'
@@ -241,6 +242,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   const alojado = r.estado === 'alojado'
   const mudanza = r.mudanza_pendiente
   const pagos = r.pagos
+  const reclamos = r.reclamos ?? []
 
   const dudas = [r.saldo > 0 && `quedan ${pesos(r.saldo)} sin cobrar`, r.salida > fecha && 'se libera antes de la fecha'].filter(Boolean)
   return (
@@ -252,6 +254,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
           <div className={r.entrada > fecha ? 'msg info' : 'msg bad'}><b>Todavía no se puede hacer el check-in.</b> {r.motivo_no_checkin}</div>
         )}
+        <AvisoDetalle de={reclamos} />
         {mudanza && (
           <div className="msg info">
             <b>Cambio de habitación {mudanza.desde <= hoy ? 'para hoy' : 'previsto'}.</b> Pasa a la {mudanza.habitacion} el {corta(mudanza.desde)}.
@@ -273,7 +276,10 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
         {(reservada || (alojado && r.salida > hoy)) && <button type="button" className="btn" onClick={() => antesDe(cambiar)}>Cambiar de habitación</button>}
         <button type="button" className="btn" onClick={() => antesDe(verComprobante)}>Ver comprobante</button>
         {(reservada || alojado || r.estado === 'finalizada') && <button type="button" className="btn" onClick={() => antesDe(editar)}>Editar</button>}
-        {reservada && <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>}
+        {/* Con reclamos pendientes pide un segundo toque, pero no lo impide. */}
+        {reservada && (reclamos.length
+          ? <BotonConfirmar className="btn pri" confirmar="¿Ingresar igual? Tocá de nuevo" disabled={ocupado || !r.puede_checkin} alConfirmar={() => hacer('checkin')}>Hacer check-in</BotonConfirmar>
+          : <button type="button" className="btn pri" disabled={ocupado || !r.puede_checkin} onClick={() => hacer('checkin')}>Hacer check-in</button>)}
         {alojado && (dudas.length
           ? <BotonConfirmar className="btn pri" confirmar={`Confirmar: ${dudas.join(' y ')}`} disabled={ocupado} alConfirmar={() => hacer('checkout')}>Hacer check-out</BotonConfirmar>
           : <button type="button" className="btn pri" disabled={ocupado} onClick={() => hacer('checkout')}>Hacer check-out</button>)}

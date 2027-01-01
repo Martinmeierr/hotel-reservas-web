@@ -1,8 +1,9 @@
 import { mensajeDe } from '../api/cliente.ts'
-import { useBloqueos, useEdicionHabitacion, useHabitaciones, useQuitarBloqueo } from '../api/consultas.ts'
+import { useBloqueos, useEdicionHabitacion, useHabitaciones, useQuitarBloqueo, useTablero } from '../api/consultas.ts'
 import type { Bloqueo, Habitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { BotonConfirmar, Circulo, Datos, Grupo, Pastilla, Titulo } from '../componentes/Partes.tsx'
+import { MarcaReclamos } from '../componentes/Reclamos.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
@@ -16,6 +17,7 @@ const diaMes = (s: string) => `${Number(s.slice(8))}/${Number(s.slice(5, 7))}`
 function Tarjeta({ h, bloqueo }: { h: Habitacion; bloqueo: Bloqueo | undefined }) {
   const { abrir } = useDialogos()
   const editar = useEdicionHabitacion()
+  const reclamos = useTablero().data?.reclamos
   const [texto, tono] = ESTADOS_HAB[h.estado]
   const habilitar = () =>
     editar.mutate({ numero: h.numero, activa: true }, {
@@ -30,6 +32,7 @@ function Tarjeta({ h, bloqueo }: { h: Habitacion; bloqueo: Bloqueo | undefined }
       {h.tarifa_base !== null && <span className="t">{pesos(h.tarifa_base)} por noche</span>}
       <div><Pastilla tono={tono}>{hasta ? `Fuera de servicio hasta el ${diaMes(hasta)}` : h.estado === 'bloqueada' && h.detalle ? `${texto}: ${h.detalle}` : texto}</Pastilla></div>
       {hasta && h.detalle && <span className="t">{h.detalle}</span>}
+      <MarcaReclamos habitacion={h.numero} de={reclamos} />
       <div className="botones">
         <button type="button" className="btn sm" aria-label={`Editar la ${h.numero}`} onClick={() => abrir({ tipo: 'habitacion', habitacion: h })}>Editar</button>
         {h.activa

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { larga } from '../src/lib/fechas.ts'
 import { descartar, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
-const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones']
+const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'reclamos', 'cobros', 'habitaciones']
 
 test('tema y menú achicado se recuerdan', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
@@ -73,13 +73,16 @@ test('sin conexión: avisa y se recupera al reintentar', async ({ page, permitid
 })
 
 for (const tema of ['light', 'dark'] as const) {
-  test(`accesibilidad en las seis pantallas y los diálogos (${tema})`, async ({ page, api, tipoUnico }) => {
+  test(`accesibilidad en las siete pantallas y los diálogos (${tema})`, async ({ page, api, tipoUnico }) => {
     const { nombre: tipo } = await api.crearTipo(tipoUnico('Tipo'), 2)
     const habitacion = tema === 'light' ? '39' : '40'
     await api.vaciar(habitacion)
     const nombre = unico('Para Mirar')
     const r = await api.reservar({ habitacion, nombre, sena: 1000, medio_sena: 'efectivo', desayuno: true, estacionamiento: 'auto', designacion: tipo })
     await api.accion(r.id, 'checkin')
+    const reclamo = await api.pedir<{ id: number }>('POST', '/api/reclamos', { habitacion, texto: 'Faltan pilas en el control', urgente: tema === 'dark' })
+    // La lista es inventada: una mucama cargada de verdad cambiaría «Marcar lista» en las pruebas que corren a la vez.
+    await page.route('**/api/mucamas', (ruta) => ruta.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { mucamas: [{ id: 1, nombre: 'Rosa Prueba', activa: true }, { id: 2, nombre: 'Marta Prueba', activa: false }] } }))
     await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' })
     const revisar = async (donde: string) => {
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
@@ -90,7 +93,31 @@ for (const tema of ['light', 'dark'] as const) {
       await expect(page.getByRole('status').filter({ hasText: 'Cargando' })).toHaveCount(0)
       await revisar(p)
     }
+    await page.goto('/#/tablero')
+    await page.getByRole('button', { name: 'Ver detalle' }).click()
+    await expect(dialogo(page).getByRole('table', { name: 'La cuenta' })).toBeVisible()
+    await revisar('medialunas')
+    // Una tarea inventada: así siempre hay algo para marcar, sin depender de cómo esté el hotel.
+    await page.route('**/api/limpieza', (ruta) => ruta.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { hoy: api.hoy, tareas: [{ habitacion, tipo_habitacion: tipo, tipo: 'a_fondo', estado: 'limpiar', urgente: true, sale: 'Ana Prueba', entra: 'Beto Prueba', sigue: null }] } }))
+    await page.goto('/#/limpieza')
+    await page.reload()
+    await page.getByRole('article', { name: `Habitación ${habitacion}`, exact: true }).getByRole('button', { name: 'Marcar lista' }).click()
+    await expect(page.getByRole('group', { name: '¿Quién la limpió?' })).toBeVisible()
+    await revisar('quién la limpió')
+    await page.getByRole('button', { name: 'Mucamas' }).click()
+    await expect(dialogo(page).getByRole('listitem', { name: 'Rosa Prueba' })).toBeVisible()
+    await revisar('mucamas')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Historial' }).click()
+    await expect(dialogo(page).getByRole('table', { name: 'Limpiezas' })).toBeVisible()
+    await revisar('historial de limpieza')
+    await page.goto('/#/reclamos')
+    await page.reload()
+    await page.getByRole('button', { name: '+ Nuevo reclamo' }).click()
+    await dialogo(page).getByRole('button', { name: 'Anotar reclamo' }).click()
+    await revisar('nuevo reclamo con error')
     await page.goto('/#/reservas')
+    await page.reload()
     await page.getByRole('button', { name: 'Nueva reserva' }).click()
     await revisar('alta')
     await dialogo(page).getByLabel('Entrada', { exact: true }).fill(api.dia(220))
@@ -126,5 +153,6 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: `Editar la ${habitacion}`, exact: true }).click()
     await dialogo(page).getByRole('button', { name: 'Crear un tipo' }).click()
     await revisar('editar habitación')
+    await api.pedir('POST', `/api/reclamos/${reclamo.id}/resolver`)
   })
 }

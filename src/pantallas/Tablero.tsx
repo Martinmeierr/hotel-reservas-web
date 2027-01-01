@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTablero } from '../api/consultas.ts'
 import type { Reserva, Tablero as DatosTablero } from '../api/tipos.ts'
+import { FranjaMedialunas } from '../componentes/FranjaMedialunas.tsx'
 import { Circulo, Datos, Grupo, Pastilla, Titulo, variables } from '../componentes/Partes.tsx'
+import { AvisoTablero } from '../componentes/Reclamos.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta, larga } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
@@ -67,6 +69,7 @@ function Avisos({ t }: { t: DatosTablero }) {
         <span className="amt"><Pastilla tono="block">Sin seña</Pastilla></span>
       </button>
     )),
+    ...(t.reclamos ?? []).map((r) => <AvisoTablero key={`q${r.id}`} r={r} />),
   ]
   return <Grupo titulo="Avisos" nota={filas.length}>{filas.length ? filas : <div className="empty">Nada pendiente.</div>}</Grupo>
 }
@@ -94,9 +97,10 @@ function Salidas({ titulo, de }: { titulo: string; de: Reserva[] }) {
   )
 }
 
-function Contenido({ t }: { t: DatosTablero }) {
+function Contenido({ t, fecha }: { t: DatosTablero; fecha: string }) {
   return (
     <>
+      <FranjaMedialunas m={t.medialunas} fecha={fecha} />
       <Ocupacion t={t} />
       <Entradas titulo="Entradas de hoy" de={t.llegadas} />
       {!!t.proximas?.length && <Entradas titulo="Entran después de las 10" de={t.proximas} />}
@@ -112,7 +116,7 @@ export function Tablero({ fecha }: { fecha: string }) {
   return (
     <>
       <Titulo titulo="Tablero">{consulta.data ? `${larga(consulta.data.hoy)}.${consulta.data.hoy < fecha ? ' El día cambia a las 10:00.' : ''}` : 'Cómo viene el día'}</Titulo>
-      <Datos de={consulta}>{(t) => <Contenido t={t} />}</Datos>
+      <Datos de={consulta}>{(t) => <Contenido t={t} fecha={fecha} />}</Datos>
     </>
   )
 }

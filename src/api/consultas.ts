@@ -144,7 +144,7 @@ export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/export
 
 /* ---------- Cambios ---------- */
 /** Cualquier cambio puede mover tablero, planilla, limpieza y cobros a la vez: se refresca todo. */
-function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryClient, r: R, v: V) => void) {
+export function useCambio<V, R>(hacer: (v: V) => Promise<R>, anotar?: (cliente: QueryClient, r: R, v: V) => void) {
   const cliente = useQueryClient()
   return useMutation({
     mutationFn: hacer,
@@ -199,7 +199,9 @@ export function useTraerReserva(id: number) {
 }
 export const useAnularPago = () => useCambio((id: number) => pedir<ReservaDetalle>('POST', `/api/pagos/${id}/anular`))
 export const useMarcarLimpieza = () =>
-  useCambio((d: { habitacion: string; lista: boolean }) => pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`))
+  // Sin mucama va sin cuerpo, como siempre.
+  useCambio((d: { habitacion: string; lista: boolean; mucama_id?: number | undefined }) =>
+    pedir<void>(d.lista ? 'POST' : 'DELETE', `/api/limpieza/${encodeURIComponent(d.habitacion)}/lista`, d.mucama_id ? { cuerpo: { mucama_id: d.mucama_id } } : {}))
 export type EdicionHabitacion = { tipo?: string; capacidad?: number; tarifa_base?: number; activa?: boolean }
 export const useEdicionHabitacion = () =>
   useCambio(({ numero, ...d }: EdicionHabitacion & { numero: string }) => pedir<Habitacion>('PATCH', `/api/habitaciones/${encodeURIComponent(numero)}`, { cuerpo: d }))

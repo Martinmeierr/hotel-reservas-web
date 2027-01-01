@@ -15,8 +15,15 @@ export type Abierto =
   | { tipo: 'tipos' }
   | { tipo: 'importar' }
   | { tipo: 'clave' }
+  | { tipo: 'medialunas' }
+  | { tipo: 'mucamas' }
+  | { tipo: 'historialLimpieza' }
+  | { tipo: 'nuevoReclamo'; habitacion?: string }
 
-export const ContextoDialogos = createContext<{ abrir: (d: Abierto) => void } | null>(null)
+export const ContextoDialogos = createContext<{
+  /** `volverA`: la lista desde la que se abre un detalle, a la que se vuelve al cerrarlo. */
+  abrir: (d: Abierto, volverA?: Abierto) => void
+} | null>(null)
 
 export function useDialogos() {
   const c = useContext(ContextoDialogos)

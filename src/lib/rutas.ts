@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones'] as const
+export const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'reclamos', 'cobros', 'habitaciones'] as const
 export type Pantalla = (typeof PANTALLAS)[number]
 
 export function leerRuta(hash: string): { pantalla: Pantalla; params: URLSearchParams } {
