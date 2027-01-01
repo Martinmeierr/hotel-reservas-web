@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { mensajeDe } from '../api/cliente.ts'
+import { mensajeDe, noSePudo } from '../api/cliente.ts'
 import { useLimpieza, useMarcarLimpieza, useTablero } from '../api/consultas.ts'
 import { useMucamas } from '../api/operacion.ts'
 import type { Tarea } from '../api/tipos.ts'
@@ -119,7 +119,7 @@ export function Limpieza() {
   const { abrir } = useDialogos()
   const mucamas = useMucamas()
   const reclamos = useTablero().data?.reclamos
-  const extra: Extra = { mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.isPending, sinLista: mucamas.data === undefined && mucamas.isError, reclamos }
+  const extra: Extra = { mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.data === undefined && !noSePudo(mucamas), sinLista: noSePudo(mucamas), reclamos }
   return (
     <>
       <Titulo titulo="Limpieza" botones={<><button type="button" className="btn" onClick={() => abrir({ tipo: 'mucamas' })}>Mucamas</button><button type="button" className="btn" onClick={() => abrir({ tipo: 'historialLimpieza' })}>Historial</button></>}>

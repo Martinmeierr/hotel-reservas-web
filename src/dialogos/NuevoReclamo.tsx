@@ -50,7 +50,7 @@ export function NuevoReclamo({ habitacion: inicial = '', alCerrar }: { habitacio
         </div>
         <div className="mdl-f">
           {nuevo.isError
-            ? <div className="mdl-sum bad" role="alert"><b>No se anotó.</b> {mensajeDe(nuevo.error)}</div>
+            ? <div className="mdl-sum bad" role="alert">{esIncierto(nuevo.error) ? <><b>No sabemos si se anotó.</b> Fijate en Reclamos antes de repetirlo.</> : <><b>No se anotó.</b> {mensajeDe(nuevo.error)}</>}</div>
             : falta && <div className="mdl-sum bad" role="alert"><b>{falta}</b></div>}
           <BotonCancelar disabled={nuevo.isPending} />
           <button className="cta" disabled={nuevo.isPending}>{nuevo.isPending ? 'Anotando…' : 'Anotar reclamo'}</button>

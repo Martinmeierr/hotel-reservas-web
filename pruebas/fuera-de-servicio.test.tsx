@@ -80,6 +80,17 @@ describe('sacar de servicio', () => {
     await ventana().findByText(/Habitación 18 libre/)
   })
 
+  it('si no se puede controlar si está libre, lo dice y deja probar de nuevo', async () => {
+    const t = await escena()
+    t.control.interceptar = (_, ruta) => (ruta.startsWith('/api/disponibilidad') ? { estado: 400, cuerpo: { error: 'x', mensaje: 'Algo falló.' } } : undefined)
+    await t.abrirSacar()
+    await t.porDias()
+    expect(await ventana().findByRole('alert')).toHaveTextContent('No se pudo controlar si está libre. Algo falló.')
+    t.control.interceptar = undefined
+    await t.usuario.click(ventana().getByRole('button', { name: 'Probar de nuevo' }))
+    expect(await ventana().findByText(/Queda fuera de servicio 1 noche/)).toBeVisible()
+  })
+
   it('sin fecha de vuelta y con reservas: lo rechaza y lo dice adentro', async () => {
     const t = await escena((t) => t.reservar({ habitacion: '18', entrada: '2027-01-14', salida: '2027-01-16' }))
     await t.abrirSacar()

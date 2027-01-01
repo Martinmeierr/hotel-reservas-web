@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { mensajeDe } from '../api/cliente.ts'
+import { mensajeDe, noSePudo } from '../api/cliente.ts'
 import { useMedialunas, usePedidoMedialunas } from '../api/operacion.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { cuenta, faltantes, titular } from '../lib/medialunas.ts'
 import { cerrado, cerrar, turnoDe, type Turno } from '../lib/recordatorio.ts'
 import { avisar } from './avisos.ts'
 import { Icono } from './Iconos.tsx'
-import { ventanas } from './ventana.ts'
 
 const CADA = 20_000
 const pendiente = () => {
@@ -43,13 +42,8 @@ function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCer
   const m = consulta.data
   // Hasta saber si ya se pidió (acá o en otro dispositivo) no se muestra: recordarlo de más haría pedir dos veces.
   // Si falló el primer intento, se recuerda igual.
-  if ((consulta.isPending && !consulta.failureCount) || m?.pedido_el) return null
-  function ver() {
-    // Si hay algo a medio cargar, el pedido no se abre: el cartel tiene que quedar.
-    const ocupada = ventanas.actual?.retiene()
-    abrir({ tipo: 'medialunas' })
-    if (!ocupada) alCerrar()
-  }
+  // Lo de ayer, en una computadora que recién despierta, no dice nada del pedido de hoy.
+  if (m ? m.pedido_el && m.fecha > turno.clave.slice(0, 10) : !noSePudo(consulta)) return null
   return (
     <section className="cartel no-imprimir" role="alert" aria-label="Recordatorio de medialunas">
       <Icono de="medialuna" />
@@ -63,7 +57,8 @@ function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCer
           {m && (
             <button type="button" className="cta" disabled={pedido.isPending} onClick={() => pedido.mutate({ fecha: m.fecha, pedido: true }, { onSuccess: () => avisar('Anotado: las medialunas ya están pedidas') })}>Ya pedido</button>
           )}
-          <button type="button" className="btn" onClick={ver}>Ver el pedido</button>
+          {/* Mirarlo no es pedirlo: el cartel sigue ahí al cerrar el detalle. */}
+          <button type="button" className="btn" onClick={() => abrir({ tipo: 'medialunas' })}>Ver el pedido</button>
           <button type="button" className="btn" onClick={alCerrar}>Entendido</button>
         </div>
       </div>

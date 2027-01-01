@@ -138,7 +138,7 @@ export const useTipos = () => useQuery({ queryKey: ['tipos'], queryFn: ({ signal
 export const admiteDesignar = (tipos: TipoHabitacion[] | undefined): boolean => !!tipos?.some((t) => t.personas !== undefined)
 export const useBloqueos = () => useQuery({ queryKey: ['bloqueos'], queryFn: ({ signal }) => pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos', { signal }) })
 
-export const useAjustes = () => useQuery({ queryKey: ['ajustes'], queryFn: ({ signal }) => pedir<Ajustes>('GET', '/api/ajustes', { signal }) })
+export const useAjustes = () => useQuery({ queryKey: ['ajustes'], queryFn: ({ signal }) => pedir<Ajustes>('GET', '/api/ajustes', { signal }), refetchInterval: MEDIO_MINUTO })
 
 export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/exportar', { limite: LARGO })
 

@@ -1,7 +1,7 @@
 /** Recargo de los cobros que no son en efectivo: lo que se ve en «A cobrar» es lo que se manda y lo que queda. La seña no lleva. */
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import * as fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anotarCobro } from '../src/api/cobrosPendientes.ts'
 import type { Medio, ReservaDetalle } from '../src/api/tipos.ts'
 import { legible } from '../src/lib/historial.ts'
@@ -16,6 +16,7 @@ const llano = (t: string | null | undefined) => (t ?? '').replaceAll('\u00a0', '
 /** La cuenta del recargo, como «término valor». */
 const cuenta = () => [...screen.getAllByRole('dialog')[0]!.querySelectorAll('.recargo dt')].map((dt) => llano(`${dt.textContent} ${dt.nextElementSibling?.textContent}`))
 const TOTAL = 500_000
+afterEach(() => vi.useRealTimers())
 
 describe('la cuenta', () => {
   it.each([
@@ -115,6 +116,34 @@ describe('registrar un pago', () => {
     expect(await ventana().findByText(/No se pudo leer el ajuste: se propone 10 %/)).toBeVisible()
     expect(campo('Recargo (%)')).toHaveValue('10')
     expect(boton('Registrar pago')).toBeEnabled()
+  })
+
+  it('si lo cambian desde otro lado mientras se cobra, el total que se lee no se mueve, y lo avisa', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const t = await detalle({ ajuste: 10 })
+    await t.medio('tarjeta')
+    await waitFor(() => expect(campo('Recargo (%)')).toHaveValue('10'))
+    t.llamar('PUT', '/api/ajustes', { recargo_pct: 5 })
+    await act(() => vi.advanceTimersByTimeAsync(31_000))
+    expect(await ventana().findByText('Recién cambiaron el recargo del ajuste a 5 %. Si corresponde, cambialo acá.')).toBeVisible()
+    expect(campo('Recargo (%)')).toHaveValue('10')
+    await t.medio('efectivo')
+    await t.medio('tarjeta')
+    expect(campo('Recargo (%)'), 'al elegir de nuevo, el de ahora').toHaveValue('5')
+  })
+
+  it('una API anterior al recargo: no dice que se cobró lo que no quedó registrado', async () => {
+    const t = await detalle({})
+    await t.medio('tarjeta')
+    t.control.interceptar = (metodo, ruta) => {
+      if (metodo !== 'POST' || !ruta.endsWith('/pagos')) return undefined
+      const { recargos: _r, ...vieja } = t.llamar<ReservaDetalle>('GET', ruta.replace('/pagos', ''))
+      return { estado: 201, cuerpo: vieja }
+    }
+    await waitFor(() => expect(boton('Registrar pago')).toBeEnabled())
+    await t.usuario.click(boton('Registrar pago'))
+    const aviso = await screen.findByText(/^Pago registrado/)
+    expect(aviso).not.toHaveTextContent('recargo')
   })
 
   it('mientras el ajuste no llegó, no deja cobrar con recargo (en efectivo sí)', async () => {

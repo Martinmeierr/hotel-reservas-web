@@ -66,8 +66,10 @@ describe('el cartel de medialunas', () => {
     const c = await dentro()
     expect(await c.findByText('Comprar 3 docenas de medialunas para mañana')).toBeVisible()
     await t.usuario.click(c.getByRole('button', { name: 'Ver el pedido' }))
-    expect(await screen.findByRole('dialog', { name: /^Medialunas para mañana/ })).toBeVisible()
-    expect(cartel()).toBeNull()
+    const d = await screen.findByRole('dialog', { name: /^Medialunas para mañana/ })
+    expect(cartel(), 'mirarlo no es pedirlo').not.toBeNull()
+    await t.usuario.click(within(d).getByRole('button', { name: 'Ya pedido' }))
+    await waitFor(() => expect(cartel()).toBeNull())
   })
 
   it('si no se puede leer la cuenta, recuerda igual', async () => {
@@ -115,6 +117,19 @@ describe('el cartel de medialunas', () => {
     await waitFor(() => expect(t.pedidos.some((p) => p.ruta === '/api/medialunas')).toBe(true))
     await pasarA('18:06:00')
     expect(cartel()).toBeNull()
+  })
+
+  it('lo pedido ayer no tapa el de hoy, aunque al despertar no haya conexión', async () => {
+    const t = preparar('20:30:00')
+    t.reloj.momento = '2027-01-10T20:30:00'
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    t.abrir()
+    await waitFor(() => expect(t.pedidos.some((p) => p.ruta === '/api/medialunas')).toBe(true))
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(cartel()).toBeNull()
+    t.control.interceptar = () => ({ estado: 503, cuerpo: { error: 'x', mensaje: 'x' } })
+    await pasarA('18:30:00', '2027-01-11')
+    await dentro()
   })
 
   it('si no se pudo anotar lo dice, y el cartel queda', async () => {

@@ -62,6 +62,17 @@ describe('marcar lista', () => {
     expect(marcas(t).map((p) => p.cuerpo)).toEqual([undefined])
   })
 
+  it('si la lista de mucamas falla y reintenta, no traba la limpieza', async () => {
+    const t = montar(RUTA)
+    sucia(t, '4')
+    let veces = 0
+    t.control.interceptar = (_, r) => (r !== '/api/mucamas' ? undefined : ++veces === 1 ? { estado: 503, cuerpo: { error: 'x', mensaje: 'x' } } : new Promise<never>(() => undefined))
+    t.abrir()
+    await screen.findByRole('article', { name: 'Habitación 4' })
+    await waitFor(() => expect(veces).toBe(2), { timeout: 3000 })
+    expect(tarjeta('4').getByRole('button', { name: 'Marcar lista' })).toBeEnabled()
+  })
+
   it('pregunta quién, marca con un toque y el doble toque no marca dos veces', async () => {
     const t = montar(RUTA)
     const rosa = mucama(t, 'Rosa Prueba')

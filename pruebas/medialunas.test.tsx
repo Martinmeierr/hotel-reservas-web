@@ -36,6 +36,15 @@ describe('franja de medialunas', () => {
     expect(f).toHaveTextContent(cuenta)
   })
 
+  it.each([[6, 'Lo contado es 1 docena.'], [7, 'Lo contado es 1 docena y 2.'], [12, 'Lo contado son 2 docenas.'], [2, 'Lo contado son 4 medialunas.']])('con %i personas y una sin contar, el pie concuerda', async (pax, texto) => {
+    const t = montar()
+    con(t, '4', { pax })
+    con(t, '5')
+    t.abrir()
+    await abrirDetalle(t)
+    expect(await dialogo().findByText(new RegExp(texto.replaceAll('.', '\\.')))).toBeVisible()
+  })
+
   it('de la medianoche a las 10 el desayuno es hoy', async () => {
     const t = montar()
     con(t, '4', { pax: 2 })

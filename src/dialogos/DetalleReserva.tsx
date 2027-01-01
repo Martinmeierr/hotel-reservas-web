@@ -153,9 +153,10 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
   const [vuelta, setVuelta] = useState(0)
   useOcupado(pago.isPending)
   const enviar = (c: Cobro) =>
-    void pago.mutateAsync(c).then(() => {
+    void pago.mutateAsync(c).then((guardada) => {
       setVuelta((v) => v + 1)
-      const extra = recargoDe(c.importe, c.recargo_pct ?? 0)
+      // Una API anterior al recargo lo ignora: no se dice que se cobró lo que no quedó registrado.
+      const extra = (guardada as Partial<ReservaDetalle>).recargos === undefined ? 0 : recargoDe(c.importe, c.recargo_pct ?? 0)
       avisar(`Pago registrado: ${pesos(c.importe)}${extra ? ` (con el recargo, ${pesos(c.importe + extra)})` : ''}`)
     }, avisarSiNoSeVe)
 

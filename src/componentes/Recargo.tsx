@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { noSePudo } from '../api/cliente.ts'
 import { useAjustes } from '../api/consultas.ts'
 import type { Medio } from '../api/tipos.ts'
 import { leerPct, pesos, RECARGO_INICIAL, recargoDe } from '../lib/plata.ts'
@@ -18,19 +19,25 @@ export interface DatosRecargo {
 }
 
 /**
- * El porcentaje de un cobro (la seña no lleva). Mientras nadie lo escribe, sigue al del ajuste.
+ * El porcentaje de un cobro (la seña no lleva). Mientras nadie lo escribe, es el del ajuste.
  * `usa`: si el medio lleva recargo.
  */
 export function useRecargo(usa: boolean): DatosRecargo {
   const ajustes = useAjustes()
   const [escrito, escribir] = useState<string | null>(null)
-  const propuesto = ajustes.data?.recargo_pct ?? RECARGO_INICIAL
+  const actual = ajustes.data?.recargo_pct
+  /** Queda el que se vio al elegir el medio: lo que se está leyendo, y quizás ya se pasó por la tarjeta, no cambia solo. */
+  const [visto, setVisto] = useState<number | undefined>(undefined)
+  if (usa && visto === undefined && actual !== undefined) setVisto(actual)
+  if (!usa && visto !== undefined) setVisto(undefined)
+  const propuesto = visto ?? actual ?? RECARGO_INICIAL
   const texto = escrito ?? String(propuesto)
+  const fallo = noSePudo(ajustes)
   const falta = usa && escrito === null && ajustes.data === undefined
   return {
     texto, escribir, pct: leerPct(texto),
-    esperando: falta && !ajustes.isError,
-    nota: !falta ? '' : ajustes.isError ? `No se pudo leer el ajuste: se propone ${RECARGO_INICIAL} %. Revisalo antes de cobrar.` : 'Leyendo el recargo del ajuste…',
+    esperando: falta && !fallo,
+    nota: usa && escrito === null && actual !== undefined && actual !== propuesto ? `Recién cambiaron el recargo del ajuste a ${actual} %. Si corresponde, cambialo acá.` : !falta ? '' : fallo ? `No se pudo leer el ajuste: se propone ${RECARGO_INICIAL} %. Revisalo antes de cobrar.` : 'Leyendo el recargo del ajuste…',
   }
 }
 

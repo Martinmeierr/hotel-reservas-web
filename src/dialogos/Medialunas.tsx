@@ -90,7 +90,7 @@ function Total({ m, fecha }: { m: Datos_; fecha: string }) {
     return (
       <div className={falta ? 'ml-total incompleto' : 'ml-total'}>
         <b>{!m.personas ? titular(m, fecha) : `Comprar al menos ${plural(m.docenas, 'docena')}`}</b>
-        {falta && <p><strong>{falta}</strong> {m.personas > 0 && `Lo contado son ${enDocenas(m.medialunas) || `${m.medialunas} medialunas`}. `}{estimacion(m)}</p>}
+        {falta && <p><strong>{falta}</strong> {m.personas > 0 && `Lo contado ${Math.floor(m.medialunas / 12) === 1 ? 'es' : 'son'} ${enDocenas(m.medialunas) || `${m.medialunas} medialunas`}. `}{estimacion(m)}</p>}
       </div>
     )
   }

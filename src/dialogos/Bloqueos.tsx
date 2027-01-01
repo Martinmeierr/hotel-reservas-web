@@ -111,6 +111,8 @@ export function NuevoBloqueo({ desde, sacar, alCerrar }: { desde: string; sacar?
             ? <div className="mdl-sum bad" role="alert"><b>{sacar ? 'No se sacó de servicio.' : 'No se bloqueó.'}</b> {fallo instanceof ErrorApi && fallo.choque ? textoChoque(fallo.choque) : mensajeDe(fallo)}</div>
             : !conFechas
               ? <div className="mdl-sum info" role="status"><b>Sin fecha de vuelta.</b> No se va a poder reservar hasta que la habilites.</div>
+              : disponibilidad.isError && !disponibilidad.data
+                ? <div className="mdl-sum bad" role="alert"><b>No se pudo controlar si está libre.</b> {mensajeDe(disponibilidad.error)} <button type="button" className="btn sm" onClick={() => void disponibilidad.refetch()}>Probar de nuevo</button></div>
               : falta
                 ? <div className="mdl-sum bad" role="alert"><b>Falta el motivo.</b></div>
                 : <div className={`mdl-sum ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `${sacar ? 'Queda fuera de servicio' : 'Se bloquea'} ${noches()}.` : revision.resto}</div>}

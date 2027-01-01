@@ -24,6 +24,12 @@ export const mensajeDe = (e: unknown): string => (e instanceof Error ? e.message
 /** No llegó una respuesta clara: el cambio pudo haberse guardado igual. */
 export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorApi) || e.estado === 0 || e.estado === 408 || e.estado >= 500
 
+/**
+ * Una consulta que nunca trajo nada y ya falló alguna vez. `isError` no alcanza: dura lo que tardan los reintentos en
+ * terminar, y cada refresco la devuelve a «cargando».
+ */
+export const noSePudo = (q: { data: unknown; failureCount: number; errorUpdateCount: number }): boolean => q.data === undefined && (q.failureCount > 0 || q.errorUpdateCount > 0)
+
 /* ---------- Token ---------- */
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach((f) => f())

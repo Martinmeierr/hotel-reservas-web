@@ -38,6 +38,17 @@ describe('reclamos', () => {
     expect(screen.getByText('2 pendientes')).toBeVisible()
   })
 
+  it('si se corta al anotarlo, no afirma que no se guardó: quedarían dos', async () => {
+    const t = montar(RUTA)
+    t.abrir()
+    await t.usuario.click(await screen.findByRole('button', { name: '+ Nuevo reclamo' }))
+    await elegir(t.usuario, dialogo().getByLabelText('Habitación'), '4')
+    await t.usuario.type(dialogo().getByLabelText('Qué pasa'), 'Gotea')
+    t.control.interceptar = (metodo) => (metodo === 'POST' ? { estado: 503, cuerpo: { error: 'x', mensaje: 'x' } } : undefined)
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Anotar reclamo' }))
+    expect(await dialogo().findByRole('alert')).toHaveTextContent('No sabemos si se anotó. Fijate en Reclamos antes de repetirlo.')
+  })
+
   it('«Resolver» pide un segundo toque; se puede reabrir', async () => {
     const t = montar(RUTA)
     anotar(t, '4', 'Faltan pilas')
