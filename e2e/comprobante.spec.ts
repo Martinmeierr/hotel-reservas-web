@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { numeroComprobante, tituloComprobante } from '../src/lib/comprobante.ts'
 import { numerica } from '../src/lib/fechas.ts'
-import { abrirReserva, type Api, aviso, comprobante, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
+import { abrirReserva, altaCerrada, type Api, aviso, comprobante, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 /* En orden y con habitaciones que ningún otro archivo usa: «vaciar» cancela lo que haya, también lo de otra prueba en marcha. */
 test.describe.configure({ mode: 'default' })
@@ -89,7 +89,7 @@ const desbordes = (p: Page) => hoja(p).evaluate((h) => {
 })
 
 for (const tema of ['light', 'dark'] as const) {
-  test(`al guardar se abre; se imprime y se baja en una hoja de 210 × 99 (${tema})`, async ({ page, api }) => {
+  test(`desde el detalle se abre; se imprime y se baja en una hoja de 210 × 99 (${tema})`, async ({ page, api }) => {
     const habitacion = '130'
     await api.vaciar(habitacion)
     const nombre = nombreDe('Carlos')
@@ -116,6 +116,9 @@ for (const tema of ['light', 'dark'] as const) {
     await d.getByLabel('Patente').fill('ab 123 cd')
     await expect(d.getByLabel('Hora de entrada')).toHaveValue('14:00')
     await d.getByRole('button', { name: 'Guardar reserva' }).click()
+    await altaCerrada(page)
+    await abrirReserva(page, `${nombre} Gómez`)
+    await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
     await expect(hoja(page)).toBeVisible()
     const [r] = (await api.pedir<{ reservas: { comprobante: number }[] }>('GET', `/api/reservas?q=${encodeURIComponent(`${nombre} Gómez`)}`)).reservas.slice(-1)
     const numero = numeroComprobante(r?.comprobante ?? 0)
@@ -128,7 +131,8 @@ for (const tema of ['light', 'dark'] as const) {
     ], { nunca: [new RegExp(numero), /\b130\b/, /14\/03\/1978/, /AB 123 CD/, /65\.000/] })
     expect(archivo).toBe(`Comprobante - ${nombre} Gómez - ${numerica(api.dia(60)).replaceAll('/', '-')}.pdf`)
     await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
-    await expect(dialogo(page)).toHaveCount(0)
+    // Cerrarlo vuelve al detalle.
+    await expect(dialogo(page).getByText('Huésped', { exact: true })).toBeVisible()
   })
 
   test(`accesibilidad del comprobante, del alta con todo abierto y del grupo (${tema})`, async ({ page, api }) => {
@@ -260,11 +264,17 @@ test('grupo: alta de dos habitaciones, un solo comprobante, y al cancelar una de
   const l = await cargadas()
   expect(l.map((r) => r.monto).sort()).toEqual([150_000, 150_001])
   const numero = numeroComprobante(l[0]?.comprobante ?? 0)
+  await altaCerrada(page)
+  await page.goto('/#/reservas')
+  await page.getByLabel('Buscar reservas').fill(nombre)
+  await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación 139` }).click()
+  await d.getByRole('button', { name: 'Ver comprobante' }).click()
   await expect(comprobante(page).getByRole('article')).toHaveCount(1)
   expect(await desbordes(page)).toEqual([])
   const sinNumeros = [new RegExp(numero), /\b1[34]0\b/, /\b139\b/]
   await sacar(page, 'grupo', ['3 noches', '$ 300.001', 'Saldo $ 200.001', '$ 100.000'], { nunca: sinNumeros })
   await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+  await d.getByRole('button', { name: 'Cerrar' }).click()
 
   await page.goto('/#/reservas')
   await page.getByLabel('Buscar reservas').fill(nombre)
@@ -435,11 +445,12 @@ test.describe('designación', () => {
     await d.getByLabel('Precio total de la estadía ($)').fill('90000')
     if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'alta-designada.png') })
     await guardar(page)
+    await altaCerrada(page)
+    await abrirReserva(page, nombre)
+    await dialogo(page).getByRole('button', { name: 'Ver comprobante' }).click()
     await expect(hoja(page)).not.toContainText(doble)
     await sacar(page, 'designada', [nombre], { nunca: [/\b130\b/] })
     await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
-
-    await abrirReserva(page, nombre)
     await expect(d.getByText('Designada como', { exact: true }).locator('+ dd')).toHaveText(doble)
     if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'detalle-designada.png') })
     // A mano: vale lo escrito, aunque la designación diga otra cosa.
@@ -490,8 +501,7 @@ test.describe('designación', () => {
     await d.getByLabel('Precio total de la estadía ($)').fill('200000')
     if (MUESTRAS) await d.screenshot({ path: join(MUESTRAS, 'alta-dos-designadas.png') })
     await guardar(page)
-    await expect(hoja(page)).not.toContainText('PAX')
-    await comprobante(page).getByRole('button', { name: 'Cerrar' }).click()
+    await altaCerrada(page)
 
     await page.goto('/#/reservas')
     await page.getByLabel('Buscar reservas').fill(nombre)

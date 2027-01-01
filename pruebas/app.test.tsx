@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { sesion } from '../src/api/cliente.ts'
-import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
+import { altaCerrada, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 const dialogo = () => within(screen.getByRole('dialog'))
 
@@ -139,7 +139,7 @@ describe('alta de reserva', () => {
     })
     expect(await d.findByRole('button', { name: 'Guardando…' })).toBeDisabled()
     soltar()
-    await cerrarComprobante(t)
+    await altaCerrada()
     const altas = t.pedidos.filter((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')
     expect(altas).toHaveLength(1)
     expect(altas[0]?.cuerpo).toEqual({ habitacion: '4', nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-11', monto: 90000, sena: 30000, medio_sena: 'transferencia', hora_entrada: '14:00', hora_salida: '10:00' })
@@ -163,7 +163,7 @@ describe('alta de reserva', () => {
     expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('5'))
     await t.usuario.click(d.getByRole('button', { name: 'Guardar reserva' }))
-    await cerrarComprobante(t)
+    await altaCerrada()
   })
 
   it('pide el nombre y pone el foco ahí', async () => {

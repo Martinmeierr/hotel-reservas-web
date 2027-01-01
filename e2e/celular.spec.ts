@@ -1,4 +1,4 @@
-import { aviso, cerrarComprobante, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
+import { aviso, altaCerrada, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
 test('ninguna pantalla desborda a lo ancho', async ({ page, api }) => {
   await api.vaciar('135')
@@ -32,7 +32,7 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill(nombre)
   await dialogo(page).getByLabel('Precio total de la estadía ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
-  await cerrarComprobante(page)
+  await altaCerrada(page)
   await page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
   // Pantalla completa.
   expect(await dialogo(page).locator('.mdl-caja').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
@@ -102,12 +102,7 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   await d.getByLabel('Patente').scrollIntoViewIfNeeded()
   await muestra('alta-opcionales')
   await d.getByRole('button', { name: 'Guardar reserva' }).click()
-  // Mismas fechas: un solo papel para las dos, y sin decir cuáles son.
-  await expect(d.getByRole('article')).toHaveCount(1)
-  await expect(d.getByRole('article')).not.toContainText(/\b3[34]\b/)
-  await entra()
-  await muestra('comprobante')
-  await cerrarComprobante(page)
+  await altaCerrada(page)
   await page.goto('/#/reservas')
   await page.getByLabel('Buscar reservas').fill(nombre)
   await page.getByRole('button', { name: `Abrir la reserva de ${nombre}, habitación 33` }).click()
@@ -115,6 +110,12 @@ test('celular: alta de dos habitaciones y su comprobante, sin que nada se salga 
   await entra()
   await d.getByText('Reservadas juntas').scrollIntoViewIfNeeded()
   await muestra('detalle-grupo')
+  await d.getByRole('button', { name: 'Ver comprobante' }).click()
+  // Mismas fechas: un solo papel para las dos, y sin decir cuáles son.
+  await expect(d.getByRole('article')).toHaveCount(1)
+  await expect(d.getByRole('article')).not.toContainText(/\b3[34]\b/)
+  await entra()
+  await muestra('comprobante')
 })
 
 test('la planilla en el celular: los controles entran y la grilla se desplaza sola', async ({ page }) => {

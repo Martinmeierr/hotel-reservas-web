@@ -41,7 +41,7 @@ function Dialogos({ d, hoy, fecha, volverA, seguir }: { d: Abierto; hoy: string;
     seguir(a)
   }
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={(r) => guardado({ tipo: 'comprobante', id: r.id })} />
+    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} />
     case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => volver({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => guardado({ tipo: 'detalle', id: r.id })} />
     case 'detalle': return (
       <DetalleReserva

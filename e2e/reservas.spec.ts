@@ -1,4 +1,4 @@
-import { abrirReserva, aviso, cerrarComprobante, comprobante, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
+import { abrirReserva, aviso, altaCerrada, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('alta completa con el precio escrito a mano, edición, búsqueda y cancelación', async ({ page, api }) => {
   await api.vaciar('1')
@@ -31,7 +31,7 @@ test('alta completa con el precio escrito a mano, edición, búsqueda y cancelac
   await expect(d.getByRole('status')).toContainText(/Habitación 1 libre\. 3 noches.*Saldo a cobrar: \$\s104\.000/)
   await d.getByRole('button', { name: 'Guardar reserva' }).click()
   await aviso(page, 'Reserva guardada: habitación 1, 3 noches')
-  await cerrarComprobante(page)
+  await altaCerrada(page)
 
   // Se busca sin acentos ni mayúsculas.
   await page.getByLabel('Buscar reservas').fill(nombre.replace('Lucía Á', 'lucia a').toUpperCase())
@@ -125,8 +125,7 @@ test('doble toque en guardar carga una sola reserva', async ({ page, api }) => {
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill(nombre)
   await dialogo(page).getByLabel('Precio total de la estadía ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).dblclick()
-  await expect(comprobante(page)).toBeVisible()
-  await cerrarComprobante(page)
+  await altaCerrada(page)
   expect(altas).toBe(1)
 })
 
@@ -162,5 +161,5 @@ test('mientras guarda, ni insistir con Escape cierra el diálogo', async ({ page
   await expect(d).toBeVisible()
   await expect(d.getByLabel('Nombre', { exact: true })).toHaveValue(nombre)
   soltar()
-  await expect(comprobante(page)).toBeVisible()
+  await altaCerrada(page)
 })

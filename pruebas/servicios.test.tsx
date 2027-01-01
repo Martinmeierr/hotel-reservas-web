@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Reserva } from '../src/api/tipos.ts'
 import { legible } from '../src/lib/historial.ts'
-import { cerrarComprobante, montar, conLaLista, elegir, hab } from './ayuda.tsx'
+import { altaCerrada, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -42,7 +42,7 @@ describe('desayuno y estacionamiento', () => {
       await elegir(t.usuario, e, 'Moto')
     }
     await guardar(t)
-    await cerrarComprobante(t)
+    await altaCerrada()
     const cuerpo = t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo
     if (elige) expect(cuerpo).toMatchObject({ desayuno: false, estacionamiento: 'moto' })
     else for (const k of ['desayuno', 'estacionamiento']) expect(cuerpo).not.toHaveProperty(k)

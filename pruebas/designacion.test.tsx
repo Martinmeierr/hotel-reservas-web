@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ReservaDetalle, TipoHabitacion } from '../src/api/tipos.ts'
-import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
+import { altaCerrada, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -52,12 +52,14 @@ describe('designar en el alta', () => {
     expect(pax()).toHaveValue('2')
     expect(dialogo().getByText('Según la designación. Se puede corregir.')).toBeVisible()
     await guardar(t)
+    await altaCerrada()
+    expect(alta(t)).toMatchObject({ habitacion: '4', designacion: 'Doble Std', pax: 2 })
+    await t.usuario.click((await screen.findAllByRole('button', { name: /Ana/ }))[0]!)
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Ver comprobante' }))
     const papel = await screen.findByRole('article')
     expect(papel).not.toHaveTextContent(/PAX/i)
     // El comprobante no dice como qué se la designó.
     expect(papel).not.toHaveTextContent('Doble Std')
-    expect(alta(t)).toMatchObject({ habitacion: '4', designacion: 'Doble Std', pax: 2 })
-    await cerrarComprobante(t)
   })
   it('corregido a mano, viaja lo escrito; y quitar la designación no lo toca', async () => {
     const t = hotel()
@@ -69,7 +71,7 @@ describe('designar en el alta', () => {
     await elegir(t.usuario, designar(), /^Lo que es/)
     expect(pax()).toHaveValue('3')
     await guardar(t)
-    await screen.findByRole('article')
+    await altaCerrada()
     expect(alta(t)).toMatchObject({ pax: 3 })
     expect(alta(t)).not.toHaveProperty('designacion')
   })
@@ -79,7 +81,7 @@ describe('designar en el alta', () => {
     await elegir(t.usuario, designar(), /^Doble Std · /)
     await t.usuario.clear(pax())
     await guardar(t)
-    await screen.findByRole('article')
+    await altaCerrada()
     expect(alta(t)).toMatchObject({ designacion: 'Doble Std', pax: null })
     expect(t.llamar<{ reservas: ReservaDetalle[] }>('GET', '/api/reservas').reservas[0]?.pax).toBeNull()
   })
@@ -121,7 +123,7 @@ describe('designar en el alta', () => {
     expect(designar(2)).toHaveTextContent('Triple · 3 pers.')
     expect(pax()).toHaveValue('5')
     await guardar(t)
-    expect(await screen.findByRole('article')).not.toHaveTextContent(/PAX/i)
+    await altaCerrada()
     expect(alta(t)).toMatchObject({ habitaciones: ['4', '6'], designaciones: ['Doble Std', 'Triple'], pax: 5 })
     expect(alta(t)).not.toHaveProperty('designacion')
   })
@@ -270,7 +272,7 @@ describe('contra una API anterior', () => {
     await waitFor(() => expect(dialogo().queryByLabelText('Designar como')).toBeNull())
     await t.usuario.type(pax(), '3')
     await guardar(t)
-    await screen.findByRole('article')
+    await altaCerrada()
     expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, pax: 3, hora_entrada: '14:00', hora_salida: '10:00' })
   })
   it('tampoco deja vaciar el Pax, que ahí se perdería callado', async () => {

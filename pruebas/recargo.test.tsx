@@ -7,7 +7,7 @@ import type { Medio, ReservaDetalle } from '../src/api/tipos.ts'
 import { legible } from '../src/lib/historial.ts'
 import { leerPct, recargoDe, TOPE } from '../src/lib/plata.ts'
 import { nombreMedio } from '../src/lib/textos.ts'
-import { cerrarComprobante, elegir, hab, HOY, montar } from './ayuda.tsx'
+import { altaCerrada, elegir, hab, HOY, montar } from './ayuda.tsx'
 
 const ventana = () => within(screen.getAllByRole('dialog')[0]!)
 const boton = (name: string | RegExp) => ventana().getByRole('button', { name })
@@ -222,7 +222,7 @@ describe('la seña no lleva recargo', () => {
     await elegir(t.usuario, campo('Medio de la seña'), 'Transferencia')
     expect(ventana().queryByLabelText('Recargo (%)')).toBeNull()
     await t.usuario.click(boton('Guardar reserva'))
-    await cerrarComprobante(t)
+    await altaCerrada()
     const alta = t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo as Record<string, unknown>
     expect(Object.keys(alta).filter((k) => k.includes('recargo'))).toEqual([])
 

@@ -9,10 +9,9 @@ import { olvidarCobro } from '../src/api/cobrosPendientes.ts'
 
 export const HOY = '2027-01-10'
 
-/** Al guardar un alta se abre su comprobante. */
-export async function cerrarComprobante(t: { usuario: ReturnType<typeof userEvent.setup> }) {
-  const d = await screen.findByRole('dialog', { name: /^Comprobante/ })
-  await t.usuario.click(within(d).getByRole('button', { name: 'Cerrar' }))
+/** Al guardar un alta se cierra la ventana y no aparece nada más. */
+export async function altaCerrada() {
+  await screen.findByText(/^Reserva guardada/)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 }
 

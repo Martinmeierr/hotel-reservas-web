@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { Disponibilidad, Reserva } from '../src/api/tipos.ts'
 import { sumarDias } from '../src/lib/fechas.ts'
-import { anchoUtil, cerrarComprobante, comprobante, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
+import { anchoUtil, altaCerrada, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
 /** Fechas que ninguna otra prueba usa. */
 const LEJOS = 600
@@ -359,7 +359,7 @@ test.describe('en un monitor de recepción', () => {
     await igual()
 
     await boton(page, 'Guardar reserva').click()
-    await expect(comprobante(page)).toBeVisible()
+    await altaCerrada(page)
     expect(altas).toHaveLength(1)
     const hechas = await reservasDe(api, `${nombre} Gómez`)
     expect(hechas.map((r) => r.habitacion).sort()).toEqual(['3', '4'])
@@ -399,14 +399,13 @@ test.describe('en un monitor de recepción', () => {
     await expect(barra(page)).toBeVisible()
     await expect(pregunta(page)).toHaveCount(0)
     soltar()
-    // Lo que sigue (el comprobante) nace minimizado: no tapa lo que se está mirando.
-    await expect(restaurar(page)).toHaveAccessibleName(new RegExp(`Comprobante - ${nombre} - \\d\\d-\\d\\d-\\d{4}`))
+    // Al terminar se va la barra, y no aparece nada más.
+    await expect(barra(page)).toHaveCount(0)
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => (window as unknown as { vistos: string[] }).vistos)).toEqual(['Reserva guardada: habitación 5, 1 noche'])
     expect(pedidos).toBe(1)
     expect(await reservasDe(api, nombre)).toHaveLength(1)
-    await restaurar(page).click()
-    await cerrarComprobante(page)
+    await altaCerrada(page)
   })
 
   test('@webkit cerrar pregunta sólo si hay algo cargado', async ({ page, api }) => {
@@ -757,7 +756,7 @@ test.describe('en un monitor de recepción', () => {
       await casillero(page, '5', 6)
       await expect.poll(() => estadia(page)).toEqual(['5', sumarDias(desde, 6), sumarDias(desde, 7)])
       await boton(page, 'Guardar reserva').click()
-      await cerrarComprobante(page)
+      await altaCerrada(page)
       const hechas = await reservasDe(api, nombre)
       expect(hechas.map((r) => [r.habitacion, r.entrada])).toEqual([['5', sumarDias(desde, 6)]])
     })
@@ -823,7 +822,7 @@ test.describe('en un monitor de recepción', () => {
       await expect(page.locator('.toast')).toHaveText('Esperá a que termine de guardar.')
       expect(await campo(page, 'Entrada').inputValue()).toBe(sumarDias(desde, 4))
       soltar()
-      await cerrarComprobante(page)
+      await altaCerrada(page)
 
       // Un detalle sin cambios: el casillero abre un alta.
       await page.getByRole('button', { name: new RegExp(`^${nombre}`) }).click()

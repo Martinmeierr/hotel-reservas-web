@@ -6,7 +6,7 @@ import { cargar } from '../src/lib/cargar.ts'
 import { comprobantes as armar, tituloComprobante } from '../src/lib/comprobante.ts'
 import { legible } from '../src/lib/historial.ts'
 import { nombreCompleto } from '../src/lib/textos.ts'
-import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
+import { altaCerrada, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 /** «$ 65.000» lleva un espacio que no corta: acá molesta. */
@@ -257,7 +257,7 @@ describe('campos nuevos', () => {
     expect(dialogo().getByText('Datos para el comprobante').closest('details')).not.toHaveAttribute('open')
     expect(dialogo().queryByLabelText('Desayuno para cuántos')).toBeNull()
     await guardar(t)
-    await vista()
+    await altaCerrada()
     expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, hora_entrada: '14:00', hora_salida: '10:00' })
   })
   it('viajan todos', async () => {
@@ -270,9 +270,8 @@ describe('campos nuevos', () => {
     await elegir(t.usuario, dialogo().getByLabelText('Desayuno'), 'Sí')
     await t.usuario.type(dialogo().getByLabelText('Desayuno para cuántos'), '2')
     await guardar(t)
-    await vista()
+    await altaCerrada()
     expect(alta(t)).toMatchObject({ apellido: 'Gómez', fecha_nacimiento: '1978-03-14', documento: '12345678', patente: 'ab123cd', pax: 3, hora_entrada: '16:30', hora_salida: '10:00', desayuno: true, desayuno_personas: 2 })
-    await cerrarComprobante(t)
     // En las listas se ve completo.
     await t.usuario.click((await screen.findAllByRole('button', { name: /Ana Gómez/ }))[0]!)
     await screen.findByText('Huésped')
@@ -330,12 +329,15 @@ describe('campos nuevos', () => {
 
 describe('vista previa', () => {
   const hoja = async () => within(await vista()).findByRole('article')
-  it('se abre sola al guardar', async () => {
+  it('guardar un alta cierra la ventana y no la muestra; queda en el detalle', async () => {
     const t = montar()
     await abrirAlta(t)
     await guardar(t)
+    await altaCerrada()
+    expect(t.pedidos.filter((p) => p.metodo === 'GET' && (p.ruta === '/api/firma' || /^\/api\/reservas\/\d+$/.test(p.ruta)))).toEqual([])
+    await t.usuario.click((await screen.findAllByRole('button', { name: /Ana/ }))[0]!)
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Ver comprobante' }))
     expect(await hoja()).toHaveTextContent('Comprobante de reserva')
-    await cerrarComprobante(t)
   })
   it.each(['reservada', 'alojado', 'finalizada', 'cancelada', 'no_show'])('se abre desde el detalle de una %s y al cerrar vuelve ahí', async (estado) => {
     const t = montar({ ruta: '#/reservas' })
@@ -456,12 +458,10 @@ describe('varias habitaciones', () => {
     expect(dialogo().getByText('El precio y la seña son el total de las 2 habitaciones.')).toBeVisible()
     expect(dialogo().getByText('Habitaciones 4 y 5 libres.')).toBeVisible()
     await guardar(t)
-    const hoja = await within(await vista()).findByRole('article')
-    expect(llano(hoja.textContent)).toContain('$ 100.001')
+    await altaCerrada()
     const cuerpo = alta(t)
     expect(cuerpo).toMatchObject({ habitaciones: ['4', '5'], monto: 100_001 })
     expect(cuerpo).not.toHaveProperty('habitacion')
-    await cerrarComprobante(t)
     const { reservas } = t.llamar<{ reservas: { monto: number; comprobante: number; grupo: number | null }[] }>('GET', '/api/reservas')
     expect(reservas.map((r) => [r.monto, r.comprobante])).toEqual([[50_001, 1], [50_000, 1]])
   })

@@ -149,12 +149,9 @@ export async function conLaLista(campo: Locator, mirar: (lista: Locator) => Prom
   await expect(lista).toHaveCount(0)
 }
 
-/** Al guardar un alta se abre su comprobante. */
 export const comprobante = (p: Page) => p.getByRole('dialog', { name: /^Comprobante/ })
-export async function cerrarComprobante(p: Page) {
-  await comprobante(p).getByRole('button', { name: 'Cerrar' }).click()
-  await expect(dialogo(p)).toHaveCount(0)
-}
+/** Al guardar un alta se cierra la ventana y no aparece nada más. */
+export const altaCerrada = (p: Page) => expect(dialogo(p)).toHaveCount(0)
 
 export async function abrirReserva(p: Page, nombre: string, estado?: string) {
   await p.goto('/#/reservas')

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import escribir from 'write-excel-file/universal-single-thread'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cerrarComprobante, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
+import { altaCerrada, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 type T = ReturnType<typeof montar>
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -41,7 +41,7 @@ describe('monto', () => {
     await t.usuario.type(dialogo().getByLabelText('Precio total de la estadía ($)'), '0')
     expect(dialogo().getByText(/el precio es \$\s0/i)).toBeVisible()
     await t.usuario.click(guardar())
-    await cerrarComprobante(t)
+    await altaCerrada()
     expect(t.pedidos.find((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')?.cuerpo).toMatchObject({ monto: 0 })
   })
   it('tampoco se puede vaciar al editar', async () => {
@@ -120,7 +120,7 @@ describe('un diálogo no se cierra mientras guarda', () => {
     cancelar()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await soltar()
-    await cerrarComprobante(t)
+    await altaCerrada()
   })
   it('edición', async () => {
     const t = montar()
