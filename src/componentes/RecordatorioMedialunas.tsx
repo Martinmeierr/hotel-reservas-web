@@ -14,7 +14,7 @@ const pendiente = () => {
   return t && !cerrado(t) ? t : null
 }
 
-/** El cartel de las 13, las 16 y las 18. Queda hasta que alguien lo cierre o llegue el siguiente, y no interrumpe lo que se esté cargando. */
+/** El cartel de las 18, las 19 y las 20. Queda hasta que alguien lo cierre o llegue el siguiente, y no interrumpe lo que se esté cargando. */
 export function RecordatorioMedialunas({ fecha }: { fecha: string }) {
   const [turno, setTurno] = useState(pendiente)
   useEffect(() => {

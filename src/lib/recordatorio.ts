@@ -1,7 +1,7 @@
 /** Cuándo toca recordar el pedido de medialunas, en hora del hotel. Lo cerrado se recuerda en este dispositivo. */
 import { enElHotel } from './momentos.ts'
 
-export const HORAS = [13, 16, 18]
+export const HORAS = [18, 19, 20]
 export const CLAVE_RECORDATORIO = 'hotel-medialunas-cerrado'
 
 export interface Turno { hora: number; clave: string }
