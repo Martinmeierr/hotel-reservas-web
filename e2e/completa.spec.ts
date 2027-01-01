@@ -42,7 +42,11 @@ const mirando = async (p: Page) => {
   const w = await ancho(p)
   return marco(p).evaluate((m, w) => [m.scrollLeft / w, m.scrollTop / 32] as const, w)
 }
-const desplazar = (p: Page, dia: number, fila: number) => ancho(p).then((w) => marco(p).evaluate((m, [x, y]) => m.scrollTo(x!, y!), [dia * w, fila * 32]))
+const desplazar = (p: Page, dia: number, fila: number) => ancho(p).then((w) => marco(p).evaluate(async (m, [x, y]) => {
+  m.scrollTo(x!, y!)
+  // El aviso del desplazamiento sale con el cuadro siguiente: nadie cambia el tamaño antes de eso.
+  await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)))
+}, [dia * w, fila * 32]))
 async function enElMismoLugar(p: Page, dia: number, fila: number, donde: string) {
   await expect.poll(async () => (await mirando(p))[0], donde).toBeCloseTo(dia, 1)
   expect((await mirando(p))[1], donde).toBeCloseTo(fila, 1)
