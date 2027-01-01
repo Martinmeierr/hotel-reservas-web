@@ -1,3 +1,5 @@
+import type { Reclamo, ResumenMedialunas } from './tiposOperacion.ts'
+
 export type Estado = 'reservada' | 'alojado' | 'finalizada' | 'cancelada' | 'no_show'
 export type Medio = 'efectivo' | 'transferencia' | 'tarjeta' | 'mercado_pago' | 'otro'
 export type Origen = 'telefono' | 'whatsapp' | 'mostrador' | 'plataforma' | 'otro'
@@ -61,6 +63,8 @@ export interface ReservaDetalle extends Reserva {
   mudanza_pendiente: { habitacion: string; desde: string } | null
   /** Todo el grupo, ésta incluida, en el orden elegido. Vacío si no hay. */
   grupo_reservas: DeGrupo[]
+  /** Los pendientes de su habitación, si está reservada o alojada. Ausente si la API es anterior. */
+  reclamos?: Reclamo[]
 }
 
 export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
@@ -133,6 +137,9 @@ export interface Tablero {
   sin_sena: Reserva[]
   mudanzas: { reserva_id: number; nombre: string; desde_habitacion: string; a_habitacion: string }[]
   ocupacion: { fecha: string; ocupadas: number; disponibles: number }[]
+  /** null si no es el de hoy. Estos dos faltan si la API es anterior. */
+  medialunas?: ResumenMedialunas | null
+  reclamos?: Reclamo[]
 }
 
 export interface Tarea {
@@ -144,6 +151,9 @@ export interface Tarea {
   sale: string | null
   entra: string | null
   sigue: string | null
+  /** Quién la dejó lista y cuándo (ISO). Ausentes si la API es anterior. */
+  quien?: string | null
+  hecha_el?: string | null
 }
 
 export interface Cobros { cobrado_mes: number; saldo_total: number; con_saldo: number; sin_sena: number; reservas: Reserva[] }

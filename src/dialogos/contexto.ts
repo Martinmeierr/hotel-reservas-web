@@ -13,6 +13,10 @@ export type Abierto =
   | { tipo: 'tipos' }
   | { tipo: 'importar' }
   | { tipo: 'clave' }
+  | { tipo: 'medialunas' }
+  | { tipo: 'mucamas' }
+  | { tipo: 'historialLimpieza' }
+  | { tipo: 'nuevoReclamo'; habitacion?: string }
 
 export const ContextoDialogos = createContext<{ abrir: (d: Abierto) => void } | null>(null)
 

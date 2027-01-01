@@ -12,7 +12,11 @@ import { ContextoDialogos, type Abierto } from './dialogos/contexto.ts'
 import { DetalleReserva } from './dialogos/DetalleReserva.tsx'
 import { EditarHabitacion } from './dialogos/EditarHabitacion.tsx'
 import { FormReserva } from './dialogos/FormReserva.tsx'
+import { HistorialLimpieza } from './dialogos/HistorialLimpieza.tsx'
 import { Importar } from './dialogos/Importar.tsx'
+import { Medialunas } from './dialogos/Medialunas.tsx'
+import { Mucamas } from './dialogos/Mucamas.tsx'
+import { NuevoReclamo } from './dialogos/NuevoReclamo.tsx'
 import { Tipos } from './dialogos/Tipos.tsx'
 import { VerComprobante } from './dialogos/VerComprobante.tsx'
 import { useMenuMini } from './lib/preferencias.ts'
@@ -22,6 +26,7 @@ import { Habitaciones } from './pantallas/Habitaciones.tsx'
 import { Ingreso } from './pantallas/Ingreso.tsx'
 import { Limpieza } from './pantallas/Limpieza.tsx'
 import { Planilla } from './pantallas/Planilla.tsx'
+import { Reclamos } from './pantallas/Reclamos.tsx'
 import { Reservas } from './pantallas/Reservas.tsx'
 import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 
@@ -49,6 +54,10 @@ function Dialogos({ d, hoy, fecha, seguir }: { d: Abierto; hoy: string; fecha: s
     case 'tipos': return <Tipos alCerrar={cerrar} />
     case 'importar': return <Importar alCerrar={cerrar} />
     case 'clave': return <CambiarClave alCerrar={cerrar} />
+    case 'medialunas': return <Medialunas fecha={fecha} alCerrar={cerrar} />
+    case 'mucamas': return <Mucamas alCerrar={cerrar} />
+    case 'historialLimpieza': return <HistorialLimpieza hoy={hoy} alCerrar={cerrar} />
+    case 'nuevoReclamo': return <NuevoReclamo habitacion={d.habitacion} alCerrar={cerrar} />
   }
 }
 
@@ -58,6 +67,7 @@ function Vista({ pantalla, params, hoy, fecha }: { pantalla: Pantalla; params: U
     case 'planilla': return <Planilla params={params} hoy={hoy} />
     case 'reservas': return <Reservas hoy={hoy} />
     case 'limpieza': return <Limpieza />
+    case 'reclamos': return <Reclamos params={params} fecha={fecha} />
     case 'cobros': return <Cobros />
     case 'habitaciones': return <Habitaciones />
   }
