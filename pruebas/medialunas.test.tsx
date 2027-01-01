@@ -197,7 +197,7 @@ describe('detalle de medialunas', () => {
 })
 
 describe('la cuenta en la API simulada', () => {
-  it('un grupo se cuenta una sola vez, y quien se va hoy no cuenta', () => {
+  it('el pax de un grupo se cuenta una sola vez, y quien se va hoy no cuenta', () => {
     const t = montar()
     t.llamar('POST', '/api/reservas', { habitaciones: ['4', '5'], nombre: 'Grupo Prueba', entrada: HOY, salida: '2027-01-12', monto: 10, desayuno: true, pax: 7 })
     const id = con(t, '6', { salida: '2027-01-11', pax: 3 })
@@ -206,6 +206,15 @@ describe('la cuenta en la API simulada', () => {
     const m = t.llamar<Medialunas>('GET', '/api/medialunas')
     expect(m.cuentan.map((c) => [c.habitaciones, c.personas])).toEqual([[['4', '5'], 7]])
     expect(m.no_cuentan.map((n) => n.motivo)).toEqual(['se_va_hoy'])
+  })
+
+  it('cada habitación de un grupo suma las suyas, y corregir una no toca la otra', () => {
+    const t = montar()
+    const { id } = t.llamar<{ id: number }>('POST', '/api/reservas', { habitaciones: ['4', '5'], nombre: 'Grupo Prueba', entrada: HOY, salida: '2027-01-12', monto: 10, desayuno: true, desayuno_personas: 4 })
+    const cuentan = () => t.llamar<Medialunas>('GET', '/api/medialunas').cuentan.map((c) => [c.habitaciones, c.personas, c.medialunas])
+    expect(cuentan()).toEqual([[['4', '5'], 8, 16]])
+    t.llamar('PATCH', `/api/reservas/${id}`, { desayuno_personas: 1 })
+    expect(cuentan()).toEqual([[['4', '5'], 5, 10]])
   })
 
   it.each([[2, ''], [12, '1 docena'], [14, '1 docena y 2'], [104, '8 docenas y 8'], [108, '9 docenas']])('%i medialunas: «%s»', (n, texto) => expect(enDocenas(n)).toBe(texto))

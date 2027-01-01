@@ -466,7 +466,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               )}
             </Campo>
             {d.desayuno === 'si' && (
-              <Campo etiqueta="Desayuno para cuántos">
+              <Campo etiqueta={d.otras.length > 0 ? 'Desayuno para cuántos (por habitación)' : 'Desayuno para cuántos'}>
                 {(id) => <input id={id} name="desayuno_personas" inputMode="numeric" autoComplete="off" maxLength={2} value={d.desayuno_personas} onChange={(e) => poner({ desayuno_personas: e.target.value })} />}
               </Campo>
             )}

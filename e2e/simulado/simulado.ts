@@ -381,15 +381,6 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       anotar(x.id, 'reserva', previo, x)
     }
     if (r.desayuno === false) r.desayuno_personas = null
-    // Como el Pax: corregido en una habitación, vale para las del grupo con desayuno.
-    if (r.desayuno_personas !== null && r.desayuno_personas !== antes.desayuno_personas) {
-      for (const x of grupo) {
-        if (x === r || x.desayuno === false || x.desayuno_personas === r.desayuno_personas) continue
-        const previo = { ...x }
-        x.desayuno_personas = r.desayuno_personas
-        anotar(x.id, 'reserva', previo, x)
-      }
-    }
     if (JSON.stringify(antes) !== JSON.stringify(r)) anotar(r.id, 'reserva', antes, r)
   }
   function pasar(r: R, estado: Estado) {

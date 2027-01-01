@@ -49,12 +49,15 @@ export function crearOperacion(d: Dependencias) {
       if (f.estado === 'alojado' && f.salida <= hoy) noCuentan.push({ ...base, motivo: 'se_va_hoy' })
       else if (f.desayuno !== true) noCuentan.push({ ...base, motivo: f.desayuno === false ? 'sin_desayuno' : 'desayuno_sin_cargar' })
       else {
-        const clave_ = f.grupo === null ? `r${f.reserva_id}` : `g${f.grupo}`
+        // Sin número ni pax, esa habitación falta aunque las otras del grupo lo tengan.
+        const sinDato = (x: typeof f) => x.desayuno_personas === null && x.pax === null
+        const clave_ = `${f.grupo === null ? `r${f.reserva_id}` : `g${f.grupo}`} ${sinDato(f)}`
         if (grupos.has(clave_)) continue
         grupos.add(clave_)
-        const juntas = filas.filter((x) => x.desayuno === true && !(x.estado === 'alojado' && x.salida <= hoy) && (f.grupo === null ? x.reserva_id === f.reserva_id : x.grupo === f.grupo))
-        const mayor = (k: 'pax' | 'desayuno_personas') => Math.max(0, ...juntas.map((x) => x[k] ?? 0))
-        const personas = mayor('desayuno_personas') || mayor('pax')
+        const juntas = filas.filter((x) => x.desayuno === true && sinDato(x) === sinDato(f) && !(x.estado === 'alojado' && x.salida <= hoy) && (f.grupo === null ? x.reserva_id === f.reserva_id : x.grupo === f.grupo))
+        // Cada habitación suma las suyas; a las que no tienen número las cubre el pax, que es de todo el grupo.
+        const suma = juntas.reduce((s, x) => s + (x.desayuno_personas ?? 0), 0)
+        const personas = juntas.every((x) => x.desayuno_personas !== null) ? suma : Math.max(suma, ...juntas.map((x) => x.pax ?? 0))
         const fila = { ...base, habitaciones: juntas.map((x) => x.habitacion), estado: f.estado, entra_hoy: f.entra_hoy }
         if (personas) cuentan.push({ ...fila, personas, medialunas: personas * 2 })
         else faltan.push({ ...fila, capacidad: juntas.some((x) => x.capacidad === null) ? null : juntas.reduce((s, x) => s + (x.capacidad ?? 0), 0) })
