@@ -12,7 +12,7 @@ export const PastillaReclamo = ({ r }: { r: Reclamo }) =>
 export const AvisoTablero = ({ r }: { r: Reclamo }) => (
   <a className="row" href={rutaReclamos(r.habitacion)}>
     <Circulo habitacion={r.habitacion} tono="dirty" />
-    <span className="g"><b>Reclamo</b><small className="corte">{r.texto}</small></span>
+    <span className="g"><b>Reclamo</b><small className="reclamo-texto">{r.texto}</small></span>
     <span className="amt"><PastillaReclamo r={r} /></span>
   </a>
 )

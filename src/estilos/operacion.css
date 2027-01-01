@@ -53,7 +53,7 @@ td.quien-fue { white-space: normal; overflow-wrap: anywhere; }
 .reclamo.resuelto .g b { color: var(--muted); }
 .reclamo .acc { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .reclamo .acc .btn { min-width: 118px; }
-.corte { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.reclamo-texto { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .marca-reclamo { align-self: flex-start; text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
 .aviso-reclamos ul { margin: 6px 0 0; padding-left: 18px; white-space: pre-line; }
 
