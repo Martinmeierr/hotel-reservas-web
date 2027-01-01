@@ -64,14 +64,17 @@ nav a .cuenta { display: inline-grid; place-items: center; min-width: 22px; heig
   .mini nav a .cuenta { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 19px; height: 19px; font-size: 11px; }
 }
 
-/* El recordatorio va debajo de los diálogos: aparece al cerrarlos. */
-.cartel { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 30; width: min(400px, calc(100% - 32px)); display: flex; gap: 14px; padding: 18px 20px; border-radius: 18px; background: var(--pop); color: var(--ink); border: 2px solid var(--dep); box-shadow: 0 12px 40px var(--sombra); }
-.cartel > svg { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--dep); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cartel > div { flex: 1; min-width: 0; }
-.cartel small { display: block; font-size: 12.5px; color: var(--muted); }
-.cartel b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.35; }
-.cartel p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
-.cartel .botones { margin-top: 12px; }
-.cartel .btn, .cartel .cta { min-height: 44px; }
-html:has(.mdl.minimizada) .cartel { bottom: 88px; }
-@media (max-width: 560px) { .cartel { left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); width: auto; } }
+/* El recordatorio ocupa toda la pantalla. Naranja con tinta oscura en los dos temas. */
+.cartel { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; background: #ff9d2e; color: #1c1206; outline: 0; }
+.cartel[open] { display: grid; }
+.cartel > div { margin: auto; max-width: 900px; min-width: 0; text-align: center; }
+.cartel svg { width: clamp(72px, 14vmin, 130px); height: clamp(72px, 14vmin, 130px); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cartel h2 { font-size: clamp(30px, 6vmin, 60px); line-height: 1.15; overflow-wrap: anywhere; }
+.cartel p { margin: 16px 0 0; font-size: clamp(16px, 2.4vmin, 22px); line-height: 1.45; }
+.cartel .cartel-hora { margin: 8px 0 10px; font-weight: 600; }
+.cartel .botones { justify-content: center; gap: 12px; margin-top: 32px; }
+.cartel .btn, .cartel .cta { min-height: 56px; padding: 12px 30px; font-size: 17px; }
+.cartel .cta { background: #1c1206; color: #fff; }
+.cartel .btn { background: #fff; color: #1c1206; }
+.cartel :focus-visible { outline: 3px solid #1c1206; outline-offset: 3px; }
+@media (max-width: 560px) { .cartel .botones > * { flex: 1 1 100%; } }

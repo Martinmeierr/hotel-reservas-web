@@ -231,8 +231,8 @@ function useEscape(completa: boolean, salir: () => void) {
   useEffect(() => {
     if (!completa) return
     const sirve = (e: KeyboardEvent) => e.key === 'Escape' && !e.repeat && !e.defaultPrevented && !e.isComposing
-      // Las centradas (y la pregunta de descartar) se cierran solas con esta tecla.
-      && !document.querySelector('dialog.centrada[open]')
+      // Las centradas (y la pregunta de descartar) y el cartel de medialunas se cierran solos con esta tecla.
+      && !document.querySelector('dialog.centrada[open], dialog.cartel[open]')
     // Minimizada no se toca, ni con el foco en su barra: hay que ganarle de mano.
     const antes = (e: KeyboardEvent) => {
       if (!sirve(e) || !ventanas.actual?.minimizada()) return

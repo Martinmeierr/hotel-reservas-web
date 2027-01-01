@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cerrar, turnoDe } from '../src/lib/recordatorio.ts'
 import { montar } from './ayuda.tsx'
@@ -20,8 +20,18 @@ describe('el cartel de medialunas', () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
-  const cartel = () => screen.queryByRole('alert', { name: 'Recordatorio de medialunas' })
-  const dentro = async () => within(await screen.findByRole('alert', { name: 'Recordatorio de medialunas' }))
+  /** Por su clase: el pedido también es un diálogo de medialunas. */
+  const cartel = () => document.querySelector<HTMLElement>('dialog.cartel')
+  const dentro = async () => {
+    await waitFor(() => expect(cartel()).not.toBeNull())
+    return within(cartel()!)
+  }
+  /** Los botones valen pasado un instante. */
+  const tocar = async (t: ReturnType<typeof montar>, nombre: string) => {
+    const b = (await dentro()).getByRole('button', { name: nombre })
+    await waitFor(() => expect(b).toHaveAttribute('aria-disabled', 'false'))
+    await t.usuario.click(b)
+  }
   const preparar = (hora: string, ruta = '#/cobros') => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: enElHotel(hora) })
     const t = montar({ ruta, recordatorio: true })
@@ -42,7 +52,7 @@ describe('el cartel de medialunas', () => {
       await pasarA(`${hora}:00:00`, dia)
       const c = await dentro()
       expect(c.getByText(`Recordatorio de las ${hora}`)).toBeVisible()
-      await t.usuario.click(c.getByRole('button', { name: 'Entendido' }))
+      await tocar(t, 'Entendido')
       expect(cartel()).toBeNull()
       await pasarA(`${hora}:40:00`, dia)
       expect(cartel(), 'cerrado, no vuelve hasta el siguiente').toBeNull()
@@ -55,7 +65,7 @@ describe('el cartel de medialunas', () => {
     expect((await dentro()).getByText('Recordatorio de las 13')).toBeVisible()
     await pasarA('16:00:00')
     expect((await dentro()).getByText('Recordatorio de las 16')).toBeVisible()
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(document.querySelectorAll('.cartel')).toHaveLength(1)
     await pasarA('00:00:10', '2027-01-11')
     expect(cartel()).toBeNull()
   })
@@ -65,7 +75,7 @@ describe('el cartel de medialunas', () => {
     t.abrir()
     const c = await dentro()
     expect(await c.findByText('Comprar 3 docenas de medialunas para mañana')).toBeVisible()
-    await t.usuario.click(c.getByRole('button', { name: 'Ver el pedido' }))
+    await tocar(t, 'Ver el pedido')
     expect(await screen.findByRole('dialog', { name: /^Medialunas para mañana/ })).toBeVisible()
     expect(cartel()).toBeNull()
   })
@@ -77,7 +87,7 @@ describe('el cartel de medialunas', () => {
     expect((await dentro()).getByText('Hacer el pedido de medialunas')).toBeVisible()
   })
 
-  it('con una reserva a medio cargar no la toca, y el cartel queda', async () => {
+  it('con una reserva a medio cargar la tapa, lo dice, y al cerrarlo todo sigue como estaba', async () => {
     const t = preparar('12:59:50')
     t.abrir()
     await t.usuario.click(await screen.findByRole('button', { name: /Nueva reserva/i }))
@@ -85,8 +95,31 @@ describe('el cartel de medialunas', () => {
     await t.usuario.type(nombre, 'Marta')
     await pasarA('13:00:00')
     const c = await dentro()
-    await t.usuario.click(c.getByRole('button', { name: 'Ver el pedido', hidden: true }))
+    expect(c.getByText(/Lo que estabas cargando sigue abierto/)).toBeVisible()
+    expect(c.queryByRole('button', { name: 'Ver el pedido' })).toBeNull()
+    await tocar(t, 'Entendido')
+    expect(cartel()).toBeNull()
+    expect(nombre).toBeInTheDocument()
     expect(nombre).toHaveValue('Marta')
+  })
+
+  it('Escape sobre el cartel no saca a la planilla de la pantalla completa', async () => {
+    const t = preparar('13:05:00', '#/planilla')
+    t.abrir()
+    await tocar(t, 'Entendido')
+    await t.usuario.click(await screen.findByRole('button', { name: 'Pantalla completa' }))
+    expect(document.querySelector('.hoja.completa')).not.toBeNull()
+    await pasarA('16:00:00')
+    await dentro()
+    await t.usuario.keyboard('{Escape}')
+    expect(document.querySelector('.hoja.completa')).not.toBeNull()
+  })
+
+  it('un toque que venía de antes no lo cierra', async () => {
+    const t = preparar('13:05:00')
+    t.abrir()
+    const c = await dentro()
+    fireEvent.click(c.getByRole('button', { name: 'Entendido' }))
     expect(cartel()).not.toBeNull()
   })
 
@@ -100,7 +133,7 @@ describe('el cartel de medialunas', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('sin almacenamiento') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('sin almacenamiento') })
     await pasarA('16:00:00')
-    await t.usuario.click((await dentro()).getByRole('button', { name: 'Entendido' }))
+    await tocar(t, 'Entendido')
     await pasarA('16:10:00')
     await waitFor(() => expect(cartel()).toBeNull())
   })

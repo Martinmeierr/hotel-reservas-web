@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useMedialunas } from '../api/operacion.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { cuenta, faltantes, titular } from '../lib/medialunas.ts'
@@ -14,7 +14,7 @@ const pendiente = () => {
   return t && !cerrado(t) ? t : null
 }
 
-/** El cartel de las 13, las 16 y las 18. Queda hasta que alguien lo cierre o llegue el siguiente, y no interrumpe lo que se esté cargando. */
+/** El cartel de las 13, las 16 y las 18. Queda hasta que alguien lo cierre o llegue el siguiente. */
 export function RecordatorioMedialunas({ fecha }: { fecha: string }) {
   const [turno, setTurno] = useState(pendiente)
   useEffect(() => {
@@ -34,28 +34,60 @@ export function RecordatorioMedialunas({ fecha }: { fecha: string }) {
   return <Cartel key={turno.clave} turno={turno} fecha={fecha} alCerrar={() => { cerrar(turno); setTurno(null) }} />
 }
 
+/** Un toque o una tecla que venían de antes no lo cierran: recién vale pasado este rato. */
+const PAUSA = 600
+
+/** Tapa toda la pantalla, también un formulario abierto, que queda abajo como estaba. */
 function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCerrar: () => void }) {
   const { abrir } = useDialogos()
   const { data: m } = useMedialunas()
-  function ver() {
-    // Si hay algo a medio cargar, el pedido no se abre: el cartel tiene que quedar.
-    const ocupada = ventanas.actual?.retiene()
-    abrir({ tipo: 'medialunas' })
-    if (!ocupada) alCerrar()
-  }
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  /** Con algo a medio cargar no se puede abrir otra ventana: se dice que sigue ahí, y al cerrar se vuelve a eso. */
+  const [cargando] = useState(() => ventanas.actual?.retiene() ?? false)
+  const [listo, setListo] = useState(false)
+  useLayoutEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+    // El foco va al cartel y no a un botón: la barra espaciadora de quien estaba escribiendo lo cerraría.
+    d?.focus()
+    // Al cerrarlo así, el navegador devuelve el foco a donde estaba.
+    return () => d?.close()
+  }, [])
+  useEffect(() => {
+    const reloj = setTimeout(() => setListo(true), PAUSA)
+    return () => clearTimeout(reloj)
+  }, [])
   return (
-    <section className="cartel no-imprimir" role="alert" aria-label="Recordatorio de medialunas">
-      <Icono de="medialuna" />
+    <dialog
+      ref={ref} tabIndex={-1} className="cartel no-imprimir" aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (listo) alCerrar()
+      }}
+      onClose={(e) => {
+        // Chrome puede cerrarlo sin pasar por «cancel» al repetir Escape.
+        if (e.currentTarget.isConnected && !e.currentTarget.open) alCerrar()
+      }}
+    >
       <div>
-        <small>Recordatorio de las {turno.hora}</small>
+        <Icono de="medialuna" />
+        <p className="cartel-hora">Recordatorio de las {turno.hora}</p>
         {/* Sin la cuenta (todavía no llegó, o no hay conexión) el recordatorio vale igual. */}
-        <b>{m ? titular(m, fecha) : 'Hacer el pedido de medialunas'}</b>
+        <h2 id={id}>{m ? titular(m, fecha) : 'Hacer el pedido de medialunas'}</h2>
         {m && <p>{[cuenta(m), faltantes(m)].filter(Boolean).join(' ')}</p>}
+        {cargando && <p>Lo que estabas cargando sigue abierto, como lo dejaste.</p>}
         <div className="botones">
-          <button type="button" className="cta" onClick={ver}>Ver el pedido</button>
-          <button type="button" className="btn" onClick={alCerrar}>Entendido</button>
+          {!cargando && (
+            <button type="button" className="cta" aria-disabled={!listo} onClick={() => {
+              if (!listo) return
+              alCerrar()
+              abrir({ tipo: 'medialunas' })
+            }}>Ver el pedido</button>
+          )}
+          <button type="button" className="btn" aria-disabled={!listo} onClick={() => listo && alCerrar()}>Entendido</button>
         </div>
       </div>
-    </section>
+    </dialog>
   )
 }
