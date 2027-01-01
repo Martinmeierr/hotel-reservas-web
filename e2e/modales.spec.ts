@@ -134,7 +134,7 @@ for (const { ancho, alto, columnas: esperadas } of PANTALLAS) {
       if ((await como.count()) && ancho > CHICO) expect((await caja(como)).y).toBeCloseTo(otra.y, 0)
       await filasAlineadas(page)
       await entra(page, 'Nueva reserva, dos habitaciones', [guardar(page)])
-      await dialogo(page).getByLabel('Desayuno para cuántos (por habitación)').scrollIntoViewIfNeeded()
+      await dialogo(page).getByLabel('Desayunos por hab.').scrollIntoViewIfNeeded()
       await muestra(page, `alta-dos-${pantalla}`)
 
       // Lo opcional, abierto: el cuerpo crece y se desplaza; los botones quedan.

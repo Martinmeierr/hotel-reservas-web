@@ -101,7 +101,7 @@ async function cargarTodo(page: Page, tipo: string, habitaciones: [string, strin
   await elegir(campo(page, 'Medio de la seña'), 'Transferencia')
   await elegir(campo(page, 'Por dónde llegó'), 'WhatsApp')
   await elegir(campo(page, 'Desayuno'), 'Sí')
-  await campo(page, 'Desayuno para cuántos').fill('2')
+  await campo(page, 'Desayunos por hab.').fill('2')
   await elegir(campo(page, 'Estacionamiento'), 'Auto')
   await ventana(page).getByText('Datos para el comprobante').click()
   for (const [que, valor] of [['Documento', '12345678'], ['Fecha de nacimiento', '1978-03-14'], ['Patente', 'ab123cd'], ['Hora de entrada', '16:30'], ['Hora de salida', '09:00']] as const) await campo(page, que).fill(valor)

@@ -447,7 +447,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               {(id) => <input id={id} disabled={alojado || cerrada} autoComplete="off" maxLength={60} placeholder="Opcional" value={d.codigo_externo} onChange={(e) => poner({ codigo_externo: e.target.value })} />}
             </Campo>
           </GrupoCampos>
-          <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.</p>}>
+          <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.{d.desayuno === 'si' && ' Los desayunos, los de cada una.'}</p>}>
             <CampoPesos clase="is-2" etiqueta="Precio total de la estadía ($)" disabled={cerrada} valor={monto} alCambiar={(v) => { setError(null); setMonto(v); if (noches > 0) setNochesDelTotal(noches) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}
             {!r && (
@@ -466,7 +466,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               )}
             </Campo>
             {d.desayuno === 'si' && (
-              <Campo etiqueta={d.otras.length > 0 ? 'Desayuno para cuántos (por habitación)' : 'Desayuno para cuántos'}>
+              <Campo etiqueta={d.otras.length > 0 ? 'Desayunos por hab.' : 'Desayuno para cuántos'}>
                 {(id) => <input id={id} name="desayuno_personas" inputMode="numeric" autoComplete="off" maxLength={2} value={d.desayuno_personas} onChange={(e) => poner({ desayuno_personas: e.target.value })} />}
               </Campo>
             )}
