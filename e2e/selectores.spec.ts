@@ -271,10 +271,13 @@ test('@webkit sin lugar debajo, la lista abre hacia arriba y no se recorta', asy
   const antes = await caja(medio)
   await medio.click()
   await expect(lista(page)).toBeVisible()
-  const [c, l] = [await caja(medio), await cajaLista(page)]
-  expect(c).toEqual(antes)
-  // Con un píxel de gracia: según dónde caiga el campo, el navegador redondea.
-  expect(Math.abs(c.y - (l.y + l.height) - 6)).toBeLessThanOrEqual(1)
+  // La lista se ve un instante antes de quedar en su lugar: se mide ya acomodada.
+  await expect(async () => {
+    const [c, l] = [await caja(medio), await cajaLista(page)]
+    expect(c).toEqual(antes)
+    // Con un píxel de gracia: según dónde caiga el campo, el navegador redondea.
+    expect(Math.abs(c.y - (l.y + l.height) - 6)).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 2_000 })
   await sinRecorte(page)
 })
 
