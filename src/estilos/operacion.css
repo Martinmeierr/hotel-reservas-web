@@ -22,6 +22,9 @@ td.ml-hab { white-space: normal; }
 tfoot th, tfoot td { font-size: 13.5px; font-weight: 600; color: var(--ink); border-top: 1.5px solid var(--line); border-bottom: 0; padding: 11px 10px; }
 .ml-total { flex: 1 1 100%; min-width: 0; max-height: 30dvh; overflow-y: auto; }
 .ml-total b { font-size: 18px; font-weight: 600; display: block; line-height: 1.35; }
+.ml-pedido, .franja p.ml-pedido { font-weight: 600; color: color-mix(in srgb, var(--ok) 70%, var(--ink)); }
+.ml-marca { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+.ml-marca > p { flex: 1 1 100%; margin: 0; }
 .ml-total p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 
 /* Desplegada la pregunta, las demás tarjetas de la fila conservan su alto. */
@@ -72,6 +75,7 @@ nav a .cuenta { display: inline-grid; place-items: center; min-width: 22px; heig
 .cartel b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.35; }
 .cartel p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
 .cartel .botones { margin-top: 12px; }
+.cartel-error b { display: inline; font-size: inherit; color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
 .cartel .btn, .cartel .cta { min-height: 44px; }
 html:has(.mdl.minimizada) .cartel { bottom: 88px; }
 @media (max-width: 560px) { .cartel { left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); width: auto; } }

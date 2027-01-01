@@ -32,6 +32,8 @@ export function crearOperacion(d: Dependencias) {
   const mucamas: Mucama[] = []
   const reclamos: Reclamo[] = []
   let limpiezas: (Limpiada & { mucama_id: number | null })[] = []
+  /** Por día de desayuno. */
+  const pedidos = new Map<string, string>()
   let serie = 1
   const clave = (s: string) => s.normalize('NFD').replace(/[\p{M}\s]/gu, '').toLowerCase()
 
@@ -64,6 +66,7 @@ export function crearOperacion(d: Dependencias) {
     const conocidas = personas + faltan.reduce((s, f) => s + (f.capacidad ?? 0), 0)
     return {
       fecha: sumarDias(hoy, 1), personas, medialunas: total, docenas, sobran: docenas * 12 - total,
+      pedido_el: pedidos.get(sumarDias(hoy, 1)) ?? null,
       habitaciones_sin_personas: faltan.reduce((s, f) => s + f.habitaciones.length, 0),
       estimado: faltan.length ? { personas: conocidas, docenas: Math.ceil((conocidas * 2) / 12), sin_capacidad: faltan.filter((f) => f.capacidad === null).reduce((s, f) => s + f.habitaciones.length, 0) } : null,
       faltan, cuentan, no_cuentan: noCuentan,
@@ -140,6 +143,14 @@ export function crearOperacion(d: Dependencias) {
       const ruta = `${metodo} ${p[0]}${p.length > 1 ? '/x' : ''}${p[2] ? `/${p[2]}` : ''}`
       const id = Number(p[1])
       if (ruta === 'GET medialunas') return ok(medialunas())
+      if (ruta === 'PUT medialunas/x' && p[1] === 'pedido') {
+        const { fecha, pedido } = c
+        if (typeof fecha !== 'string' || !esFecha(fecha) || typeof pedido !== 'boolean') return d.no(422, 'cuerpo_invalido', 'Revisá los datos.')
+        if (fecha !== medialunas().fecha) return d.no(409, 'pedido_de_otro_dia', 'El día cambió: revisá el pedido y marcalo de nuevo.')
+        if (!pedido) pedidos.delete(fecha)
+        else if (!pedidos.has(fecha)) pedidos.set(fecha, d.momento().toISOString())
+        return ok(medialunas())
+      }
       if (ruta === 'GET mucamas') return ok({ mucamas: porNombre() })
       if (ruta === 'POST mucamas') {
         const m = { id: serie++, nombre: nombreMucama(c.nombre), activa: true }

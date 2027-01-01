@@ -12,6 +12,8 @@ export interface Medialunas {
   docenas: number
   sobran: number
   habitaciones_sin_personas: number
+  /** Cuándo se marcó como pedido, en cualquier dispositivo. null: todavía no. */
+  pedido_el: string | null
   /** null: no falta nada por contar. */
   estimado: { personas: number; docenas: number; sin_capacidad: number } | null
   faltan: (Durmiendo & { capacidad: number | null })[]

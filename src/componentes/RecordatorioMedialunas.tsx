@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useMedialunas } from '../api/operacion.ts'
+import { mensajeDe } from '../api/cliente.ts'
+import { useMedialunas, usePedidoMedialunas } from '../api/operacion.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { cuenta, faltantes, titular } from '../lib/medialunas.ts'
 import { cerrado, cerrar, turnoDe, type Turno } from '../lib/recordatorio.ts'
+import { avisar } from './avisos.ts'
 import { Icono } from './Iconos.tsx'
 import { ventanas } from './ventana.ts'
 
@@ -36,7 +38,12 @@ export function RecordatorioMedialunas({ fecha }: { fecha: string }) {
 
 function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCerrar: () => void }) {
   const { abrir } = useDialogos()
-  const { data: m } = useMedialunas()
+  const consulta = useMedialunas()
+  const pedido = usePedidoMedialunas()
+  const m = consulta.data
+  // Hasta saber si ya se pidió (acá o en otro dispositivo) no se muestra: recordarlo de más haría pedir dos veces.
+  // Si falló el primer intento, se recuerda igual.
+  if ((consulta.isPending && !consulta.failureCount) || m?.pedido_el) return null
   function ver() {
     // Si hay algo a medio cargar, el pedido no se abre: el cartel tiene que quedar.
     const ocupada = ventanas.actual?.retiene()
@@ -48,11 +55,15 @@ function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCer
       <Icono de="medialuna" />
       <div>
         <small>Recordatorio de las {turno.hora}</small>
-        {/* Sin la cuenta (todavía no llegó, o no hay conexión) el recordatorio vale igual. */}
+        {/* Sin la cuenta (no hay conexión) el recordatorio vale igual. */}
         <b>{m ? titular(m, fecha) : 'Hacer el pedido de medialunas'}</b>
         {m && <p>{[cuenta(m), faltantes(m)].filter(Boolean).join(' ')}</p>}
+        {pedido.isError && <p className="cartel-error"><b>No se guardó.</b> {mensajeDe(pedido.error)}</p>}
         <div className="botones">
-          <button type="button" className="cta" onClick={ver}>Ver el pedido</button>
+          {m && (
+            <button type="button" className="cta" disabled={pedido.isPending} onClick={() => pedido.mutate({ fecha: m.fecha, pedido: true }, { onSuccess: () => avisar('Anotado: las medialunas ya están pedidas') })}>Ya pedido</button>
+          )}
+          <button type="button" className="btn" onClick={ver}>Ver el pedido</button>
           <button type="button" className="btn" onClick={alCerrar}>Entendido</button>
         </div>
       </div>

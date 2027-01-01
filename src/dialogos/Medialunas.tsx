@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, type ReactNode } from 'react'
-import { useMedialunas } from '../api/operacion.ts'
+import { mensajeDe } from '../api/cliente.ts'
+import { useMedialunas, usePedidoMedialunas } from '../api/operacion.ts'
 import type { Medialunas as Datos_ } from '../api/tiposOperacion.ts'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { Circulo, Datos, Pastilla } from '../componentes/Partes.tsx'
 import { diaDesayuno, enDocenas, estimacion, faltantes, paraCuando, titular } from '../lib/medialunas.ts'
+import { hora } from '../lib/momentos.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { useDialogos } from './contexto.ts'
 
@@ -101,6 +103,20 @@ function Total({ m, fecha }: { m: Datos_; fecha: string }) {
   )
 }
 
+function Pedido({ m }: { m: Datos_ }) {
+  const pedido = usePedidoMedialunas()
+  const marcar = (si: boolean) => pedido.mutate({ fecha: m.fecha, pedido: si })
+  return (
+    <div className="ml-marca">
+      {pedido.isError && <p className="mdl-sum bad" role="alert"><b>No se guardó.</b> {mensajeDe(pedido.error)}</p>}
+      <div role="status">{m.pedido_el && <b className="ml-pedido">Ya pedido, a las {hora(m.pedido_el)}</b>}</div>
+      {m.pedido_el
+        ? <button type="button" className="btn" disabled={pedido.isPending} onClick={() => marcar(false)}>Deshacer</button>
+        : <button type="button" className="cta" disabled={pedido.isPending} onClick={() => marcar(true)}>Ya pedido</button>}
+    </div>
+  )
+}
+
 export function Medialunas({ fecha, alCerrar }: { fecha: string; alCerrar: () => void }) {
   const consulta = useMedialunas()
   const cliente = useQueryClient()
@@ -113,7 +129,7 @@ export function Medialunas({ fecha, alCerrar }: { fecha: string; alCerrar: () =>
   return (
     <Dialogo tipo="medialunas" titulo={titulo} alCerrar={alCerrar} resumen={m ? titular(m, fecha) : ''}>
       <div className="mdl-b"><Datos de={consulta}>{(d) => <Contenido m={d} />}</Datos></div>
-      {m && <div className="mdl-f"><Total m={m} fecha={fecha} /></div>}
+      {m && <div className="mdl-f"><Total m={m} fecha={fecha} /><Pedido m={m} /></div>}
     </Dialogo>
   )
 }

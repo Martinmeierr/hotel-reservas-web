@@ -10,6 +10,9 @@ export const useMedialunas = () =>
   useQuery({ queryKey: ['medialunas'], queryFn: ({ signal }) => pedir<Medialunas>('GET', '/api/medialunas', { signal }), refetchInterval: MEDIO_MINUTO,
     // No se guarda: al volver de completar una reserva, la lista anterior no tiene que asomar.
     gcTime: 0 })
+/** `fecha`: la del pedido que se está viendo. Si ya es otro día, la API lo rechaza. */
+export const usePedidoMedialunas = () =>
+  useCambio((d: { fecha: string; pedido: boolean }) => pedir<Medialunas>('PUT', '/api/medialunas/pedido', { cuerpo: d }), (c, r) => c.setQueryData(['medialunas'], r))
 
 export const useMucamas = () =>
   useQuery({ queryKey: ['mucamas'], queryFn: ({ signal }) => pedir<{ mucamas: Mucama[] }>('GET', '/api/mucamas', { signal }), refetchInterval: MEDIO_MINUTO })

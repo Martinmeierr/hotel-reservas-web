@@ -20,8 +20,8 @@ describe('el cartel de medialunas', () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
-  const cartel = () => screen.queryByRole('alert', { name: 'Recordatorio de medialunas' })
-  const dentro = async () => within(await screen.findByRole('alert', { name: 'Recordatorio de medialunas' }))
+  const cartel = () => screen.queryByRole('alert', { name: 'Recordatorio de medialunas', hidden: true })
+  const dentro = async () => within(await screen.findByRole('alert', { name: 'Recordatorio de medialunas', hidden: true }))
   const preparar = (hora: string, ruta = '#/cobros') => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: enElHotel(hora) })
     const t = montar({ ruta, recordatorio: true })
@@ -88,6 +88,57 @@ describe('el cartel de medialunas', () => {
     await t.usuario.click(c.getByRole('button', { name: 'Ver el pedido', hidden: true }))
     expect(nombre).toHaveValue('Marta')
     expect(cartel()).not.toBeNull()
+  })
+
+  it('«Ya pedido» lo anota para todo el hotel, y ese día no vuelve a salir; al otro día sí', async () => {
+    const t = preparar('18:05:00', '#/tablero')
+    t.reloj.momento = '2027-01-10T18:05:00'
+    t.abrir()
+    const c = await dentro()
+    await t.usuario.click(await c.findByRole('button', { name: 'Ya pedido' }))
+    await waitFor(() => expect(cartel()).toBeNull())
+    expect(t.pedidos.find((p) => p.metodo === 'PUT')).toMatchObject({ ruta: '/api/medialunas/pedido', cuerpo: { fecha: '2027-01-11', pedido: true } })
+    expect(await screen.findByText('Ya pedido, a las 18:05')).toBeVisible()
+    for (const h of ['19', '20']) {
+      await pasarA(`${h}:00:00`)
+      expect(cartel(), h).toBeNull()
+    }
+    t.reloj.momento = '2027-01-11T18:00:00'
+    await pasarA('18:00:00', '2027-01-11')
+    await dentro()
+  })
+
+  it('pedido desde otro dispositivo, no aparece ni un instante', async () => {
+    const t = preparar('18:05:00')
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    t.abrir()
+    await waitFor(() => expect(t.pedidos.some((p) => p.ruta === '/api/medialunas')).toBe(true))
+    await pasarA('18:06:00')
+    expect(cartel()).toBeNull()
+  })
+
+  it('si no se pudo anotar lo dice, y el cartel queda', async () => {
+    const t = preparar('18:05:00')
+    t.control.interceptar = (metodo) => (metodo === 'PUT' ? { estado: 409, cuerpo: { error: 'pedido_de_otro_dia', mensaje: 'El día cambió: revisá el pedido y marcalo de nuevo.' } } : undefined)
+    t.abrir()
+    const c = await dentro()
+    await t.usuario.click(await c.findByRole('button', { name: 'Ya pedido' }))
+    expect(await c.findByText(/El día cambió/)).toBeVisible()
+    expect(cartel()).not.toBeNull()
+  })
+
+  it('en el detalle se marca y se deshace, y al deshacer vuelve a recordar', async () => {
+    const t = preparar('18:05:00')
+    t.reloj.momento = '2027-01-10T18:05:00'
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    t.abrir()
+    location.hash = '#/tablero'
+    await t.usuario.click(await screen.findByRole('button', { name: 'Ver detalle' }))
+    const d = within(await screen.findByRole('dialog'))
+    expect(await d.findByText('Ya pedido, a las 18:05')).toBeVisible()
+    await t.usuario.click(d.getByRole('button', { name: 'Deshacer' }))
+    expect(await d.findByRole('button', { name: 'Ya pedido' })).toBeVisible()
+    await waitFor(() => expect(cartel()).not.toBeNull())
   })
 
   it('cerrado en otra pestaña, se va de ésta; y sin almacenamiento tampoco se repite', async () => {
