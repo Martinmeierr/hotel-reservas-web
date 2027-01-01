@@ -39,7 +39,7 @@ function Contenido({ m }: { m: Datos_ }) {
                   <b>{f.nombre}</b>
                   <small>{[deGrupo(f.habitaciones), f.estado === 'alojado' ? 'Alojado' : f.entra_hoy ? 'Reservada · entra hoy' : 'Reservada'].filter(Boolean).join(' · ')}</small>
                 </span>
-                <button type="button" className="btn sm" onClick={() => abrir({ tipo: 'detalle', id: f.reserva_id })} aria-label={`Abrir la reserva de ${f.nombre}`}>Abrir</button>
+                <button type="button" className="btn sm" onClick={() => abrir({ tipo: 'detalle', id: f.reserva_id }, { tipo: 'medialunas' })} aria-label={`Abrir la reserva de ${f.nombre}`}>Abrir</button>
               </li>
             ))}
           </ul>

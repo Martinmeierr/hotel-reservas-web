@@ -129,23 +129,61 @@ describe('detalle de medialunas', () => {
     expect(dialogo().getByText('8 docenas y 8. Comprando 9 sobran 4.')).toBeVisible()
   })
 
-  it('cargar las personas desde «Abrir» actualiza la cuenta', async () => {
+  async function cargarPersonas(t: T, nombre: string, pax: string) {
+    await t.usuario.click(await dialogo().findByRole('button', { name: `Abrir la reserva de ${nombre}` }))
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Editar' }))
+    await t.usuario.type(await dialogo().findByLabelText('Pax'), pax)
+    await t.usuario.click(dialogo().getByRole('button', { name: /^Guardar/ }))
+    await dialogo().findByRole('button', { name: 'Editar' })
+  }
+
+  it('«Abrir», cargar las personas, guardar y cerrar vuelve a la lista, sin esa reserva y con el número nuevo', async () => {
     const t = montar()
     con(t, '4', { pax: 4 })
-    const id = con(t, '5')
+    con(t, '5')
+    con(t, '6')
+    t.abrir()
+    await abrirDetalle(t)
+    await cargarPersonas(t, 'Prueba 5', '9')
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+    expect(await dialogo().findByText('Comprar al menos 3 docenas')).toBeVisible()
+    expect(dialogo().queryByRole('button', { name: 'Abrir la reserva de Prueba 5' })).toBeNull()
+    // Y se sigue de corrido con la próxima.
+    await cargarPersonas(t, 'Prueba 6', '12')
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+    expect(await dialogo().findByText('Comprar 5 docenas')).toBeVisible()
+    expect(dialogo().queryByRole('button', { name: /^Abrir/ })).toBeNull()
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await franja()).toHaveTextContent('Comprar 5 docenas')
+  })
+
+  it('minimizado, cerrar el detalle no trae la lista de vuelta', async () => {
+    const t = montar()
+    con(t, '5')
     t.abrir()
     await abrirDetalle(t)
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Abrir la reserva de Prueba 5' }))
-    await t.usuario.click(await dialogo().findByRole('button', { name: 'Editar' }))
-    await t.usuario.type(await dialogo().findByLabelText('Pax'), '9')
-    await t.usuario.click(dialogo().getByRole('button', { name: /^Guardar/ }))
     await dialogo().findByRole('button', { name: 'Editar' })
-    expect(t.llamar<{ pax: number }>('GET', `/api/reservas/${id}`).pax).toBe(9)
-    await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
-    await waitFor(async () => expect(await franja()).toHaveTextContent('Comprar 3 docenas'))
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Minimizar' }))
+    const barra = screen.getByRole('button', { name: /^Restaurar/ }).parentElement as HTMLElement
+    await t.usuario.click(within(barra).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('un detalle abierto desde otro lado se cierra sin volver a ninguna lista', async () => {
+    const t = montar()
+    con(t, '5')
+    t.abrir()
     await abrirDetalle(t)
-    expect(await dialogo().findByText('Comprar 3 docenas')).toBeVisible()
-    expect(dialogo().queryByRole('button', { name: /^Abrir/ })).toBeNull()
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Abrir la reserva de Prueba 5' }))
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Cerrar' }))
+    await dialogo().findByText('Falta cargar la cantidad de personas')
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await t.usuario.click(within(screen.getByRole('region', { name: 'Entradas de hoy' })).getByRole('button', { name: /Prueba 5/ }))
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
 

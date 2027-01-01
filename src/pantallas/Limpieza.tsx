@@ -49,10 +49,12 @@ interface Extra {
   mucamas: Mucama[]
   /** Todavía no se sabe si hay mucamas cargadas. */
   esperando: boolean
+  /** No se pudo saber: se marca igual, y el aviso lo dice. */
+  sinLista: boolean
   reclamos: Reclamo[] | undefined
 }
 
-function Tarjeta({ t, mucamas, esperando, reclamos }: { t: Tarea } & Extra) {
+function Tarjeta({ t, mucamas, esperando, sinLista, reclamos }: { t: Tarea } & Extra) {
   const marcar = useMarcarLimpieza()
   const [eligiendo, setEligiendo] = useState(false)
   const panel = useId()
@@ -65,7 +67,7 @@ function Tarjeta({ t, mucamas, esperando, reclamos }: { t: Tarea } & Extra) {
     enviando.current = true
     if (mucama_id) recordarMucama(mucama_id)
     marcar.mutate({ habitacion: t.habitacion, lista, mucama_id }, {
-      onSuccess: () => avisar(lista ? `La ${t.habitacion} quedó lista` : `La ${t.habitacion} volvió a la lista`),
+      onSuccess: () => avisar(lista ? `La ${t.habitacion} quedó lista${sinLista ? ', sin registrar quién la limpió' : ''}` : `La ${t.habitacion} volvió a la lista`),
       onError: (e) => avisar(mensajeDe(e)),
       onSettled: () => { enviando.current = false },
     })
@@ -117,7 +119,7 @@ export function Limpieza() {
   const { abrir } = useDialogos()
   const mucamas = useMucamas()
   const reclamos = useTablero().data?.reclamos
-  const extra: Extra = { mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.isPending, reclamos }
+  const extra: Extra = { mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.isPending, sinLista: mucamas.data === undefined && mucamas.isError, reclamos }
   return (
     <>
       <Titulo titulo="Limpieza" botones={<><button type="button" className="btn" onClick={() => abrir({ tipo: 'mucamas' })}>Mucamas</button><button type="button" className="btn" onClick={() => abrir({ tipo: 'historialLimpieza' })}>Historial</button></>}>

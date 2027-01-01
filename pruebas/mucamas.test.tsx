@@ -30,7 +30,27 @@ describe('marcar lista', () => {
     expect(marcas(t).map((p) => p.cuerpo)).toEqual([undefined])
   })
 
-  it('si la lista de mucamas no se puede traer, se sigue pudiendo marcar', async () => {
+  it('mientras la lista de mucamas no llega, espera; cuando llega, pregunta', async () => {
+    const t = montar(RUTA)
+    mucama(t, 'Rosa Prueba')
+    sucia(t, '4')
+    let soltar = () => {}
+    const espera = new Promise<void>((r) => (soltar = r))
+    t.control.interceptar = (_, r) => (r === '/api/mucamas' ? espera.then(() => ({ estado: 200, cuerpo: t.llamar('GET', '/api/mucamas') })) : undefined)
+    t.abrir()
+    await screen.findByRole('article', { name: 'Habitación 4' })
+    const boton = tarjeta('4').getByRole('button', { name: 'Marcar lista' })
+    expect(boton).toBeDisabled()
+    await t.usuario.click(boton)
+    expect(marcas(t)).toHaveLength(0)
+    soltar()
+    await waitFor(() => expect(boton).toBeEnabled())
+    await t.usuario.click(boton)
+    expect(tarjeta('4').getByRole('group', { name: '¿Quién la limpió?' })).toBeVisible()
+    expect(marcas(t)).toHaveLength(0)
+  })
+
+  it('si la lista de mucamas no se puede traer, marca igual y avisa que no quedó quién', async () => {
     const t = montar(RUTA)
     sucia(t, '4')
     t.control.interceptar = (_, r) => (r === '/api/mucamas' ? { estado: 404, cuerpo: { error: 'no_existe', mensaje: 'x' } } : undefined)
@@ -38,7 +58,8 @@ describe('marcar lista', () => {
     await screen.findByRole('article', { name: 'Habitación 4' })
     await waitFor(() => expect(tarjeta('4').getByRole('button', { name: 'Marcar lista' })).toBeEnabled())
     await marcar(t, '4')
-    expect(await waitFor(() => tarjeta('4').getByRole('button', { name: 'Deshacer' }))).toBeVisible()
+    expect(await screen.findByText('La 4 quedó lista, sin registrar quién la limpió')).toBeInTheDocument()
+    expect(marcas(t).map((p) => p.cuerpo)).toEqual([undefined])
   })
 
   it('pregunta quién, marca con un toque y el doble toque no marca dos veces', async () => {

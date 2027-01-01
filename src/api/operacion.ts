@@ -7,7 +7,9 @@ import type { EstadoReclamos, HistorialLimpieza, ListaReclamos, Medialunas, Muca
 const MEDIO_MINUTO = 30_000
 
 export const useMedialunas = () =>
-  useQuery({ queryKey: ['medialunas'], queryFn: ({ signal }) => pedir<Medialunas>('GET', '/api/medialunas', { signal }), staleTime: 0, refetchInterval: MEDIO_MINUTO })
+  useQuery({ queryKey: ['medialunas'], queryFn: ({ signal }) => pedir<Medialunas>('GET', '/api/medialunas', { signal }), refetchInterval: MEDIO_MINUTO,
+    // No se guarda: al volver de completar una reserva, la lista anterior no tiene que asomar.
+    gcTime: 0 })
 
 export const useMucamas = () =>
   useQuery({ queryKey: ['mucamas'], queryFn: ({ signal }) => pedir<{ mucamas: Mucama[] }>('GET', '/api/mucamas', { signal }), refetchInterval: MEDIO_MINUTO })
