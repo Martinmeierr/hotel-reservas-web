@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { mensajeDe, noSePudo } from '../api/cliente.ts'
 import { useMedialunas, usePedidoMedialunas } from '../api/operacion.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
-import { cuenta, faltantes, titular } from '../lib/medialunas.ts'
+import { cuenta, faltantes, paraCuando, titular } from '../lib/medialunas.ts'
+import { botonDe, cerrada, faltanDocenas, oferta, panaderiaDe } from '../lib/panaderia.ts'
 import { cerrado, cerrar, turnoDe, type Turno } from '../lib/recordatorio.ts'
 import { avisar } from './avisos.ts'
 import { Icono } from './Iconos.tsx'
@@ -43,22 +44,27 @@ function Cartel({ turno, fecha, alCerrar }: { turno: Turno; fecha: string; alCer
   // Hasta saber si ya se pidió (acá o en otro dispositivo) no se muestra: recordarlo de más haría pedir dos veces.
   // Si falló el primer intento, se recuerda igual.
   // Lo de ayer, en una computadora que recién despierta, no dice nada del pedido de hoy.
-  if (m ? m.pedido_el && m.fecha > turno.clave.slice(0, 10) : !noSePudo(consulta)) return null
+  const p = m ? panaderiaDe(m) : null
+  const yaEsta = m && (m.pedido_el || (p && p.docenas_pedidas > 0 && p.faltan === 0))
+  if (m ? yaEsta && m.fecha > turno.clave.slice(0, 10) : !noSePudo(consulta)) return null
+  const o = m ? oferta(m) : null
   return (
     <section className="cartel no-imprimir" role="alert" aria-label="Recordatorio de medialunas">
       <Icono de="medialuna" />
       <div>
         <small>Recordatorio de las {turno.hora}</small>
         {/* Sin la cuenta (no hay conexión) el recordatorio vale igual. */}
-        <b>{m ? titular(m, fecha) : 'Hacer el pedido de medialunas'}</b>
+        <b>{!m ? 'Hacer el pedido de medialunas' : o?.diferencia ? `${faltanDocenas(o.sugerido)} de medialunas para ${paraCuando(m.fecha, fecha)}` : titular(m, fecha)}</b>
         {m && <p>{[cuenta(m), faltantes(m)].filter(Boolean).join(' ')}</p>}
+        {p && !p.abierta && <p><strong>{cerrada(p, fecha)}</strong></p>}
         {pedido.isError && <p className="cartel-error"><b>No se guardó.</b> {mensajeDe(pedido.error)}</p>}
         <div className="botones">
+          {o && <button type="button" className="cta" onClick={() => abrir({ tipo: 'pedido' })}>{botonDe(o)}</button>}
           {m && (
-            <button type="button" className="cta" disabled={pedido.isPending} onClick={() => pedido.mutate({ fecha: m.fecha, pedido: true }, { onSuccess: () => avisar('Anotado: las medialunas ya están pedidas') })}>Ya pedido</button>
+            <button type="button" className={p ? 'btn' : 'cta'} disabled={pedido.isPending} onClick={() => pedido.mutate({ fecha: m.fecha, pedido: true }, { onSuccess: () => avisar('Anotado: las medialunas ya están pedidas') })}>Ya pedido</button>
           )}
           {/* Mirarlo no es pedirlo: el cartel sigue ahí al cerrar el detalle. */}
-          <button type="button" className="btn" onClick={() => abrir({ tipo: 'medialunas' })}>Ver el pedido</button>
+          {!o && <button type="button" className="btn" onClick={() => abrir({ tipo: 'medialunas' })}>Ver el pedido</button>}
           <button type="button" className="btn" onClick={alCerrar}>Entendido</button>
         </div>
       </div>

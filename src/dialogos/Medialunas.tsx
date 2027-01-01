@@ -5,8 +5,10 @@ import { useMedialunas, usePedidoMedialunas } from '../api/operacion.ts'
 import type { Medialunas as Datos_ } from '../api/tiposOperacion.ts'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { Circulo, Datos, Pastilla } from '../componentes/Partes.tsx'
+import { HistorialPedidos, PedidosDelDia } from '../componentes/PedidosPanaderia.tsx'
 import { diaDesayuno, enDocenas, estimacion, faltantes, paraCuando, titular } from '../lib/medialunas.ts'
 import { hora } from '../lib/momentos.ts'
+import { botonDe, oferta, panaderiaDe, vivos } from '../lib/panaderia.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { useDialogos } from './contexto.ts'
 
@@ -29,8 +31,10 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 function Contenido({ m }: { m: Datos_ }) {
   const { abrir } = useDialogos()
+  const p = panaderiaDe(m)
   return (
     <>
+      {p && <PedidosDelDia pedidos={p.pedidos} />}
       {m.faltan.length > 0 && (
         <Seccion titulo="Falta cargar la cantidad de personas">
           <ul className="ml-lista">
@@ -79,6 +83,7 @@ function Contenido({ m }: { m: Datos_ }) {
           </ul>
         </Seccion>
       )}
+      {p && <HistorialPedidos />}
     </>
   )
 }
@@ -104,7 +109,10 @@ function Total({ m, fecha }: { m: Datos_; fecha: string }) {
 }
 
 function Pedido({ m }: { m: Datos_ }) {
+  const { abrir } = useDialogos()
   const pedido = usePedidoMedialunas()
+  const p = panaderiaDe(m)
+  const o = oferta(m)
   const marcar = (si: boolean) => pedido.mutate({ fecha: m.fecha, pedido: si })
   return (
     <div className="ml-marca">
@@ -112,7 +120,11 @@ function Pedido({ m }: { m: Datos_ }) {
       <div role="status">{m.pedido_el && <b className="ml-pedido">Ya pedido, a las {hora(m.pedido_el)}</b>}</div>
       {m.pedido_el
         ? <button type="button" className="btn" disabled={pedido.isPending} onClick={() => marcar(false)}>Deshacer</button>
-        : <button type="button" className="cta" disabled={pedido.isPending} onClick={() => marcar(true)}>Ya pedido</button>}
+        // Con la panadería, lo principal es pedir desde acá; «Ya pedido» queda para lo pedido por afuera.
+        : (!p || o || !vivos(p).length) && <button type="button" className={p ? 'btn' : 'cta'} disabled={pedido.isPending} onClick={() => marcar(true)}>Ya pedido</button>}
+      {p && (o || p.pedidos.length > 0) && (
+        <button type="button" className={o ? 'cta' : 'btn'} onClick={() => abrir({ tipo: 'pedido' }, { tipo: 'medialunas' })}>{o ? botonDe(o) : 'Ver pedido'}</button>
+      )}
     </div>
   )
 }

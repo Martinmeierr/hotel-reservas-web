@@ -2,6 +2,7 @@
 import type { Estado, Tarea } from '../../src/api/tipos.ts'
 import type { Limpiada, Medialunas, Mucama, Reclamo } from '../../src/api/tiposOperacion.ts'
 import { diasEntre, esFecha, sumarDias } from '../../src/lib/fechas.ts'
+import { crearPanaderia } from './panaderia.ts'
 
 interface Noche { reserva_id: number; habitacion: string; entra_hoy: boolean; salida: string; estado: Estado }
 interface Reservado {
@@ -37,7 +38,19 @@ export function crearOperacion(d: Dependencias) {
   let serie = 1
   const clave = (s: string) => s.normalize('NFD').replace(/[\p{M}\s]/gu, '').toLowerCase()
 
+  const panaderia = crearPanaderia({
+    momento: d.momento, no: d.no,
+    cuenta: () => {
+      const { fecha, docenas, pedido_el } = contar()
+      return { fecha, docenas, pedido_el }
+    },
+  })
   function medialunas(): Medialunas {
+    panaderia.trabajar()
+    return { ...contar(), panaderia: panaderia.estado() }
+  }
+
+  function contar(): Medialunas {
     const hoy = d.hoy()
     const filas = d.noches().map((n) => ({ ...n, ...d.reserva(n.reserva_id, n.habitacion) }))
     const faltan: Medialunas['faltan'] = []
@@ -113,6 +126,7 @@ export function crearOperacion(d: Dependencias) {
   }
 
   return {
+    panaderia,
     medialunas,
     /** Lo que va en el Tablero, sin las listas. */
     resumenMedialunas() {
@@ -145,6 +159,9 @@ export function crearOperacion(d: Dependencias) {
       const ok = (cuerpo: unknown, estado = 200) => ({ estado, cuerpo })
       const ruta = `${metodo} ${p[0]}${p.length > 1 ? '/x' : ''}${p[2] ? `/${p[2]}` : ''}`
       const id = Number(p[1])
+      // La respuesta de un cambio no adelanta al trabajador: recién enviado, el pedido vuelve en cola.
+      const deLaPanaderia = panaderia.atender(metodo, p, c, () => ({ ...contar(), panaderia: panaderia.estado() }))
+      if (deLaPanaderia) return deLaPanaderia
       if (ruta === 'GET medialunas') return ok(medialunas())
       if (ruta === 'PUT medialunas/x' && p[1] === 'pedido') {
         const { fecha, pedido } = c

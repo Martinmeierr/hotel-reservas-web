@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import type { RespuestaPanaderia } from './panaderia.ts'
 import { crearSimulado, fechasDe } from './simulado.ts'
 import { sembrar } from './semilla.ts'
 
@@ -30,6 +31,16 @@ createServer((pedido, respuesta) => {
     const atras = /^\/_prueba\/retroceder\/(\d+)$/.exec(pedido.url ?? '')
     if (atras) {
       simulado.retroceder(Number(atras[1]))
+      return respuesta.writeHead(204).end()
+    }
+    // Configura la panadería de mentira para la sesión que lo pide y elige qué responde.
+    if (pedido.url === '/_prueba/panaderia') {
+      const { configurada, respuesta: dice, figura, olvidar } = JSON.parse(Buffer.concat(partes).toString()) as Partial<{ configurada: boolean; respuesta: RespuestaPanaderia; figura: boolean; olvidar: boolean }>
+      const token = pedido.headers.authorization?.replace(/^Bearer /, '') ?? ''
+      if (configurada !== undefined) simulado.panaderia.sesiones[configurada ? 'add' : 'delete'](token)
+      if (dice !== undefined) simulado.panaderia.respuesta = dice
+      if (figura !== undefined) simulado.panaderia.figura = figura
+      if (olvidar) simulado.panaderia.olvidar()
       return respuesta.writeHead(204).end()
     }
     const texto = Buffer.concat(partes).toString()

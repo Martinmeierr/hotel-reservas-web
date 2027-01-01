@@ -9,6 +9,46 @@
 .franja .cta { min-height: 44px; }
 @media (max-width: 560px) { .franja > div { flex-basis: calc(100% - 50px); } .franja .cta { flex: 1; } }
 
+/* Con pedido a la panadería: los botones van juntos y el fondo dice cómo está. */
+.franja > .botones { flex: 0 1 auto; align-items: center; justify-content: flex-end; margin-left: auto; }
+.franja > .botones .btn { min-height: 44px; background: var(--panel); }
+.franja.hecha { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); }
+.franja.alerta { background: color-mix(in srgb, var(--dirty) 11%, var(--panel)); }
+.franja.alerta strong, .franja.hecha strong { color: color-mix(in srgb, var(--dirty) 70%, var(--ink)); }
+.franja .pan-error, .franja > .botones > p { flex: 1 1 100%; margin: 0; font-size: 13px; }
+@media (max-width: 560px) { .franja > .botones { flex: 1 1 100%; } .franja > .botones > * { flex: 1 1 auto; } }
+
+.pan-entrega { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+.pan-cantidad { display: flex; gap: 8px; align-items: center; }
+.pan-cantidad .btn { width: 44px; min-height: 44px; font-size: 20px; flex: none; }
+.pan-cantidad .btn[aria-disabled='true'] { opacity: 0.4; cursor: not-allowed; }
+.f .pan-cantidad input { width: 130px; text-align: center; font-size: 16px; font-weight: 600; }
+.mdl-b .f + .pan-pedir { margin-top: 10px; }
+.pan-pedir { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; margin-bottom: 8px; }
+.pan-pedir input { appearance: none; position: relative; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: var(--field-line); flex: none; cursor: pointer; }
+.pan-pedir input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.pan-pedir input:checked { background: var(--accent); }
+.pan-pedir input:checked::before { transform: translateX(18px); }
+.cta[data-armado] { background: var(--dep); color: #111; }
+
+.pan-dia { margin-bottom: 16px; }
+.pan-dia ul { list-style: none; margin: 0; padding: 0; }
+.pan-dia li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pan-dia .botones { margin-top: 8px; }
+.pan-linea { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; }
+.pan-error { flex: 1 1 100%; margin: 0; font-size: 13px; color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
+.pan-historial { margin-top: 14px; }
+.pan-historial .tw { margin-top: 8px; }
+.pan-tabla td, .pan-tabla th { padding-inline: 8px; }
+/* En el celular cada pedido es una tarjeta, con el nombre de cada dato. */
+@media (max-width: 600px) {
+  .pan-tabla, .pan-tabla tbody { display: block; }
+  .pan-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pan-tabla tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .pan-tabla td { display: block; padding: 0; border: 0; white-space: normal; }
+  .pan-tabla td::before { content: attr(data-t); display: block; font-size: 12px; color: var(--muted); }
+}
+
 /* Un nombre largo se queda con el renglón y los botones bajan. */
 .mucamas .fila-tipo { flex-wrap: wrap; }
 .mucamas .fila-tipo > div:first-child { flex-basis: 170px; }

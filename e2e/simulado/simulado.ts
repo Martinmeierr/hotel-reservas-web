@@ -9,6 +9,7 @@ import { diasDelMes, diasEntre, esFecha, esMes, mesDe, sumarDias } from '../../s
 import { miles, recargoDe } from '../../src/lib/plata.ts'
 import { FIRMA_INVENTADA } from './firma.ts'
 import { crearOperacion } from './operacion.ts'
+import type { crearPanaderia } from './panaderia.ts'
 
 const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
 
@@ -49,6 +50,8 @@ export function fechasDe(momento: Date): { hoy: string; fecha: string } {
 
 export interface Simulado {
   atender: (metodo: string, ruta: string, cuerpo?: unknown, token?: string | null) => Respuesta
+  /** La panadería de mentira: si está configurada y qué responde. */
+  panaderia: ReturnType<typeof crearPanaderia>['control']
   /** Corre una estadía un día hacia atrás, como si hubiera entrado ayer. */
   retroceder: (id: number) => void
   /** Para armar escenas que la API no deja crear directo. */
@@ -776,11 +779,13 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     get datos() {
       return { habitaciones, tramos, reservas, pagos }
     },
+    panaderia: operacion.panaderia.control,
     retroceder(id) {
       for (const t of tramos.filter((x) => x.reserva_id === id)) Object.assign(t, { entrada: sumarDias(t.entrada, -1), salida: sumarDias(t.salida, -1), ...(t.ocupada_dia && { ocupada_dia: sumarDias(t.ocupada_dia, -1) }) })
     },
     atender(metodo, ruta, cuerpo, token = null) {
       const u = new URL(ruta, 'http://simulado')
+      operacion.panaderia.usar(token)
       try {
         return structuredClone(rutear(metodo, u.pathname, u.searchParams, (cuerpo ?? {}) as Cuerpo, token))
       } catch (e) {

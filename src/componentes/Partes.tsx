@@ -84,7 +84,7 @@ export function Campo({ etiqueta, clase, children, ayuda }: { etiqueta: string; 
 const PAUSA = 600
 
 /** Acción de riesgo: el primer toque pide confirmación, el segundo la hace. */
-export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, descripcion, className = 'btn warn' }: {
+export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para confirmar', alConfirmar, disabled, descripcion, className = 'btn warn', reinicio = '' }: {
   children: ReactNode
   confirmar?: string
   alConfirmar: () => void
@@ -92,8 +92,16 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
   /** id del texto que explica el botón. */
   descripcion?: string
   className?: string
+  /** Lo que se está por confirmar: si cambia, o el botón se apaga, se desarma. */
+  reinicio?: string
 }) {
   const [paso, setPaso] = useState<'quieto' | 'pausa' | 'listo'>('quieto')
+  const firma = `${disabled ?? false} ${reinicio}`
+  const [antes, setAntes] = useState(firma)
+  if (antes !== firma) {
+    setAntes(firma)
+    setPaso('quieto')
+  }
   useEffect(() => {
     if (paso === 'quieto') return
     const t = setTimeout(() => setPaso(paso === 'pausa' ? 'listo' : 'quieto'), paso === 'pausa' ? PAUSA : 6000)
@@ -106,7 +114,12 @@ export function BotonConfirmar({ children, confirmar = 'Tocá de nuevo para conf
       disabled={disabled}
       aria-describedby={descripcion}
       aria-disabled={paso === 'pausa' || undefined}
+      data-armado={paso === 'quieto' ? undefined : true}
       onBlur={() => setPaso('quieto')}
+      // Una tecla sostenida repite el clic: eso no es un segundo toque.
+      onKeyDown={(e) => {
+        if (e.repeat && e.key === 'Enter') e.preventDefault()
+      }}
       onClick={() => {
         if (paso === 'quieto') setPaso('pausa')
         else if (paso === 'listo') {

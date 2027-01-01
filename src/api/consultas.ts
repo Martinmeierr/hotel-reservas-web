@@ -1,6 +1,7 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { rangoUtil } from '../lib/fechas.ts'
+import { cadaCuanto } from '../lib/panaderia.ts'
 import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
@@ -56,7 +57,7 @@ export function useCambioDeDia(s: Sesion | undefined) {
 }
 
 export const useTablero = () =>
-  useQuery({ queryKey: ['tablero'], queryFn: ({ signal }) => pedir<Tablero>('GET', '/api/tablero', { signal }), refetchInterval: MEDIO_MINUTO })
+  useQuery({ queryKey: ['tablero'], queryFn: ({ signal }) => pedir<Tablero>('GET', '/api/tablero', { signal }), refetchInterval: (q) => cadaCuanto(q.state.data?.medialunas?.panaderia?.pedidos, MEDIO_MINUTO) })
 
 export const useLimpieza = () =>
   useQuery({ queryKey: ['limpieza'], queryFn: ({ signal }) => pedir<{ hoy: string; tareas: Tarea[] }>('GET', '/api/limpieza', { signal }), refetchInterval: MEDIO_MINUTO })

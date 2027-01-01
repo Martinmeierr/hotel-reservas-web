@@ -19,6 +19,42 @@ export interface Medialunas {
   faltan: (Durmiendo & { capacidad: number | null })[]
   cuentan: (Durmiendo & { personas: number; medialunas: number })[]
   no_cuentan: (DeLaNoche & { motivo: 'sin_desayuno' | 'desayuno_sin_cargar' | 'se_va_hoy' })[]
+  /** Falta con una API anterior. */
+  panaderia?: Panaderia
+}
+export type EstadoPedido = 'en_cola' | 'enviando' | 'enviado' | 'confirmado' | 'rechazado' | 'sin_respuesta'
+export type MotivoPedido = 'horario' | 'usuario' | 'falla_panaderia' | 'sin_conexion' | 'vencido' | 'descartado'
+export interface PedidoPanaderia {
+  id: number
+  /** El día del desayuno, que es el de la entrega. */
+  fecha: string
+  creado_el: string
+  docenas: number
+  /** 0: sin pan. */
+  pan_kg: number
+  /** Lo que se ofrecía: el total, o la diferencia. */
+  sugerido: number
+  diferencia: boolean
+  hacian_falta: number
+  estado: EstadoPedido
+  motivo: MotivoPedido | null
+  confirmado_el: string | null
+  /** Lo resolvió una persona. */
+  a_mano: boolean
+}
+export interface Panaderia {
+  configurada: boolean
+  horario: { desde: string; hasta: string }
+  abierta: boolean
+  abre_el: string | null
+  docenas_pedidas: number
+  pan_pedido_kg: number
+  /** Docenas a ofrecer como diferencia. */
+  faltan: number
+  /** El mayor id de pedido de esta fecha; 0 si no hay. */
+  ultimo: number
+  /** Los de esta fecha, del más nuevo al más viejo. */
+  pedidos: PedidoPanaderia[]
 }
 export type ResumenMedialunas = Omit<Medialunas, 'faltan' | 'cuentan' | 'no_cuentan'>
 

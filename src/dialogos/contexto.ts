@@ -16,6 +16,8 @@ export type Abierto =
   | { tipo: 'importar' }
   | { tipo: 'clave' }
   | { tipo: 'medialunas' }
+  /** El pedido a la panadería. */
+  | { tipo: 'pedido' }
   | { tipo: 'mucamas' }
   | { tipo: 'historialLimpieza' }
   | { tipo: 'nuevoReclamo'; habitacion?: string }
