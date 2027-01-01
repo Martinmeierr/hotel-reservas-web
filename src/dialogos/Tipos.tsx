@@ -3,6 +3,7 @@ import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { admiteDesignar, useBorrarTipo, useEdicionTipo, useNuevoTipo, useTipos, type DatosTipo } from '../api/consultas.ts'
 import type { TipoHabitacion } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { useSinGuardar } from '../componentes/ventana.ts'
 import { aLaVista, BotonConfirmar, Campo, Datos } from '../componentes/Partes.tsx'
@@ -81,11 +82,11 @@ export function CrearTipo({ texto, alCambiar, alCrear, alCancelar, alOcupar, acc
       <div className="pay">
         <Campo etiqueta="Tipo nuevo">
           {(id) => (
-            <input
-              ref={campo} id={id} maxLength={MAX} autoComplete="off" readOnly={nuevo.isPending} value={texto}
-              onChange={(e) => {
+            <CampoTexto
+              ref={campo} id={id} maxLength={MAX} readOnly={nuevo.isPending} value={texto}
+              alCambiar={(v) => {
                 setError('')
-                alCambiar(e.target.value)
+                alCambiar(v)
               }}
               onKeyDown={alTeclear}
             />
@@ -174,11 +175,11 @@ function Fila({ t, ocupado, fallo, editar, borrar, limpiar }: {
           <div className="pay">
             <Campo etiqueta={`Nombre nuevo de ${t.nombre}`}>
               {(id) => (
-                <input
-                  ref={campo} id={id} maxLength={MAX} autoComplete="off" readOnly={ocupado} value={texto}
-                  onChange={(e) => {
+                <CampoTexto
+                  ref={campo} id={id} maxLength={MAX} readOnly={ocupado} value={texto}
+                  alCambiar={(v) => {
                     limpiar()
-                    setTexto(e.target.value)
+                    setTexto(v)
                   }}
                   onKeyDown={alTeclear}
                 />

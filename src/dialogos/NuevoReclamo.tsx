@@ -3,6 +3,7 @@ import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useHabitaciones } from '../api/consultas.ts'
 import { useNuevoReclamo } from '../api/operacion.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { ParrafoTexto } from '../componentes/CampoTexto.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
 import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
@@ -42,7 +43,7 @@ export function NuevoReclamo({ habitacion: inicial = '', alCerrar }: { habitacio
             {(id) => <Selector id={id} valor={d.habitacion} vacio="Elegir habitación…" alCambiar={(habitacion) => poner({ habitacion })} opciones={habitaciones.map((h) => ({ valor: h.numero, texto: h.numero }))} />}
           </Campo>
           <Campo etiqueta="Qué pasa">
-            {(id) => <textarea id={id} rows={3} maxLength={500} placeholder="Faltan pilas en el control, no sale agua caliente…" value={d.texto} onChange={(e) => poner({ texto: e.target.value })} />}
+            {(id) => <ParrafoTexto id={id} rows={3} maxLength={500} placeholder="Faltan pilas en el control, no sale agua caliente…" value={d.texto} alCambiar={(texto) => poner({ texto })} />}
           </Campo>
           <label className="marcar"><input type="checkbox" checked={d.urgente} onChange={(e) => poner({ urgente: e.target.checked })} /> Es urgente</label>
           <p className="hint">Si la habitación está ocupada, queda anotado de qué huésped es.</p>

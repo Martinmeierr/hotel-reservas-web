@@ -134,7 +134,7 @@ describe('la lista de mucamas', () => {
     expect(campo).toHaveValue('')
     await t.usuario.type(campo, 'rosaperez{Enter}')
     expect(await dialogo().findByText('Ya está cargada Rosa Pérez.')).toBeVisible()
-    expect(campo).toHaveValue('rosaperez')
+    expect(campo).toHaveValue('Rosaperez')
     await t.usuario.clear(campo)
 
     const fila = (n: string) => within(dialogo().getByRole('listitem', { name: n }))

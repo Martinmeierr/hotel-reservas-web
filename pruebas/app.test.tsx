@@ -159,7 +159,7 @@ describe('alta de reserva', () => {
     await t.usuario.click(d.getByRole('button', { name: 'Guardar reserva' }))
     expect(await d.findByText(/La 4 ya está tomada del dom 10\/1 al mar 12\/1 \(Se Adelantó\)/)).toBeVisible()
     expect(d.getByLabelText('Nombre')).toHaveValue('Llega Tarde')
-    expect(d.getByLabelText('Notas')).toHaveValue('cama extra')
+    expect(d.getByLabelText('Notas')).toHaveValue('Cama extra')
     expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('5'))
     await t.usuario.click(d.getByRole('button', { name: 'Guardar reserva' }))

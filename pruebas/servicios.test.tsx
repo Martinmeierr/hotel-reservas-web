@@ -105,7 +105,7 @@ describe('desayuno y estacionamiento', () => {
     await t.usuario.type(dialogo().getByLabelText('Notas'), 'x')
     await guardar(t)
     await dialogo().findByText('Huésped')
-    expect(cambio(t)).toEqual({ notas: 'x' })
+    expect(cambio(t)).toEqual({ notas: 'X' })
   })
 
   it('el historial los nombra', () => {

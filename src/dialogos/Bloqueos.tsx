@@ -3,6 +3,7 @@ import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useDisponibilidad, useEdicionHabitacion, useNuevoBloqueo, useQuitarBloqueo } from '../api/consultas.ts'
 import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
 import { BotonConfirmar, Campo, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
@@ -101,7 +102,7 @@ export function NuevoBloqueo({ desde, sacar, alCerrar }: { desde: string; sacar?
                   )}
                 </Campo>
               )}
-              <Campo clase="is-all" etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>
+              <Campo clase="is-all" etiqueta="Motivo">{(id) => <CampoTexto id={id} maxLength={200} placeholder="Pintura, arreglo del aire…" value={d.motivo} alCambiar={(motivo) => poner({ motivo })} />}</Campo>
             </div>
           )}
         </div>

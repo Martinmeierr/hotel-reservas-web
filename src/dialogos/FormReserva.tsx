@@ -4,6 +4,7 @@ import { admiteDesignar, useAlta, useDisponibilidad, useEdicion, useHabitaciones
 import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
+import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
 import { aLaVista, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
@@ -423,10 +424,10 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           </GrupoCampos>
           <GrupoCampos titulo="Huésped" nota={<p id={idPax} className="hint" aria-live="polite">{sobrePax}</p>}>
             <Campo etiqueta="Nombre">
-              {(id) => <input ref={nombre} id={id} autoComplete="off" required maxLength={200} value={d.nombre} onChange={(e) => poner({ nombre: e.target.value })} />}
+              {(id) => <CampoTexto ref={nombre} id={id} required maxLength={200} value={d.nombre} alCambiar={(nombre) => poner({ nombre })} />}
             </Campo>
             <Campo etiqueta="Apellido">
-              {(id) => <input id={id} autoComplete="off" maxLength={200} value={d.apellido} onChange={(e) => poner({ apellido: e.target.value })} />}
+              {(id) => <CampoTexto id={id} maxLength={200} value={d.apellido} alCambiar={(apellido) => poner({ apellido })} />}
             </Campo>
             <Campo etiqueta="Teléfono">
               {(id) => <input id={id} type="tel" autoComplete="off" maxLength={60} value={d.telefono} onChange={(e) => poner({ telefono: e.target.value })} />}
@@ -479,7 +480,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
             </Campo>
             {/* En el alta, «para cuántos» empuja a Estacionamiento de fila: las notas completan esa misma. */}
             <Campo etiqueta="Notas" clase={!r && d.desayuno === 'si' ? 'is-resto' : 'is-all'}>
-              {(id) => <input id={id} autoComplete="off" maxLength={1000} placeholder="Opcional" value={d.notas} onChange={(e) => poner({ notas: e.target.value })} />}
+              {(id) => <CampoTexto id={id} maxLength={1000} placeholder="Opcional" value={d.notas} alCambiar={(notas) => poner({ notas })} />}
             </Campo>
           </GrupoCampos>
           <details ref={comprobante} className="opcional">

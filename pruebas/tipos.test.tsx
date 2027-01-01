@@ -84,7 +84,7 @@ describe('tipos de habitación', () => {
     const campo = dialogo().getByLabelText('Tipo nuevo')
     await t.usuario.type(campo, 'cuadruple prueba{Enter}')
     expect(await dialogo().findByRole('alert')).toHaveTextContent(/ya (existe|hay)/i)
-    expect(campo).toHaveValue('cuadruple prueba')
+    expect(campo).toHaveValue('Cuadruple prueba')
     expect(campo).toHaveFocus()
     await t.usuario.type(campo, ' 2')
     expect(dialogo().queryByRole('alert')).toBeNull()

@@ -3,6 +3,7 @@ import { esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useEdicionMucama, useMucamas, useNuevaMucama } from '../api/operacion.ts'
 import type { Mucama } from '../api/tiposOperacion.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla } from '../componentes/Partes.tsx'
 import { useSinGuardar } from '../componentes/ventana.ts'
@@ -39,7 +40,7 @@ function Fila({ m, ocupado, fallo, cambiar }: {
         ? (
           <form className="pay" onSubmit={(e) => void guardar(e)} noValidate>
             <Campo etiqueta={`Nombre nuevo de ${m.nombre}`}>
-              {(id) => <input ref={campo} id={id} maxLength={MAX} autoComplete="off" readOnly={ocupado} value={texto} onChange={(e) => setTexto(e.target.value)} />}
+              {(id) => <CampoTexto ref={campo} id={id} maxLength={MAX} readOnly={ocupado} value={texto} alCambiar={setTexto} />}
             </Campo>
             <button className="btn sm" disabled={ocupado || !limpio(texto)}>Guardar</button>
             <button type="button" className="btn sm" disabled={ocupado} onClick={() => setTexto(null)}>Cancelar</button>
@@ -99,7 +100,7 @@ export function Mucamas({ alCerrar }: { alCerrar: () => void }) {
       <div className="mdl-fijo">
         <form className="pay" onSubmit={(e) => void agregar(e)} noValidate>
           <Campo etiqueta="Mucama nueva">
-            {(id) => <input ref={campo} id={id} maxLength={MAX} autoComplete="off" readOnly={nueva.isPending} value={nombre} onChange={(e) => { setFallo(null); setNombre(e.target.value) }} />}
+            {(id) => <CampoTexto ref={campo} id={id} maxLength={MAX} readOnly={nueva.isPending} value={nombre} alCambiar={(n) => { setFallo(null); setNombre(n) }} />}
           </Campo>
           <button className="btn" disabled={ocupado}>Agregar</button>
         </form>
