@@ -106,6 +106,8 @@ export const test = base.extend<{ api: Api; tipoUnico: (nombre: string) => strin
   vigia: [
     async ({ page, permitidos }, usar) => {
       const errores: string[] = []
+      // El recordatorio de medialunas sale según la hora real: acá estaría a veces sí y a veces no, tapando botones.
+      await page.addInitScript(() => localStorage.setItem('hotel-medialunas-cerrado', '9999'))
       page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errores.push(`${m.text()} (${m.location().url})`))
       page.on('pageerror', (e) => errores.push(e.message))
       await usar()

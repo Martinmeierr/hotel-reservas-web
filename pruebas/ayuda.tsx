@@ -4,6 +4,7 @@ import { expect, vi } from 'vitest'
 import { crearSimulado } from '../e2e/simulado/simulado.ts'
 import { App } from '../src/App.tsx'
 import { sesion } from '../src/api/cliente.ts'
+import { CLAVE_RECORDATORIO, olvidarCerrado } from '../src/lib/recordatorio.ts'
 import { olvidarCobro } from '../src/api/cobrosPendientes.ts'
 
 export const HOY = '2027-01-10'
@@ -40,7 +41,7 @@ export const hab = (n: string) => new RegExp(`^${n} · `)
 interface Interceptado { estado: number; cuerpo?: unknown }
 
 /** La aplicación entera contra la API simulada, sin red. */
-export function montar({ ruta = '#/tablero', ingresado = true } = {}) {
+export function montar({ ruta = '#/tablero', ingresado = true, recordatorio = false } = {}) {
   const reloj = {
     momento: `${HOY}T15:00:00`,
     ms: 0,
@@ -84,6 +85,9 @@ export function montar({ ruta = '#/tablero', ingresado = true } = {}) {
     },
     abrir() {
       localStorage.clear()
+      olvidarCerrado()
+      // El cartel depende de la hora real: salvo en sus pruebas, está cerrado para siempre.
+      if (!recordatorio) localStorage.setItem(CLAVE_RECORDATORIO, '9999')
       for (let id = 1; id < 20; id++) olvidarCobro(id)
       sesion.poner(null)
       if (ingresado) sesion.poner(token)

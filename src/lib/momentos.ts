@@ -4,7 +4,7 @@ import { sumarDias } from './fechas.ts'
 const partes = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
-function enElHotel(iso: string): { dia: string; hora: string } | null {
+export function enElHotel(iso: string): { dia: string; hora: string } | null {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   const p = Object.fromEntries(partes.formatToParts(d).map((x) => [x.type, x.value]))

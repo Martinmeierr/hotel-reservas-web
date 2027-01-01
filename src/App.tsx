@@ -5,6 +5,7 @@ import { crearCliente, useCambioDeDia, useSesion } from './api/consultas.ts'
 import { Menu } from './componentes/Menu.tsx'
 import { Aviso, Datos } from './componentes/Partes.tsx'
 import { avisar } from './componentes/avisos.ts'
+import { RecordatorioMedialunas } from './componentes/RecordatorioMedialunas.tsx'
 import { lugares, ventanas } from './componentes/ventana.ts'
 import { NuevoBloqueo, VerBloqueo } from './dialogos/Bloqueos.tsx'
 import { CambiarClave } from './dialogos/CambiarClave.tsx'
@@ -124,6 +125,7 @@ function Sistema() {
           {pantalla === 'tablero' && <ColumnaTablero />}
         </div>
       </div>
+      {fecha && <RecordatorioMedialunas fecha={fecha} />}
       {/* Cada diálogo sólo puede cerrarse a sí mismo: una respuesta tardía no toca el que se haya abierto después. */}
       {dialogo && hoy && fecha && <Dialogos key={vez} d={dialogo} hoy={hoy} fecha={fecha} volverA={volverA} seguir={(n) => setAbierto((a) => (a.dialogo === dialogo ? { ...a, dialogo: n } : a))} />}
     </ContextoDialogos>
