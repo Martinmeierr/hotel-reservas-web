@@ -27,7 +27,7 @@ export const MEDIOS: [Medio, string][] = [
   ['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['mercado_pago', 'Mercado Pago'], ['otro', 'Otro'],
 ]
 export const ORIGENES: [Origen, string][] = [
-  ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['mostrador', 'Mostrador'], ['plataforma', 'Plataforma'], ['otro', 'Otro'],
+  ['telefono', 'Teléfono'], ['whatsapp', 'WhatsApp'], ['mostrador', 'Mostrador'], ['booking', 'Booking'], ['plataforma', 'Plataforma'], ['otro', 'Otro'],
 ]
 export const ESTACIONAMIENTOS: [Estacionamiento, string][] = [
   ['no', 'No'], ['si', 'Sí'], ['auto', 'Auto'], ['moto', 'Moto'], ['camioneta', 'Camioneta'],

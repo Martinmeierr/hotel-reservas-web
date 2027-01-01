@@ -14,7 +14,7 @@ const llano = <V,>(v: V): V => JSON.parse(JSON.stringify(v).replaceAll('\u00a0',
 const tramo = (habitacion: string, entrada: string, salida: string): Tramo => ({ id: 1, habitacion, entrada, salida, ocupada: false, liberada: false })
 const reserva = (r: Partial<ReservaDetalle> = {}): ReservaDetalle => ({
   id: 1, habitacion: '2', nombre: 'Carlos', telefono: '11 5555-0142', documento: '12345678', entrada: '2026-12-26', salida: '2026-12-30', noches: 4, monto: 260_000, sena: 80_000,
-  pagado: 80_000, saldo: 180_000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, desayuno: true, estacionamiento: 'auto',
+  pagado: 80_000, saldo: 180_000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, recargos: 0, desayuno: true, estacionamiento: 'auto',
   comprobante: 124, apellido: 'Gómez', fecha_nacimiento: '1978-03-14', patente: 'AB 123 CD', pax: 1, hora_entrada: '14:00', hora_salida: '10:00', desayuno_personas: 1,
   tramos: [tramo('2', '2026-12-26', '2026-12-30')], pagos: [], puede_checkin: false, motivo_no_checkin: null, mudanza_pendiente: null, grupo: null, grupo_reservas: [], ...r,
 })

@@ -140,7 +140,7 @@ describe('filas', () => {
     expect(filas[0]?.estacionamiento).toBe(v)
   })
   it.each([
-    ['WhatsApp', 'whatsapp'], ['TELÉFONO', 'telefono'], ['Mostrador', 'mostrador'], ['Plataforma', 'plataforma'], ['Otro', 'otro'], ['Booking', 'plataforma'], ['BOOKING.COM', 'plataforma'], [null, undefined],
+    ['WhatsApp', 'whatsapp'], ['TELÉFONO', 'telefono'], ['Mostrador', 'mostrador'], ['Plataforma', 'plataforma'], ['Otro', 'otro'], ['Booking', 'booking'], ['BOOKING.COM', 'booking'], ['Booking.com', 'booking'], [null, undefined],
   ])('origen %j → %j', (c, v) => {
     const { filas, rechazadas } = conExtras(null, null, c)
     expect(rechazadas).toEqual([])
@@ -170,7 +170,7 @@ describe('filas', () => {
 
 const reserva = (r: Partial<Reserva>): Reserva => ({
   id: 1, habitacion: '4', nombre: 'Ana Prueba', telefono: '', documento: '', entrada: '2027-01-05', salida: '2027-01-08', noches: 3, monto: 50000, sena: 10000,
-  pagado: 10000, saldo: 40000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, grupo: null, comprobante: 1, apellido: '', fecha_nacimiento: null, patente: '', pax: null,
+  pagado: 10000, saldo: 40000, estado: 'reservada', origen: null, codigo_externo: '', notas: '', atrasada: false, recargos: 0, grupo: null, comprobante: 1, apellido: '', fecha_nacimiento: null, patente: '', pax: null,
   hora_entrada: null, hora_salida: null, desayuno_personas: null, ...r,
 })
 const leerHoja = async (f: File) => (await leerArchivo(f))[0]?.hoja ?? []

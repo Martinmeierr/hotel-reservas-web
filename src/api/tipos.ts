@@ -1,6 +1,6 @@
 export type Estado = 'reservada' | 'alojado' | 'finalizada' | 'cancelada' | 'no_show'
 export type Medio = 'efectivo' | 'transferencia' | 'tarjeta' | 'mercado_pago' | 'otro'
-export type Origen = 'telefono' | 'whatsapp' | 'mostrador' | 'plataforma' | 'otro'
+export type Origen = 'telefono' | 'whatsapp' | 'mostrador' | 'booking' | 'plataforma' | 'otro'
 
 /** `si`: pidió lugar, sin aclarar para qué vehículo. */
 export type Estacionamiento = 'no' | 'si' | 'auto' | 'moto' | 'camioneta'
@@ -44,12 +44,16 @@ export interface Reserva {
   hora_salida: string | null
   desayuno_personas: number | null
   atrasada: boolean
+  /** Suma del recargo de los pagos vigentes. No entra en `pagado` ni en `saldo`. */
+  recargos: number
 }
 
-export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean }
+export interface Pago { id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado: boolean; recargo_pct: number; recargo: number }
 
 /** La seña que tiene que quedar. `anterior`: la que veía quien la corrige. Con `importe` 0 no van `medio` ni `fecha`. */
 export interface AltaSena { importe: number; medio?: Medio; fecha?: string; anterior: number }
+/** `recargo_pct` es sólo el que se propone al cobrar: la API no lo aplica sola. */
+export interface Ajustes { recargo_pct: number }
 
 export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'designacion' | 'monto' | 'sena' | 'pagado' | 'saldo'>
 
@@ -146,7 +150,7 @@ export interface Tarea {
   sigue: string | null
 }
 
-export interface Cobros { cobrado_mes: number; saldo_total: number; con_saldo: number; sin_sena: number; reservas: Reserva[] }
+export interface Cobros { cobrado_mes: number; recargos_mes: number; saldo_total: number; con_saldo: number; sin_sena: number; reservas: Reserva[] }
 export interface Bloqueo { id: number; habitacion: string; desde: string; hasta: string; motivo: string }
 export interface Cambio { fecha: string; entidad: string; accion: string; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null }
 

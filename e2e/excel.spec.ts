@@ -143,6 +143,6 @@ test('importar desayuno, estacionamiento y origen como los escribe el hotel', as
   await d.getByRole('button', { name: 'Importar 2 reservas' }).click()
   await expect(d.getByText('Se importaron 2 reservas.')).toBeVisible()
   const de = async (n: string) => (await api.pedir<{ reservas: Reserva[] }>('GET', `/api/reservas?q=${encodeURIComponent(n)}`)).reservas[0]
-  expect(await de(a)).toMatchObject({ habitacion: '131', desayuno: true, estacionamiento: 'auto', origen: 'plataforma' })
+  expect(await de(a)).toMatchObject({ habitacion: '131', desayuno: true, estacionamiento: 'auto', origen: 'booking' })
   expect(await de(b)).toMatchObject({ habitacion: '132', desayuno: false, estacionamiento: 'moto', origen: null })
 })

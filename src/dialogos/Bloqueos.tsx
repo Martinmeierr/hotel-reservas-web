@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
-import { useDisponibilidad, useNuevoBloqueo, useQuitarBloqueo } from '../api/consultas.ts'
+import { useDisponibilidad, useEdicionHabitacion, useNuevoBloqueo, useQuitarBloqueo } from '../api/consultas.ts'
 import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
@@ -11,31 +11,57 @@ import { plural } from '../lib/texto.ts'
 import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion, revisar } from './validarReserva.ts'
 
-/** `desde`: la fecha de calendario. El día del hotel, antes de las 10, daría un bloqueo que vence esa misma mañana. */
-export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () => void }) {
-  const [d, setD] = useState({ habitacion: '', desde, hasta: sumarDias(desde, 1), motivo: '' })
+/**
+ * `desde`: la fecha de calendario. El día del hotel, antes de las 10, daría un bloqueo que vence esa misma mañana.
+ * `sacar`: la habitación que se saca de servicio; puede ser sin fecha de vuelta, o por unos días, que es un bloqueo.
+ */
+export function NuevoBloqueo({ desde, sacar, alCerrar }: { desde: string; sacar?: string; alCerrar: () => void }) {
+  const [d, setD] = useState({ habitacion: sacar ?? '', desde, hasta: sumarDias(desde, 1), motivo: '' })
   /** Como se abrió: a medianoche cambia la fecha y eso no es algo que alguien haya cargado. */
   const [inicial] = useState(d)
+  const [porDias, setPorDias] = useState(false)
   const [falta, setFalta] = useState(false)
   const nuevo = useNuevoBloqueo()
-  const disponibilidad = useDisponibilidad(d.desde, d.hasta, null)
+  const editar = useEdicionHabitacion()
+  const conFechas = !sacar || porDias
+  const disponibilidad = useDisponibilidad(conFechas ? d.desde : '', d.hasta, null)
   const opciones = disponibilidad.data?.habitaciones ?? []
   const revision = revisar({
     entrada: d.desde, salida: d.hasta, habitacion: d.habitacion, monto: 0, sena: 0, pagado: 0,
     habitaciones: disponibilidad.isPlaceholderData ? undefined : disponibilidad.data?.habitaciones,
   })
-  const poner = (c: Partial<typeof d>) => {
+  const ocupado = nuevo.isPending || editar.isPending
+  const fallo = conFechas ? nuevo.error : editar.error
+  const limpiar = () => {
     nuevo.reset()
+    editar.reset()
     setFalta(false)
+  }
+  const poner = (c: Partial<typeof d>) => {
+    limpiar()
     setD((a) => {
       const n = { ...a, ...c }
       if (c.desde && fechaUtil(n.desde) && n.hasta <= n.desde) n.hasta = sumarDias(n.desde, 1)
       return n
     })
   }
+  const elegir = (dias: boolean) => {
+    limpiar()
+    setPorDias(dias)
+  }
+  const listo = !conFechas || revision.tono === 'ok'
   function guardar(e: FormEvent) {
     e.preventDefault()
-    if (nuevo.isPending || revision.tono !== 'ok') return
+    if (ocupado || !listo) return
+    if (!conFechas) {
+      editar.mutate({ numero: d.habitacion, activa: false }, {
+        onSuccess: () => {
+          avisar(`La ${d.habitacion} quedó fuera de servicio`)
+          alCerrar()
+        },
+      })
+      return
+    }
     const motivo = d.motivo.trim()
     if (!motivo) {
       setFalta(true)
@@ -43,39 +69,52 @@ export function NuevoBloqueo({ desde, alCerrar }: { desde: string; alCerrar: () 
     }
     nuevo.mutate({ ...d, motivo }, {
       onSuccess: () => {
-        avisar(`La ${d.habitacion} quedó bloqueada: ${motivo}`)
+        avisar(sacar ? `La ${d.habitacion} queda fuera de servicio del ${corta(d.desde)} al ${corta(d.hasta)}` : `La ${d.habitacion} quedó bloqueada: ${motivo}`)
         alCerrar()
       },
     })
   }
-  const listo = revision.tono === 'ok'
   const sinGuardar = d.habitacion !== inicial.habitacion || d.motivo !== inicial.motivo || d.desde !== inicial.desde || d.hasta !== inicial.hasta
+  const noches = () => `${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}`
   return (
-    <Dialogo tipo="bloqueo" titulo="Bloquear por fechas" alCerrar={alCerrar} ocupado={nuevo.isPending} sinGuardar={sinGuardar} incierto={nuevo.isError && esIncierto(nuevo.error) ? 'revisá Habitaciones' : undefined} resumen={[d.habitacion && `Hab. ${d.habitacion}`, d.motivo].filter(Boolean).join(' · ')}>
+    <Dialogo tipo={sacar ? 'sacar' : 'bloqueo'} titulo={sacar ? `Sacar de servicio la habitación ${sacar}` : 'Bloquear por fechas'} alCerrar={alCerrar} ocupado={ocupado} sinGuardar={sinGuardar} incierto={fallo && esIncierto(fallo) ? 'revisá Habitaciones' : undefined} resumen={[d.habitacion && `Hab. ${d.habitacion}`, d.motivo].filter(Boolean).join(' · ')}>
       <form className="mdl-form" onSubmit={guardar} noValidate>
         <div className="mdl-b">
-          <div className="mdl-g">
-            <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={d.desde} onChange={(e) => poner({ desde: e.target.value })} />}</Campo>
-            <Campo etiqueta="Vuelve a estar libre el">{(id) => <input id={id} type="date" value={d.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
-            <Campo clase="is-all" etiqueta="Habitación">
-              {(id) => (
-                <Selector
-                  id={id} valor={d.habitacion} vacio="Elegir habitación…" invalido={opciones.some((h) => h.numero === d.habitacion && !h.libre)}
-                  alCambiar={(habitacion) => poner({ habitacion })} opciones={opciones.map((h) => opcionHabitacion(h))}
-                />
+          {sacar && (
+            <fieldset className="opciones" disabled={ocupado}>
+              <legend>¿Por cuánto tiempo?</legend>
+              <label><input type="radio" name="tiempo" checked={!porDias} onChange={() => elegir(false)} /> Hasta que la vuelva a habilitar</label>
+              <label><input type="radio" name="tiempo" checked={porDias} onChange={() => elegir(true)} /> Por unos días</label>
+            </fieldset>
+          )}
+          {conFechas && (
+            <div className="mdl-g">
+              <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={d.desde} onChange={(e) => poner({ desde: e.target.value })} />}</Campo>
+              <Campo etiqueta="Vuelve a estar libre el">{(id) => <input id={id} type="date" value={d.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
+              {!sacar && (
+                <Campo clase="is-all" etiqueta="Habitación">
+                  {(id) => (
+                    <Selector
+                      id={id} valor={d.habitacion} vacio="Elegir habitación…" invalido={opciones.some((h) => h.numero === d.habitacion && !h.libre)}
+                      alCambiar={(habitacion) => poner({ habitacion })} opciones={opciones.map((h) => opcionHabitacion(h))}
+                    />
+                  )}
+                </Campo>
               )}
-            </Campo>
-            <Campo clase="is-all" etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>
-          </div>
+              <Campo clase="is-all" etiqueta="Motivo">{(id) => <input id={id} maxLength={200} autoComplete="off" placeholder="Pintura, arreglo del aire…" value={d.motivo} onChange={(e) => poner({ motivo: e.target.value })} />}</Campo>
+            </div>
+          )}
         </div>
         <div className="mdl-f">
-          {nuevo.isError
-            ? <div className="mdl-sum bad" role="alert"><b>No se bloqueó.</b> {nuevo.error instanceof ErrorApi && nuevo.error.choque ? textoChoque(nuevo.error.choque) : mensajeDe(nuevo.error)}</div>
-            : falta
-              ? <div className="mdl-sum bad" role="alert"><b>Falta el motivo.</b></div>
-              : <div className={`mdl-sum ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `Se bloquea ${plural(diasEntre(d.desde, d.hasta), 'noche')}, del ${corta(d.desde)} al ${corta(d.hasta)}.` : revision.resto}</div>}
-          <BotonCancelar disabled={nuevo.isPending} />
-          <button className="cta" disabled={!listo || nuevo.isPending}>{nuevo.isPending ? 'Bloqueando…' : 'Bloquear'}</button>
+          {fallo
+            ? <div className="mdl-sum bad" role="alert"><b>{sacar ? 'No se sacó de servicio.' : 'No se bloqueó.'}</b> {fallo instanceof ErrorApi && fallo.choque ? textoChoque(fallo.choque) : mensajeDe(fallo)}</div>
+            : !conFechas
+              ? <div className="mdl-sum info" role="status"><b>Sin fecha de vuelta.</b> No se va a poder reservar hasta que la habilites.</div>
+              : falta
+                ? <div className="mdl-sum bad" role="alert"><b>Falta el motivo.</b></div>
+                : <div className={`mdl-sum ${revision.tono}`} role="status"><b>{revision.fuerte}</b> {listo ? `${sacar ? 'Queda fuera de servicio' : 'Se bloquea'} ${noches()}.` : revision.resto}</div>}
+          <BotonCancelar disabled={ocupado} />
+          <button className="cta" disabled={!listo || ocupado}>{sacar ? (ocupado ? 'Guardando…' : 'Sacar de servicio') : (ocupado ? 'Bloqueando…' : 'Bloquear')}</button>
         </div>
       </form>
     </Dialogo>

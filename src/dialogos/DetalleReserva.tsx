@@ -6,13 +6,14 @@ import type { Medio, Pago, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
+import { Recargo, useRecargo } from '../componentes/Recargo.tsx'
 import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { numeroComprobante, sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
-import { leerImporte, miles, pesos } from '../lib/plata.ts'
+import { leerImporte, miles, pesos, recargoDe } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
 import { MEDIOS, nombreCompleto, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
 import { CambioHabitacion } from './CambioHabitacion.tsx'
@@ -86,7 +87,7 @@ function FilaPago({ p }: { p: Pago }) {
     <tr className={p.anulado ? 'anulado' : undefined}>
       <td>{numerica(p.fecha.slice(0, 10))}</td>
       <td>{nombreMedio(p.medio)} {p.es_sena && <Pastilla tono="muted">Seña</Pastilla>}</td>
-      <td className="n imp">{pesos(p.importe)}</td>
+      <td className="n imp">{pesos(p.importe)}{p.recargo > 0 && <small className="recargo-de">+ {pesos(p.recargo)} de recargo ({p.recargo_pct} %)</small>}</td>
       <td className="n">
         {/* La seña se quita con «Editar seña» en 0: anularla desde acá borraría lo que otra persona acaba de corregir. */}
         {p.anulado ? 'Anulado' : !p.es_sena && (
@@ -102,7 +103,7 @@ function FilaPago({ p }: { p: Pago }) {
   )
 }
 
-function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; registrar: (importe: number, medio: Medio) => void; ocupado: boolean; alCambiar: () => void }) {
+function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; registrar: (importe: number, medio: Medio, pct: number | undefined) => void; ocupado: boolean; alCambiar: () => void }) {
   /** null mientras nadie lo tocó: ahí sigue al saldo. */
   const [escrito, setTexto] = useState<string | null>(null)
   const texto = escrito ?? miles(r.saldo)
@@ -110,13 +111,18 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
   const importe = leerImporte(texto)
   const problema = importe === null || importe <= 0 ? 'Ingresá un importe en pesos enteros.' : importe > r.saldo ? `El pago no puede superar el saldo (${pesos(r.saldo)}).` : ''
 
+  const conRecargo = medio !== 'efectivo'
+  const recargo = useRecargo(conRecargo)
+  const frenado = problema !== '' || ocupado || (conRecargo && (recargo.pct === null || recargo.esperando))
+
   useSinGuardar(texto !== miles(r.saldo) || medio !== 'efectivo')
 
   function enviar(e: FormEvent) {
     e.preventDefault()
-    if (problema || importe === null || ocupado) return
-    registrar(importe, medio)
+    if (frenado || importe === null) return
+    registrar(importe, medio, conRecargo ? (recargo.pct ?? undefined) : undefined)
   }
+  const boton = <button className="btn" disabled={frenado}>Registrar pago</button>
   return (
     <form onSubmit={enviar} noValidate aria-label="Registrar pago">
       <div className="pay">
@@ -124,9 +130,16 @@ function NuevoPago({ r, registrar, ocupado, alCambiar }: { r: ReservaDetalle; re
         <Campo etiqueta="Medio">
           {(id) => <Selector id={id} valor={medio} alCambiar={(v) => setMedio(v as Medio)} opciones={MEDIOS.map(([valor, texto]) => ({ valor, texto }))} />}
         </Campo>
-        <button className="btn" disabled={problema !== '' || ocupado}>Registrar pago</button>
+        {!conRecargo && boton}
       </div>
       <div role="status">{problema && texto !== '' && <p className="hint saldo">{problema}</p>}</div>
+      {/* Con recargo, el botón va debajo de la cuenta: primero se lee cuánto hay que cobrar. */}
+      {conRecargo && (
+        <>
+          <Recargo recargo={recargo} importe={problema ? null : importe} medio={medio} alEscribir={alCambiar} />
+          <div className="botones fin">{boton}</div>
+        </>
+      )}
     </form>
   )
 }
@@ -141,7 +154,8 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
   const enviar = (c: Cobro) =>
     void pago.mutateAsync(c).then(() => {
       setVuelta((v) => v + 1)
-      avisar(`Pago registrado: ${pesos(c.importe)}`)
+      const extra = recargoDe(c.importe, c.recargo_pct ?? 0)
+      avisar(`Pago registrado: ${pesos(c.importe)}${extra ? ` (con el recargo, ${pesos(c.importe + extra)})` : ''}`)
     }, avisarSiNoSeVe)
 
   if (pendiente && pendiente.estado !== 'nuevo') {
@@ -151,6 +165,7 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
     return (
       <div ref={aLaVista} className="msg bad" role="alert">
         <b>No sabemos si el pago de {que} se registró.</b>
+        {!!cobro.recargo_pct && <div>A cobrar: {pesos(cobro.importe + recargoDe(cobro.importe, cobro.recargo_pct))}, con {cobro.recargo_pct} % de recargo.</div>}
         <div>«Verificar y registrar» es seguro: si ya había entrado, no lo cobra de nuevo. Antes de descartarlo, mirá la lista de pagos: si ya figura, está cobrado.</div>
         <div className="botones">
           <button type="button" className="btn sm" onClick={() => enviar(cobro)}>Verificar y registrar</button>
@@ -161,7 +176,7 @@ function Cobrar({ r }: { r: ReservaDetalle }) {
   }
   return (
     <>
-      {cobrable(r) && <NuevoPago key={vuelta} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio) => enviar({ importe, medio, operacion: crypto.randomUUID() })} />}
+      {cobrable(r) && <NuevoPago key={vuelta} r={r} ocupado={pago.isPending || pendiente !== undefined} alCambiar={pago.reset} registrar={(importe, medio, pct) => enviar({ importe, medio, operacion: crypto.randomUUID(), ...(pct !== undefined && { recargo_pct: pct }) })} />}
       {pago.isError && <p ref={aLaVista} className="hint saldo" role="alert">{mensajeDe(pago.error)}</p>}
     </>
   )

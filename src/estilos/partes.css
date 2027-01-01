@@ -80,6 +80,27 @@ button.row:hover, a.row:hover { background: var(--side); box-shadow: 0 0 0 8px v
 .selector-caja { display: contents; }
 .selector-error { margin: 0; font-size: 11.5px; color: color-mix(in srgb, var(--dirty) 85%, var(--ink)); }
 .filters .selector, .filters .selector-nativo { width: 232px; }
+.filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.filtro label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.filters .filtro .selector, .filters .filtro .selector-nativo { width: 168px; }
+.filtro .selector-nativo select { width: 100%; }
+/* Recargo: el porcentaje a la izquierda y la cuenta al lado; sin lugar, abajo. */
+.recargo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px; margin: 12px 0 8px; }
+.recargo .f { flex: 0 1 120px; }
+.recargo > div:last-child { flex: 1 1 230px; min-width: 0; }
+.recargo dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; margin: 0; font-size: 13.5px; }
+.recargo dt { color: var(--muted); }
+.recargo dd { margin: 0; padding-left: 14px; text-align: right; }
+.recargo .a-cobrar { margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--field-line); font-size: 17px; font-weight: 600; color: var(--ink); }
+.recargo .hint { margin-top: 4px; }
+td small.recargo-de { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.anulado .recargo-de { text-decoration: line-through; }
+.botones.fin { justify-content: flex-end; }
+.opciones { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.opciones legend { padding: 0 0 4px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.opciones label { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+.opciones input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.opciones label:has(:checked) { font-weight: 600; }
 .selector-nativo { position: relative; display: block; min-width: 0; }
 .selector-nativo select { appearance: none; padding-right: 38px; text-overflow: ellipsis; }
 .selector-nativo svg { position: absolute; right: 13.5px; top: 13px; pointer-events: none; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { mensajeDe } from '../api/cliente.ts'
 import { exportar, useReservas } from '../api/consultas.ts'
 import { avisar } from '../componentes/avisos.ts'
@@ -9,7 +9,7 @@ import { cargar } from '../lib/cargar.ts'
 import { descargar } from '../lib/descargar.ts'
 import { corta } from '../lib/fechas.ts'
 import { pesos } from '../lib/plata.ts'
-import { ESTADOS, nombreCompleto, textoServicios } from '../lib/textos.ts'
+import { ESTADOS, nombreCompleto, ORIGENES, textoServicios } from '../lib/textos.ts'
 
 const FILTROS = [
   ['activas', 'Reservadas y alojados'], ['reservada', 'Reservadas'], ['alojado', 'Alojados'], ['finalizada', 'Finalizadas'],
@@ -46,7 +46,9 @@ export function Reservas({ hoy }: { hoy: string }) {
   const { abrir } = useDialogos()
   const [texto, setTexto] = useState('')
   const [estado, setEstado] = useState<string>('activas')
-  const consulta = useReservas(useDemorado(texto.trim(), 250), estado)
+  const [origen, setOrigen] = useState('')
+  const idOrigen = useId()
+  const consulta = useReservas(useDemorado(texto.trim(), 250), estado, origen)
   return (
     <>
       <Titulo
@@ -58,6 +60,10 @@ export function Reservas({ hoy }: { hoy: string }) {
       <div className="filters">
         <input type="search" placeholder="Buscar por nombre, teléfono o habitación" aria-label="Buscar reservas" value={texto} onChange={(e) => setTexto(e.target.value)} />
         <Selector aria-label="Filtrar por estado" valor={estado} alCambiar={setEstado} opciones={FILTROS.map(([valor, texto]) => ({ valor, texto }))} />
+        <div className="filtro">
+          <label htmlFor={idOrigen}>Por dónde llegó</label>
+          <Selector id={idOrigen} valor={origen} alCambiar={setOrigen} opciones={[{ valor: '', texto: 'Todos' }, ...ORIGENES.map(([valor, texto]) => ({ valor, texto }))]} />
+        </div>
       </div>
       <Datos de={consulta}>
         {({ reservas }) => (

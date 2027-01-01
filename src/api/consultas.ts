@@ -4,7 +4,7 @@ import { rangoUtil } from '../lib/fechas.ts'
 import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
-  AltaReserva, AltaSena, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
+  Ajustes, AltaReserva, AltaSena, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
   ResultadoImportar, Sesion, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
 import { VACIABLES } from '../lib/comprobante.ts'
@@ -69,10 +69,10 @@ export const usePlanilla = (desde: string, hasta: string) =>
     placeholderData: keepPreviousData,
   })
 
-export const useReservas = (q: string, estado: string) =>
+export const useReservas = (q: string, estado: string, origen = '') =>
   useQuery({
-    queryKey: ['reservas', q, estado],
-    queryFn: ({ signal }) => pedir<{ reservas: Reserva[] }>('GET', `/api/reservas${consulta({ q, estado })}`, { signal }),
+    queryKey: ['reservas', q, estado, origen],
+    queryFn: ({ signal }) => pedir<{ reservas: Reserva[] }>('GET', `/api/reservas${consulta({ q, estado, origen })}`, { signal }),
     placeholderData: keepPreviousData,
   })
 
@@ -138,6 +138,8 @@ export const useTipos = () => useQuery({ queryKey: ['tipos'], queryFn: ({ signal
 export const admiteDesignar = (tipos: TipoHabitacion[] | undefined): boolean => !!tipos?.some((t) => t.personas !== undefined)
 export const useBloqueos = () => useQuery({ queryKey: ['bloqueos'], queryFn: ({ signal }) => pedir<{ bloqueos: Bloqueo[] }>('GET', '/api/bloqueos', { signal }) })
 
+export const useAjustes = () => useQuery({ queryKey: ['ajustes'], queryFn: ({ signal }) => pedir<Ajustes>('GET', '/api/ajustes', { signal }) })
+
 export const exportar = () => pedir<{ reservas: Reserva[] }>('GET', '/api/exportar', { limite: LARGO })
 
 /* ---------- Cambios ---------- */
@@ -185,6 +187,7 @@ async function cobrar(id: number, cobro: Cobro): Promise<ReservaDetalle> {
 }
 export const usePago = (id: number) => useCambio((cobro: Cobro) => cobrar(id, cobro))
 export const useSena = (id: number) => useCambio((d: AltaSena) => pedir<ReservaDetalle>('PUT', `/api/reservas/${id}/sena`, { cuerpo: d }))
+export const useGuardarAjustes = () => useCambio((d: Ajustes) => pedir<Ajustes>('PUT', '/api/ajustes', { cuerpo: d }), (c, r) => c.setQueryData(['ajustes'], r))
 /** Lo que hay guardado ahora, pedido aparte de las consultas: el refresco de un cambio no lo corta. */
 export function useTraerReserva(id: number) {
   const cliente = useQueryClient()

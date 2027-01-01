@@ -4,6 +4,21 @@ const fMiles = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 
 export const TOPE = 999_999_999_999
 
+/** El que se propone si no se pudo leer el ajuste. */
+export const RECARGO_INICIAL = 10
+
+/**
+ * Recargo en pesos enteros, mitad para arriba: la misma cuenta que hace la API. El producto es entero y exacto
+ * (como mucho TOPE × 100, por debajo de 2^53), así que no arrastra errores de coma flotante.
+ */
+export const recargoDe = (importe: number, pct: number): number => Math.floor((importe * pct + 50) / 100)
+
+/** Un porcentaje escrito a mano, de 0 a 100 y sin decimales. null si no se entiende. */
+export function leerPct(texto: string): number | null {
+  const t = texto.trim()
+  return /^\d{1,3}$/.test(t) && Number(t) <= 100 ? Number(t) : null
+}
+
 export const pesos = (n: number): string => fPesos.format(n)
 export const miles = (n: number): string => fMiles.format(n)
 

@@ -24,6 +24,7 @@ test('fuera de servicio: no se puede reservar hasta habilitarla', async ({ page,
   await page.goto('/#/habitaciones')
   const tarjeta = page.getByRole('article', { name: 'Habitación 23', exact: true })
   await tarjeta.getByRole('button', { name: 'Sacar de servicio' }).click()
+  await dialogo(page).getByRole('button', { name: 'Sacar de servicio' }).click()
   await expect(tarjeta).toContainText('Fuera de servicio')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await conLaLista(habitacionAlta(page), async (lista) => {
@@ -47,8 +48,10 @@ test('con reservas futuras no se puede sacar de servicio', async ({ page, api, p
   await page.goto('/#/habitaciones')
   const tarjeta = page.getByRole('article', { name: 'Habitación 24', exact: true })
   await tarjeta.getByRole('button', { name: 'Sacar de servicio' }).click()
-  await aviso(page, /24|reserva/i)
-  await expect(tarjeta.getByRole('button', { name: 'Sacar de servicio' })).toBeEnabled()
+  const d = dialogo(page)
+  await d.getByRole('button', { name: 'Sacar de servicio' }).click()
+  await expect(d.getByRole('alert')).toContainText(/24|reserva/i)
+  await expect(d.getByRole('button', { name: 'Sacar de servicio' })).toBeEnabled()
 })
 
 test('bloqueo por fechas: se crea, ocupa la planilla y se quita', async ({ page, api }) => {

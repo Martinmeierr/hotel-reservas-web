@@ -9,6 +9,7 @@ Había 15 `<select>` en el código. No había `<datalist>` ni listas desplegable
 | Pantalla | Campo | Opciones | Deshabilitadas | Claro | Oscuro |
 | --- | --- | --- | --- | --- | --- |
 | Reservas | Filtrar por estado (sin etiqueta visible) | 7 | No | Revisado | Revisado |
+| Reservas | Por dónde llegó | 7 | No | Revisado | Revisado |
 | Alta y edición de reserva | Habitación | 45 | Sí: ocupada, bloqueada, fuera de servicio o ya elegida | Revisado | Revisado |
 | Alta de reserva | Habitación 2 a 10 | 45 | Sí, igual que la anterior | Revisado | Revisado |
 | Alta y edición de reserva | Designar como (uno por habitación) | 1 + los tipos cargados | No | Revisado | Revisado |

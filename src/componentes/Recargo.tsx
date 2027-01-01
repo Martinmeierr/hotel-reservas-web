@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { useAjustes } from '../api/consultas.ts'
+import type { Medio } from '../api/tipos.ts'
+import { leerPct, pesos, RECARGO_INICIAL, recargoDe } from '../lib/plata.ts'
+import { Campo } from './Partes.tsx'
+
+const POR: Record<Medio, string> = { efectivo: 'efectivo', transferencia: 'transferencia', tarjeta: 'tarjeta', mercado_pago: 'Mercado Pago', otro: 'otro medio' }
+
+export interface DatosRecargo {
+  texto: string
+  escribir: (v: string) => void
+  /** null: lo escrito no es un porcentaje. */
+  pct: number | null
+  /** Todavía no se sabe qué proponer: no se puede cobrar. */
+  esperando: boolean
+  /** Por qué se propone lo que se propone, cuando no es el del ajuste. */
+  nota: string
+}
+
+/**
+ * El porcentaje de un cobro (la seña no lleva). Mientras nadie lo escribe, sigue al del ajuste.
+ * `usa`: si el medio lleva recargo.
+ */
+export function useRecargo(usa: boolean): DatosRecargo {
+  const ajustes = useAjustes()
+  const [escrito, escribir] = useState<string | null>(null)
+  const propuesto = ajustes.data?.recargo_pct ?? RECARGO_INICIAL
+  const texto = escrito ?? String(propuesto)
+  const falta = usa && escrito === null && ajustes.data === undefined
+  return {
+    texto, escribir, pct: leerPct(texto),
+    esperando: falta && !ajustes.isError,
+    nota: !falta ? '' : ajustes.isError ? `No se pudo leer el ajuste: se propone ${RECARGO_INICIAL} %. Revisalo antes de cobrar.` : 'Leyendo el recargo del ajuste…',
+  }
+}
+
+/** El porcentaje y la cuenta, que cambia en cada tecla. `importe`: lo que baja del saldo; null si no se puede calcular. */
+export function Recargo({ recargo, importe, medio, alEscribir }: { recargo: DatosRecargo; importe: number | null; medio: Medio; alEscribir: () => void }) {
+  const { texto, pct, esperando, nota } = recargo
+  const total = importe !== null && importe > 0 && pct !== null && !esperando ? { importe, recargo: recargoDe(importe, pct) } : null
+  return (
+    <div className="recargo">
+      <Campo etiqueta="Recargo (%)">
+        {(id) => (
+          <input
+            id={id} inputMode="numeric" autoComplete="off" maxLength={3} value={esperando ? '' : texto} aria-invalid={pct === null}
+            onChange={(e) => {
+              recargo.escribir(e.target.value)
+              alEscribir()
+            }}
+          />
+        )}
+      </Campo>
+      <div role="status">
+        {total && (
+          <dl>
+            <dt>Baja del saldo</dt><dd>{pesos(total.importe)}</dd>
+            <dt>Recargo {pct} % por {POR[medio]}</dt><dd>{pesos(total.recargo)}</dd>
+            <dt className="a-cobrar">A cobrar</dt><dd className="a-cobrar">{pesos(total.importe + total.recargo)}</dd>
+          </dl>
+        )}
+        {pct === null && <p className="hint saldo">El recargo va de 0 a 100, sin decimales.</p>}
+        {nota && <p className="hint">{nota}</p>}
+      </div>
+    </div>
+  )
+}

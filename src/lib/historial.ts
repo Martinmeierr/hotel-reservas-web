@@ -33,6 +33,8 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['importe', 'Importe', plata],
   ['fecha', 'Fecha del pago', fecha],
   ['medio', 'Medio', (v) => (typeof v === 'string' ? nombreMedio(v as Medio) : texto(v))],
+  ['recargo_pct', 'Recargo (%)', (v) => `${texto(v)} %`],
+  ['recargo', 'Recargo', plata],
   ['origen', 'Origen', (v) => (typeof v === 'string' && v ? nombreOrigen(v as Origen) : texto(v))],
   ['codigo_externo', 'Código externo', texto],
   ['desayuno', 'Desayuno', (v) => (v == null ? 'sin cargar' : texto(v))],
@@ -40,6 +42,9 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['estacionamiento', 'Estacionamiento', (v) => (typeof v === 'string' ? nombreEstacionamiento(v as Estacionamiento).toLowerCase() : 'sin cargar')],
   ['notas', 'Notas', texto],
 ]
+
+/** En éstos, no tener el dato es lo mismo que 0: lo anterior al recargo no los trae, y un 0 solo no dice nada. */
+const SIN_ES_CERO = new Set(['recargo_pct', 'recargo'])
 
 const igual = (a: unknown, b: unknown) => (a ?? '') === (b ?? '')
 const nombreEstado = (v: unknown) => (typeof v === 'string' && v in ESTADOS ? ESTADOS[v as Estado][0] : texto(v))
@@ -79,13 +84,14 @@ export function legible(c: Cambio): CambioLegible {
   const { antes, despues } = c
   const detalles: string[] = []
   for (const [campo, nombre, ver] of CAMPOS) {
-    const a = antes?.[campo]
-    const d = despues?.[campo]
+    const cero = SIN_ES_CERO.has(campo)
+    const a = antes?.[campo] ?? (cero ? 0 : undefined)
+    const d = despues?.[campo] ?? (cero ? 0 : undefined)
     if (antes && despues) {
       if (!igual(a, d)) detalles.push(`${nombre}: ${ver(a)} → ${ver(d)}`)
     } else {
       const v = (despues ?? antes)?.[campo]
-      if (v !== null && v !== undefined && v !== '') detalles.push(`${nombre}: ${ver(v)}`)
+      if (v !== null && v !== undefined && v !== '' && !(cero && v === 0)) detalles.push(`${nombre}: ${ver(v)}`)
     }
   }
   // Quitar la seña no cambia ningún dato del pago: sin esto no se vería cuánto era.

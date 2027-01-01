@@ -186,7 +186,7 @@ export const leerEstacionamiento = (c: Celda) =>
   leerOpcion<Estacionamiento>(c, (t) => (SI.test(t) ? 'si' : t === 'no' ? 'no' : VEHICULOS.find(([, r]) => r.test(t))?.[0]))
 
 export const leerOrigen = (c: Celda) =>
-  leerOpcion<Origen>(c, (t) => (/^booking( com)?$/.test(t) ? 'plataforma' : ORIGENES.find(([, nombre]) => normalizar(nombre) === t)?.[0]))
+  leerOpcion<Origen>(c, (t) => (/^booking( com)?$/.test(t) ? 'booking' : ORIGENES.find(([, nombre]) => normalizar(nombre) === t)?.[0]))
 
 const vacia = (c: Celda) => c === null || (typeof c === 'string' && c.trim() === '')
 

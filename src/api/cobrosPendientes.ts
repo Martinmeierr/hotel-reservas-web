@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Medio } from './tipos.ts'
 
-export interface Cobro { importe: number; medio: Medio; operacion: string }
+/** `recargo_pct` no va en efectivo, ni en un cobro guardado antes de que existiera: se repite tal cual. */
+export interface Cobro { importe: number; medio: Medio; operacion: string; recargo_pct?: number }
 /** `nuevo`: primer envío en curso. `duda`: terminó sin que se sepa si entró. `verificando`: se está repitiendo uno en duda. */
 export type EstadoCobro = 'nuevo' | 'duda' | 'verificando'
 export interface Pendiente { cobro: Cobro; estado: EstadoCobro }

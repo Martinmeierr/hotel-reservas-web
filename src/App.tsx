@@ -8,6 +8,7 @@ import { avisar } from './componentes/avisos.ts'
 import { lugares, ventanas } from './componentes/ventana.ts'
 import { NuevoBloqueo, VerBloqueo } from './dialogos/Bloqueos.tsx'
 import { CambiarClave } from './dialogos/CambiarClave.tsx'
+import { AjusteRecargo } from './dialogos/AjusteRecargo.tsx'
 import { ContextoDialogos, type Abierto } from './dialogos/contexto.ts'
 import { DetalleReserva } from './dialogos/DetalleReserva.tsx'
 import { EditarHabitacion } from './dialogos/EditarHabitacion.tsx'
@@ -45,6 +46,8 @@ function Dialogos({ d, hoy, fecha, seguir }: { d: Abierto; hoy: string; fecha: s
     case 'comprobante': return <VerComprobante id={d.id} fecha={fecha} alCerrar={() => (d.volver ? volver({ tipo: 'detalle', id: d.id }) : cerrar())} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo desde={fecha} alCerrar={cerrar} />
+    case 'sacar': return <NuevoBloqueo desde={fecha} sacar={d.habitacion} alCerrar={cerrar} />
+    case 'ajuste': return <AjusteRecargo alCerrar={cerrar} />
     case 'habitacion': return <EditarHabitacion h={d.habitacion} alCerrar={cerrar} />
     case 'tipos': return <Tipos alCerrar={cerrar} />
     case 'importar': return <Importar alCerrar={cerrar} />

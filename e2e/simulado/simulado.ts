@@ -6,7 +6,7 @@ import type {
   Bloqueo, Cambio, Choque, Estacionamiento, Estado, EstadoHab, FilaImportar, Habitacion, Medio, Origen, Pago, Reserva, ReservaDetalle, Tarea, TipoHabitacion,
 } from '../../src/api/tipos.ts'
 import { diasDelMes, diasEntre, esFecha, esMes, mesDe, sumarDias } from '../../src/lib/fechas.ts'
-import { miles } from '../../src/lib/plata.ts'
+import { miles, recargoDe } from '../../src/lib/plata.ts'
 import { FIRMA_INVENTADA } from './firma.ts'
 
 const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 129 130 131 132 133 135 136 137 138 139 140'.split(' ')
@@ -14,7 +14,7 @@ const NUMEROS = '1 2 3 4 5 6 7 8 10 11 13 15 16 18 19 22 23 24 25 26 27 28 29 30
 interface Hab { numero: string; orden: number; tipo: string; capacidad: number | null; tarifa_base: number | null; activa: boolean }
 interface T { id: number; reserva_id: number | null; habitacion: string; entrada: string; salida: string; motivo: string | null; activo: boolean; ocupada_el: number | null; ocupada_dia?: string; liberada_el: number | null; libero_dia: string | null; libero_fecha: string | null }
 interface R { id: number; nombre: string; telefono: string; documento: string; monto: number; estado: Estado; origen: Origen | null; codigo_externo: string; notas: string; desayuno: boolean | null; estacionamiento: Estacionamiento | null; grupo: number | null; comprobante: number; apellido: string; fecha_nacimiento: string | null; patente: string; pax: number | null; designacion: string | null; hora_entrada: string | null; hora_salida: string | null; desayuno_personas: number | null }
-interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null }
+interface P { id: number; reserva_id: number; importe: number; fecha: string; medio: Medio; es_sena: boolean; anulado_el: string | null; recargo_pct: number; recargo: number }
 interface L { habitacion: string; dia: string; fecha: string; tipo: Tarea['tipo']; orden: number }
 type Cuerpo = Record<string, unknown>
 
@@ -65,7 +65,8 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
   const historial: (Cambio & { reserva_id: number })[] = []
   const sesiones = new Set<string>()
   let claveActual = clave
-  const operaciones = new Map<string, { reserva: number; importe: number }>()
+  const operaciones = new Map<string, { reserva: number; importe: number; pct: number }>()
+  let recargoPct = 10
   let fallos = 0
   let tandas = 0
   let bloqueadoHasta = 0
@@ -156,6 +157,7 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     return {
       ...r, pax_calculado: calculados.has(r.comprobante), habitacion: actual.habitacion, entrada: primero.entrada, salida: ultimo.salida, noches: diasEntre(primero.entrada, ultimo.salida),
       sena: pagos.filter((p) => p.reserva_id === r.id && p.es_sena && !p.anulado_el).reduce((s, p) => s + p.importe, 0), pagado: suma, saldo: r.monto - suma,
+      recargos: pagos.filter((p) => p.reserva_id === r.id && !p.anulado_el).reduce((s, p) => s + p.recargo, 0),
       atrasada: (r.estado === 'alojado' && ultimo.salida < hoy()) || (r.estado === 'reservada' && primero.entrada < hoy() && hoy() < ultimo.salida),
     }
   }
@@ -214,11 +216,18 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
     if (s <= e) no(400, 'fechas_invalidas', 'La salida tiene que ser posterior a la entrada.')
   }
 
-  function agregarPago(r: R, importe: number, medio: Medio, es_sena: boolean, dia = calendario()) {
+  /** Un porcentaje de recargo: ausente o null, `undefined`. */
+  const leerPct = (c: Cuerpo, k: string): number | undefined => {
+    const n = entero(c, k)
+    return n === undefined || (n >= 0 && n <= 100) ? n : no(400, 'dato_invalido', 'El recargo va de 0 a 100.')
+  }
+  /** La seña nunca lleva recargo: sólo los pagos pasan `pct`. */
+  function agregarPago(r: R, importe: number, medio: Medio, es_sena: boolean, dia = calendario(), pct = 0) {
     if (dia > calendario()) no(400, 'fechas_invalidas', 'La fecha del pago no puede ser futura.')
     if (importe <= 0) no(400, 'importe_invalido', 'El importe tiene que ser mayor que cero.')
     if (pagado(r.id) + importe > r.monto) no(409, 'supera_saldo', es_sena ? 'La seña no puede superar el monto.' : 'El pago no puede superar el saldo.')
-    const p: P = { id: serie++, reserva_id: r.id, importe, fecha: dia, medio, es_sena, anulado_el: null }
+    const recargo_pct = medio === 'efectivo' ? 0 : pct
+    const p: P = { id: serie++, reserva_id: r.id, importe, fecha: dia, medio, es_sena, anulado_el: null, recargo_pct, recargo: recargoDe(importe, recargo_pct) }
     pagos.push(p)
     anotar(r.id, 'pago', null, p)
   }
@@ -608,10 +617,12 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       case 'GET reservas': {
         const est = q.get('estado') ?? 'activas'
         const b = sinAcentos(q.get('q') ?? '').trim()
+        const origen = q.get('origen') || null
+        if (origen !== null && !['telefono', 'whatsapp', 'mostrador', 'booking', 'plataforma', 'otro'].includes(origen)) no(400, 'dato_invalido', 'El dato «origen» no es una opción válida')
         // Nombre y apellido, juntos y en cualquier orden.
         const cumple = (r: Reserva) => [`${r.nombre} ${r.apellido}`, `${r.apellido} ${r.nombre}`, r.telefono, r.habitacion, r.codigo_externo].some((x) => sinAcentos(x).includes(b))
         return ok({
-          reservas: reservas.filter((r) => est === 'todas' || (est === 'activas' ? r.estado === 'reservada' || r.estado === 'alojado' : r.estado === est)).map(aReserva)
+          reservas: reservas.filter((r) => est === 'todas' || (est === 'activas' ? r.estado === 'reservada' || r.estado === 'alojado' : r.estado === est)).filter((r) => origen === null || r.origen === origen).map(aReserva)
             .filter((r) => !b || cumple(r)).sort((x, y) => x.entrada.localeCompare(y.entrada) || x.id - y.id),
         })
       }
@@ -624,16 +635,23 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
         const r = res(id)
         const operacion = texto(c, 'operacion')
         const previo = operacion === undefined ? undefined : operaciones.get(operacion)
+        const pedido = leerPct(c, 'recargo_pct')
+        const pct = c.medio === 'efectivo' ? 0 : (pedido ?? 0)
         if (previo) {
-          if (previo.reserva !== r.id || previo.importe !== entero(c, 'importe')) no(409, 'operacion_repetida', 'Ese cobro ya se registró con otros datos.')
+          if (previo.reserva !== r.id || previo.importe !== entero(c, 'importe') || (pedido !== undefined && pct !== previo.pct)) no(409, 'operacion_repetida', 'Ese cobro ya se registró con otros datos.')
           return ok(detalle(r), 201)
         }
         if (r.estado === 'cancelada' || r.estado === 'no_show') no(409, 'estado_no_permite', 'La reserva está cancelada.')
-        agregarPago(r, entero(c, 'importe') ?? 0, c.medio as Medio, false, texto(c, 'fecha'))
-        if (operacion !== undefined) operaciones.set(operacion, { reserva: r.id, importe: entero(c, 'importe') ?? 0 })
+        agregarPago(r, entero(c, 'importe') ?? 0, c.medio as Medio, false, texto(c, 'fecha'), pct)
+        if (operacion !== undefined) operaciones.set(operacion, { reserva: r.id, importe: entero(c, 'importe') ?? 0, pct })
         return ok(detalle(r), 201)
       }
       case 'PUT reservas/x/sena': return ok(detalle(editarSena(id, c)))
+      case 'GET ajustes': return ok({ recargo_pct: recargoPct })
+      case 'PUT ajustes': {
+        recargoPct = leerPct(c, 'recargo_pct') ?? no(400, 'dato_invalido', 'Falta el recargo.')
+        return ok({ recargo_pct: recargoPct })
+      }
       case 'GET firma': return ok({ imagen: FIRMA_INVENTADA })
       case 'POST pagos/x/anular': {
         const pago = pagos.find((x) => x.id === id) ?? no(404, 'no_existe', 'Ese pago no existe.')
@@ -646,8 +664,9 @@ export function crearSimulado({ momento, clave = '12345', ahora = () => performa
       case 'GET cobros': {
         const L = reservas.filter((r) => r.estado !== 'cancelada' && r.estado !== 'no_show').map(aReserva)
         const con = L.filter((r) => r.saldo > 0).sort((a, b) => a.entrada.localeCompare(b.entrada))
+        const delMes = pagos.filter((x) => !x.anulado_el && mesDe(x.fecha) === mesDe(calendario()))
         return ok({
-          cobrado_mes: pagos.filter((x) => !x.anulado_el && mesDe(x.fecha) === mesDe(calendario())).reduce((s, x) => s + x.importe, 0),
+          cobrado_mes: delMes.reduce((s, x) => s + x.importe, 0), recargos_mes: delMes.reduce((s, x) => s + x.recargo, 0),
           saldo_total: con.reduce((s, r) => s + r.saldo, 0), con_saldo: con.length, sin_sena: L.filter((r) => r.estado === 'reservada' && r.sena === 0).length, reservas: con,
         })
       }
