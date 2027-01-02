@@ -5,7 +5,7 @@ import { cadaCuanto } from '../lib/panaderia.ts'
 import { consulta, ErrorApi, esIncierto, pedir } from './cliente.ts'
 import { anotarCobro, cobroPendiente, olvidarCobro, type Cobro } from './cobrosPendientes.ts'
 import type {
-  Ajustes, AltaReserva, AltaSena, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
+  Ajustes, AltaReserva, AltaSena, Bloqueo, Cambio, Cobros, Disponibilidad, EdicionHorarios, EdicionReserva, FilaImportar, Habitacion, Planilla, Reserva, ReservaDetalle,
   ResultadoImportar, Sesion, Tablero, Tarea, TipoHabitacion,
 } from './tipos.ts'
 import { VACIABLES } from '../lib/comprobante.ts'
@@ -188,6 +188,7 @@ async function cobrar(id: number, cobro: Cobro): Promise<ReservaDetalle> {
 }
 export const usePago = (id: number) => useCambio((cobro: Cobro) => cobrar(id, cobro))
 export const useSena = (id: number) => useCambio((d: AltaSena) => pedir<ReservaDetalle>('PUT', `/api/reservas/${id}/sena`, { cuerpo: d }))
+export const useHorarios = (id: number) => useCambio((d: EdicionHorarios) => pedir<ReservaDetalle>('PUT', `/api/reservas/${id}/horarios`, { cuerpo: d }))
 export const useGuardarAjustes = () => useCambio((d: Ajustes) => pedir<Ajustes>('PUT', '/api/ajustes', { cuerpo: d }), (c, r) => c.setQueryData(['ajustes'], r))
 /** Lo que hay guardado ahora, pedido aparte de las consultas: el refresco de un cambio no lo corta. */
 export function useTraerReserva(id: number) {

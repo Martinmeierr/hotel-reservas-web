@@ -149,7 +149,7 @@ describe('designar al editar', () => {
     await guardar(t)
     await screen.findByText('Huésped')
     // El de la cuenta lo pone la API.
-    expect(cambio(t)).toEqual({ designacion: 'Doble Std' })
+    expect(cambio(t)).toEqual({ designacion: 'Doble Std', avisar_choque: true })
     expect(ver(t, id)).toMatchObject({ designacion: 'Doble Std', pax: 2 })
     expect(dato('Designada como')).toHaveTextContent('Doble Std')
     await t.usuario.click(boton('Ver historial de cambios'))
@@ -164,7 +164,7 @@ describe('designar al editar', () => {
     await t.usuario.type(pax(), '3')
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ designacion: 'Doble Std', pax: 3 })
+    expect(cambio(t)).toEqual({ designacion: 'Doble Std', pax: 3, avisar_choque: true })
     expect(ver(t, id).pax).toBe(3)
   })
   it('elegir una y arrepentirse deja el Pax escrito, y no manda nada', async () => {
@@ -203,7 +203,7 @@ describe('designar al editar', () => {
     expect(pax()).toHaveValue('')
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ designacion: null })
+    expect(cambio(t)).toEqual({ designacion: null, avisar_choque: true })
     expect(ver(t, id)).toMatchObject({ designacion: null, pax: null })
     expect(dato('Designada como')).toBeUndefined()
   })
@@ -228,7 +228,7 @@ describe('designar al editar', () => {
     await t.usuario.type(pax(), '7')
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ pax: 7 })
+    expect(cambio(t)).toEqual({ pax: 7, avisar_choque: true })
     expect(t.llamar<{ reservas: ReservaDetalle[] }>('GET', '/api/reservas').reservas.map((r) => r.pax)).toEqual([7, 7])
   })
   it('el Pax se puede dejar vacío', async () => {
@@ -238,7 +238,7 @@ describe('designar al editar', () => {
     await t.usuario.clear(pax())
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ pax: null })
+    expect(cambio(t)).toEqual({ pax: null, avisar_choque: true })
     expect(ver(t, id).pax).toBeNull()
   })
   it('en un grupo cuenta las otras, y el comprobante da lo mismo desde cualquiera', async () => {
@@ -273,7 +273,7 @@ describe('contra una API anterior', () => {
     await t.usuario.type(pax(), '3')
     await guardar(t)
     await altaCerrada()
-    expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, pax: 3, hora_entrada: '14:00', hora_salida: '10:00' })
+    expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, pax: 3, hora_entrada: '14:00', hora_salida: '10:00', avisar_choque: true })
   })
   it('tampoco deja vaciar el Pax, que ahí se perdería callado', async () => {
     const t = hotel()

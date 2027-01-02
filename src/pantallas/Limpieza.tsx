@@ -9,15 +9,23 @@ import { Circulo, Datos, Grupo, Pastilla, Titulo } from '../componentes/Partes.t
 import { MarcaReclamos } from '../componentes/Reclamos.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { hora } from '../lib/momentos.ts'
+import { plazoLimpieza } from '../lib/horarios.ts'
 import type { Tono } from '../lib/textos.ts'
 import { recordarMucama, ultimaMucama } from '../lib/ultimaMucama.ts'
 
 function porQue(t: Tarea): string {
-  const base =
-    t.tipo === 'repaso' ? (t.sigue ? `Sigue ${t.sigue}` : 'Sigue ocupada')
+  if (t.estado !== 'lista' && (t.desde || t.antes_de)) {
+    const [sale, hoyEntra] = [t.desde && `${t.sale ?? 'El huésped'} sale tarde`, t.entra && t.entra !== t.antes_de?.nombre && `hoy entra ${t.entra}`]
+    if (sale && !t.antes_de) return `${sale} · ${hoyEntra || 'no entra nadie hoy'}`
+    return [sale || quienEstuvo(t), hoyEntra, `entra ${t.antes_de?.nombre}, entrada temprana`].filter(Boolean).join(' · ')
+  }
+  const base = quienEstuvo(t)
+  return t.entra ? `${base}. Hoy entra ${t.entra}` : base
+}
+function quienEstuvo(t: Tarea): string {
+  return t.tipo === 'repaso' ? (t.sigue ? `Sigue ${t.sigue}` : 'Sigue ocupada')
     : t.estado === 'espera' ? `Sale hoy ${t.sale ?? 'el huésped'}, todavía en la habitación`
     : t.sale ? `Salió ${t.sale}` : 'Quedó sin limpiar'
-  return t.entra ? `${base}. Hoy entra ${t.entra}` : base
 }
 
 /** «¿Quién la limpió?»: un toque marca. La última elegida queda resaltada y con el foco. */
@@ -45,6 +53,8 @@ function Quien({ id, mucamas, ocupado, marcar, cerrar }: { id: string; mucamas: 
 }
 
 interface Extra {
+  /** La del calendario. */
+  fecha: string
   /** Las activas. Vacío: se marca con un toque, sin preguntar. */
   mucamas: Mucama[]
   /** Todavía no se sabe si hay mucamas cargadas. */
@@ -54,13 +64,15 @@ interface Extra {
   reclamos: Reclamo[] | undefined
 }
 
-function Tarjeta({ t, mucamas, esperando, sinLista, reclamos }: { t: Tarea } & Extra) {
+function Tarjeta({ t, fecha, mucamas, esperando, sinLista, reclamos }: { t: Tarea } & Extra) {
   const marcar = useMarcarLimpieza()
   const [eligiendo, setEligiendo] = useState(false)
   const panel = useId()
   const abre = useRef<HTMLButtonElement>(null)
   /** Dos toques seguidos llegan antes de que el botón se deshabilite. */
   const enviando = useRef(false)
+  const pendiente = t.estado !== 'lista'
+  const plazo = pendiente ? plazoLimpieza(t, fecha) : ''
   const tono: Tono = t.estado === 'lista' ? 'ok' : t.urgente ? 'dirty' : t.tipo === 'a_fondo' ? 'dep' : 'muted'
   const cambiar = (lista: boolean, mucama_id?: number) => {
     if (enviando.current) return
@@ -78,8 +90,9 @@ function Tarjeta({ t, mucamas, esperando, sinLista, reclamos }: { t: Tarea } & E
     <article className="lc" aria-label={`Habitación ${t.habitacion}`}>
       <div className="r1">
         <Circulo habitacion={t.habitacion} tono={tono} />
-        <Pastilla tono={t.tipo === 'a_fondo' ? 'dep' : 'block'}>{t.tipo === 'a_fondo' ? 'A fondo' : 'Repaso'}</Pastilla>
-        {t.urgente && t.estado !== 'lista' && <Pastilla tono="dirty">Entra hoy</Pastilla>}
+        <Pastilla tono={t.tipo === 'a_fondo' ? 'dep' : 'block'}>{t.tipo === 'a_fondo' ? 'A fondo' : 'Repaso'}{plazo && ` · ${plazo}`}</Pastilla>
+        {t.urgente && pendiente && t.antes_de?.nombre !== (t.entra ?? undefined) && <Pastilla tono="dirty">Entra hoy</Pastilla>}
+        {plazo && (t.antes_de ? <Pastilla tono="acc">Primero</Pastilla> : <Pastilla tono="dep">Más tarde</Pastilla>)}
       </div>
       <p>{t.tipo_habitacion} · {porQue(t)}</p>
       <MarcaReclamos habitacion={t.habitacion} de={reclamos} />
@@ -114,12 +127,12 @@ function Seccion({ titulo, tareas, vacio, extra }: { titulo: string; tareas: Tar
   )
 }
 
-export function Limpieza() {
+export function Limpieza({ fecha }: { fecha: string }) {
   const consulta = useLimpieza()
   const { abrir } = useDialogos()
   const mucamas = useMucamas()
   const reclamos = useTablero().data?.reclamos
-  const extra: Extra = { mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.data === undefined && !noSePudo(mucamas), sinLista: noSePudo(mucamas), reclamos }
+  const extra: Extra = { fecha, mucamas: mucamas.data?.mucamas.filter((m) => m.activa) ?? [], esperando: mucamas.data === undefined && !noSePudo(mucamas), sinLista: noSePudo(mucamas), reclamos }
   return (
     <>
       <Titulo titulo="Limpieza" botones={<><button type="button" className="btn" onClick={() => abrir({ tipo: 'mucamas' })}>Mucamas</button><button type="button" className="btn" onClick={() => abrir({ tipo: 'historialLimpieza' })}>Historial</button></>}>

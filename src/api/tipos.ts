@@ -44,6 +44,8 @@ export interface Reserva {
   /** HH:MM */
   hora_entrada: string | null
   hora_salida: string | null
+  /** Lo que se cobra por el horario especial, aparte de `monto`. Ya está en `saldo`. Ausente si la API es anterior. */
+  adicional?: number
   desayuno_personas: number | null
   atrasada: boolean
   /** Suma del recargo de los pagos vigentes. No entra en `pagado` ni en `saldo`. */
@@ -57,7 +59,7 @@ export interface AltaSena { importe: number; medio?: Medio; fecha?: string; ante
 /** `recargo_pct` es sólo el que se propone al cobrar: la API no lo aplica sola. */
 export interface Ajustes { recargo_pct: number }
 
-export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'designacion' | 'monto' | 'sena' | 'pagado' | 'saldo'>
+export type DeGrupo = Pick<Reserva, 'id' | 'habitacion' | 'entrada' | 'salida' | 'estado' | 'designacion' | 'monto' | 'adicional' | 'sena' | 'pagado' | 'saldo'>
 
 export interface ReservaDetalle extends Reserva {
   tramos: Tramo[]
@@ -69,6 +71,25 @@ export interface ReservaDetalle extends Reserva {
   grupo_reservas: DeGrupo[]
   /** Los pendientes de su habitación, si está reservada o alojada. Ausente si la API es anterior. */
   reclamos?: Reclamo[]
+  /** Con quién se pisan sus horarios. Ausente si la API es anterior. */
+  choques_horario?: ChoqueHorario[]
+}
+
+/** Dos reservas en la misma habitación, el mismo día: una sale después de la hora a la que entra la otra. */
+export interface ChoqueHorario { habitacion: string; fecha: string; sale: ParteChoque; entra: ParteChoque }
+/** `reserva_id` null: la que se está dando de alta. */
+export interface ParteChoque { reserva_id: number | null; nombre: string; hora: string }
+/** Lo que no va, no cambia. `avisar_choque`: si el cambio produce un choque, no guarda y contesta 409 `horario_pisado`. */
+export interface EdicionHorarios { hora_entrada?: string; hora_salida?: string; adicional?: number; avisar_choque?: boolean }
+/** En un choque, `reserva_id`, `nombre` y `hora` son de quien sale, y `otra` es quien entra. */
+export interface HorarioEspecial {
+  tipo: 'salida_tardia' | 'entrada_temprana' | 'choque'
+  habitacion: string
+  fecha: string
+  reserva_id: number
+  nombre: string
+  hora: string
+  otra: { reserva_id: number; nombre: string; hora: string } | null
 }
 
 export type EstadoHab = 'fuera_de_servicio' | 'bloqueada' | 'sale_hoy' | 'recambio' | 'para_limpiar' | 'entra_hoy' | 'ocupada' | 'libre'
@@ -84,6 +105,8 @@ export interface Habitacion {
   activa: boolean
   estado: EstadoHab
   detalle: string | null
+  /** Sólo si sale hoy, tarde, y todavía no se fue. */
+  hora_salida?: string | null
 }
 
 export interface Choque { habitacion: string; nombre: string; entrada: string; salida: string; reserva_id: number | null }
@@ -107,6 +130,9 @@ export interface Barra {
   salida: string
   nombre: string
   estado: Estado | 'bloqueo'
+  /** La hora, sólo si es especial y en el primer tramo de la reserva (`entra`) o en el último (`sale`). */
+  entra?: string | null
+  sale?: string | null
 }
 /**
  * `hoy` es el día del hotel, que cambia a las 10:00; `fecha`, la del calendario, que cambia a medianoche.
@@ -144,6 +170,8 @@ export interface Tablero {
   /** null si no es el de hoy. Estos dos faltan si la API es anterior. */
   medialunas?: ResumenMedialunas | null
   reclamos?: Reclamo[]
+  /** Salidas tardías, entradas tempranas y choques, ya en orden. */
+  horarios?: HorarioEspecial[]
 }
 
 export interface Tarea {
@@ -158,6 +186,10 @@ export interface Tarea {
   /** Quién la dejó lista y cuándo (ISO). Ausentes si la API es anterior. */
   quien?: string | null
   hecha_el?: string | null
+  /** Desde qué hora se puede limpiar: quien sale hoy lo hace tarde y todavía no se fue. */
+  desde?: string | null
+  /** La entrada temprana que la espera. */
+  antes_de?: { fecha: string; hora: string; nombre: string } | null
 }
 
 export interface Cobros { cobrado_mes: number; recargos_mes: number; saldo_total: number; con_saldo: number; sin_sena: number; reservas: Reserva[] }
@@ -192,6 +224,7 @@ export interface AltaReserva {
   hora_entrada?: string
   hora_salida?: string
   desayuno_personas?: number
+  avisar_choque?: boolean
 }
 export type EdicionReserva = Partial<Omit<AltaReserva, 'habitaciones' | 'designaciones' | 'sena' | 'medio_sena'>>
 

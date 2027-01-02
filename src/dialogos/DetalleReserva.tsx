@@ -8,12 +8,14 @@ import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { Dialogo } from '../componentes/Dialogo.tsx'
 import { Recargo, useRecargo } from '../componentes/Recargo.tsx'
 import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
+import { ChoquesDetalle } from '../componentes/ChoqueHorario.tsx'
 import { AvisoDetalle } from '../componentes/Reclamos.tsx'
 import { aLaVista, BotonConfirmar, Campo, Datos, Pastilla, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { numeroComprobante, sumar, vigentes } from '../lib/comprobante.ts'
 import { corta, mayuscula, momento, numerica } from '../lib/fechas.ts'
 import { legible } from '../lib/historial.ts'
+import { adicionalDe, horarioDe } from '../lib/horarios.ts'
 import { leerImporte, miles, pesos, recargoDe } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
 import { MEDIOS, nombreCompleto, nombreDesayuno, nombreEstacionamiento, nombreMedio, nombreOrigen, SIN_CARGAR, textoChoque } from '../lib/textos.ts'
@@ -28,6 +30,7 @@ const avisarSiNoSeVe = (e: unknown) => { if (ventanas.actual?.minimizada()) avis
 function Grupo({ r, ver }: { r: ReservaDetalle; ver: (id: number) => void }) {
   const titulo = useId()
   const cuentan = vigentes(r.grupo_reservas)
+  const especial = cuentan.reduce((s, g) => s + adicionalDe(g), 0)
   return (
     <section className="grupo" aria-labelledby={titulo}>
       <h3 id={titulo}>Reservadas juntas</h3>
@@ -40,14 +43,17 @@ function Grupo({ r, ver }: { r: ReservaDetalle; ver: (id: number) => void }) {
           </li>
         ))}
       </ul>
-      <p className="hint">Total del grupo: {pesos(sumar(cuentan, 'monto'))} · seña {pesos(sumar(cuentan, 'sena'))} · saldo {pesos(sumar(cuentan, 'saldo'))}</p>
+      <p className="hint">Total del grupo: {pesos(sumar(cuentan, 'monto') + especial)}{especial > 0 && ` (con ${pesos(especial)} de horario especial)`} · seña {pesos(sumar(cuentan, 'sena'))} · saldo {pesos(sumar(cuentan, 'saldo'))}</p>
     </section>
   )
 }
 
-function Ficha({ r, editandoSena, editarSena, boton }: { r: ReservaDetalle; editandoSena: boolean; editarSena: () => void; boton: Ref<HTMLButtonElement> }) {
+function Ficha({ r, editandoSena, editarSena, boton, cambiarHorarios }: { r: ReservaDetalle; editandoSena: boolean; editarSena: () => void; boton: Ref<HTMLButtonElement>; cambiarHorarios: () => void }) {
   const sena = comoSeSeno(r)
-  const horarios = [r.hora_entrada && `entra ${r.hora_entrada}`, r.hora_salida && `sale ${r.hora_salida}`].filter(Boolean).join(' · ')
+  const { entrada, salida } = horarioDe(r)
+  // Una API anterior no cambia los horarios sueltos: se ve lo cargado, como siempre.
+  const conHorarios = r.adicional !== undefined
+  const horarios = conHorarios ? `entra ${entrada} · sale ${salida}` : [r.hora_entrada && `entra ${r.hora_entrada}`, r.hora_salida && `sale ${r.hora_salida}`].filter(Boolean).join(' · ')
   return (
     <dl className="dl">
       <dt>Huésped</dt><dd>{nombreCompleto(r)}</dd>
@@ -60,11 +66,12 @@ function Ficha({ r, editandoSena, editarSena, boton }: { r: ReservaDetalle; edit
       {r.tramos.length > 1 && (
         <><dt>Habitaciones</dt><dd>{r.tramos.map((t) => <div key={t.id}>{t.habitacion}: {corta(t.entrada)} a {corta(t.salida)}{t.liberada ? ' (ya la dejó)' : ''}</div>)}</dd></>
       )}
-      {horarios && <><dt>Horarios</dt><dd>{mayuscula(horarios)}</dd></>}
+      {horarios && <><dt>Horarios</dt><dd className="dl-sena">{mayuscula(horarios)}{conHorarios && (r.estado === 'reservada' || r.estado === 'alojado') && <button type="button" className="enlace" onClick={cambiarHorarios}>Cambiar horarios</button>}</dd></>}
       <dt>Desayuno</dt><dd>{nombreDesayuno(r.desayuno, r.desayuno_personas) || SIN_CARGAR}</dd>
       <dt>Estacionamiento</dt><dd>{nombreEstacionamiento(r.estacionamiento) || SIN_CARGAR}</dd>
       {r.patente && <><dt>Patente</dt><dd>{r.patente}</dd></>}
       <dt>Monto</dt><dd>{pesos(r.monto)}</dd>
+      {adicionalDe(r) > 0 && <><dt>Horario especial</dt><dd>{pesos(adicionalDe(r))}</dd></>}
       <dt>Seña</dt>
       <dd className="dl-sena">
         {pesos(r.sena)}
@@ -217,7 +224,7 @@ const HECHO: Record<Accion, (r: ReservaDetalle, antes: ReservaDetalle) => string
   mudar: (r) => `Mudanza hecha: ahora está en la ${r.habitacion}`,
 }
 
-function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
+function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante, cambiarHorarios }: {
   r: ReservaDetalle
   hoy: string
   fecha: string
@@ -225,6 +232,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   cambiar: () => void
   ver: (id: number) => void
   verComprobante: () => void
+  cambiarHorarios: () => void
 }) {
   const accion = useAccion(r.id)
   useOcupado(accion.isPending)
@@ -249,7 +257,8 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   return (
     <>
       <div className="mdl-b">
-        <Ficha r={r} editandoSena={editandoSena} editarSena={() => setEditandoSena(true)} boton={botonSena} />
+        <Ficha r={r} editandoSena={editandoSena} editarSena={() => setEditandoSena(true)} boton={botonSena} cambiarHorarios={() => antesDe(cambiarHorarios)} />
+        <ChoquesDetalle r={r} ver={ver} />
         {editandoSena && <EditarSena r={r} fecha={fecha} alTerminar={() => setEditandoSena(false)} />}
         {r.grupo_reservas.length > 1 && <Grupo r={r} ver={(id) => antesDe(() => ver(id))} />}
         {reservada && !r.puede_checkin && r.motivo_no_checkin && (
@@ -289,7 +298,7 @@ function Contenido({ r, hoy, fecha, editar, cambiar, ver, verComprobante }: {
   )
 }
 
-export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVerComprobante }: {
+export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVerComprobante, alCambiarHorarios }: {
   id: number
   hoy: string
   fecha: string
@@ -297,6 +306,7 @@ export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVe
   alEditar: (r: ReservaDetalle) => void
   alVer: (id: number) => void
   alVerComprobante: () => void
+  alCambiarHorarios: () => void
 }) {
   const consulta = useReserva(id)
   const [cambiando, setCambiando] = useState(false)
@@ -310,7 +320,7 @@ export function DetalleReserva({ id, hoy, fecha, alCerrar, alEditar, alVer, alVe
         ? <div className="mdl-b"><Datos de={consulta}>{() => null}</Datos></div>
         : cambiando
           ? <CambioHabitacion r={r} hoy={hoy} alTerminar={() => setCambiando(false)} />
-          : <Contenido r={r} hoy={hoy} fecha={fecha} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} />}
+          : <Contenido r={r} hoy={hoy} fecha={fecha} editar={() => alEditar(r)} cambiar={() => setCambiando(true)} ver={alVer} verComprobante={alVerComprobante} cambiarHorarios={alCambiarHorarios} />}
     </Dialogo>
   )
 }

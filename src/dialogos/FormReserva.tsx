@@ -1,15 +1,17 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { admiteDesignar, useAlta, useDisponibilidad, useEdicion, useHabitaciones, useTipos } from '../api/consultas.ts'
-import type { AltaReserva, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
+import type { AltaReserva, ChoqueHorario, EdicionReserva, Estacionamiento, Medio, Origen, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { CampoTexto } from '../componentes/CampoTexto.tsx'
+import { PieChoque, SE_PISA } from '../componentes/ChoqueHorario.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
 import { aLaVista, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { vigentes } from '../lib/comprobante.ts'
 import { corta, diasEntre, esFecha, fechaUtil, rangoUtil, sumarDias } from '../lib/fechas.ts'
+import { adicionalDe, HABITUAL, horarioDe } from '../lib/horarios.ts'
 import { ayudaPax, completarPax, EJEMPLO_PAX, contar, escribirPax, paxGuardado, type Linea, type Pax } from '../lib/pax.ts'
 import { leerImporte, miles, pesos } from '../lib/plata.ts'
 import { enumerar, plural } from '../lib/texto.ts'
@@ -25,6 +27,8 @@ interface Props {
   fecha: string
   alCerrar: () => void
   alGuardar: (r: ReservaDetalle) => void
+  /** La otra reserva de un choque de horarios. */
+  alVer: (id: number) => void
 }
 
 interface Borrador {
@@ -107,7 +111,7 @@ function errorServidor(e: unknown, esAlta: boolean, repetida: boolean): Resultad
   return { tono: 'bad', fuerte: 'No se guardó.', resto: mensajeDe(e) }
 }
 
-export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, fecha, alCerrar, alGuardar }: Props) {
+export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, fecha, alCerrar, alGuardar, alVer }: Props) {
   const [d, setD] = useState<Borrador>(() => ({
     entrada: r?.entrada ?? entradaInicial ?? hoy,
     salida: r?.salida ?? sumarDias(entradaInicial ?? hoy, 1),
@@ -136,11 +140,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const [fechada, setFechada] = useState(false)
   /** Como estaba antes de que nadie tocara nada: lo que propone el sistema no cuenta como cargado. */
   const [inicial, setInicial] = useState(d)
+  /** `choques`: no se guardó porque el horario se pisa, y hay que decidir. */
+  const [error, setError] = useState<(Resultado & { choques?: ChoqueHorario[] }) | null>(null)
   // A las 10 el alta que nadie fechó pasa al día nuevo: si no, guardaría una noche que ya terminó.
   const [dia, setDia] = useState(hoy)
   if (dia !== hoy) {
     setDia(hoy)
     if (!r && !entradaInicial && !fechada && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
+      setError(null)
       setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
       setInicial({ ...inicial, entrada: hoy, salida: sumarDias(hoy, 1) })
     }
@@ -149,7 +156,6 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const [monto, setMonto] = useState(r ? miles(r.monto) : '')
   /** Para cuántas noches se escribió o se confirmó ese total; 0, todavía ninguna. */
   const [nochesDelTotal, setNochesDelTotal] = useState(r ? diasEntre(r.entrada, r.salida) : 0)
-  const [error, setError] = useState<Resultado | null>(null)
   /** Un guardado sin respuesta: el aviso queda hasta que otro la tenga, cambie lo que cambie el formulario. */
   const [duda, setDuda] = useState<Resultado | null>(null)
   /** Las habitaciones de un alta que quedó sin respuesta: pudo haberse guardado. */
@@ -157,6 +163,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const enviando = useRef(false)
   const idPax = useId()
   const nombre = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   const comprobante = useRef<HTMLDetailsElement>(null)
   const estadia = useRef<HTMLDivElement>(null)
   /** La línea que se completó desde la planilla y hay que mostrar. */
@@ -193,12 +200,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const revision: Resultado = disponibilidad.isError && controla && !habitaciones
     ? { tono: 'bad', fuerte: 'No se pudo controlar la disponibilidad.', resto: mensajeDe(disponibilidad.error) }
     : revisar({
-        entrada: d.entrada, salida: d.salida, salidaMinima: alojado && d.salida !== r.salida ? fecha : undefined, habitacion: d.habitacion, otras: d.otras, monto: monto.trim() === '' ? undefined : total, sena: importe(d.sena), pagado: r?.pagado ?? 0,
+        entrada: d.entrada, salida: d.salida, salidaMinima: alojado && d.salida !== r.salida ? fecha : undefined, habitacion: d.habitacion, otras: d.otras, monto: monto.trim() === '' ? undefined : total, sena: importe(d.sena), pagado: r?.pagado ?? 0, adicional: r ? adicionalDe(r) : 0,
         habitaciones: controla ? habitaciones : null,
       })
   const ocupadaPorEsa = opciones.some((h) => !h.libre && h.choque && h.choque.reserva_id !== null && todas.includes(h.numero) && dudosas.includes(h.numero))
-  const mensaje = error ?? (ocupadaPorEsa && revision.tono === 'bad' ? { ...revision, resto: `${revision.resto} ${PUEDE_SER_ESA}` } : revision)
+  const mensaje = (revision.tono === 'bad' && error?.choques ? null : error) ?? (ocupadaPorEsa && revision.tono === 'bad' ? { ...revision, resto: `${revision.resto} ${PUEDE_SER_ESA}` } : revision)
   const guardando = alta.isPending || edicion.isPending
+  const horas = horarioDe(d)
+  const sobraAdicional = r && adicionalDe(r) > 0 && !horas.temprana && !horas.tardia
 
   const [tipos, lasHabitaciones] = [useTipos(), useHabitaciones()]
   // El Pax es el de todo el grupo: hay que saber cómo están designadas las otras.
@@ -302,24 +311,26 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     }
   }
 
-  async function guardar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  /** `avisarChoque`: si el horario se pisa con otra reserva, no guarda y pregunta. */
+  async function guardar(formulario: HTMLFormElement, avisarChoque = true) {
     if (enviando.current || revision.tono !== 'ok' || faltaConfirmar) return
     if (!d.nombre.trim()) {
       setError({ tono: 'bad', fuerte: 'Falta el nombre.', resto: '' })
       nombre.current?.focus()
       return
     }
-    const falta = revisarOpcionales(d, r, fecha, !admiteDesignar(tipos.data?.tipos), e.currentTarget)
+    const falta = revisarOpcionales(d, r, fecha, !admiteDesignar(tipos.data?.tipos), formulario)
     if (falta) {
       setError({ tono: 'bad', fuerte: 'No se puede guardar.', resto: falta.que })
-      const campo = e.currentTarget.elements.namedItem(falta.campo)
+      const campo = formulario.elements.namedItem(falta.campo)
       if (comprobante.current?.contains(campo as Node)) comprobante.current.open = true
       if (campo instanceof HTMLElement) campo.focus()
       return
     }
     enviando.current = true
-    setError(null)
+    // La pregunta sigue a la vista hasta saber cómo terminó.
+    if (avisarChoque) setError(null)
+    const aviso = avisarChoque ? { avisar_choque: true } : {}
     try {
       let guardada: ReservaDetalle
       if (r) {
@@ -328,7 +339,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           alGuardar(r)
           return
         }
-        guardada = await edicion.mutateAsync(c)
+        guardada = await edicion.mutateAsync({ ...c, ...aviso })
       } else {
         const sena = importe(d.sena) ?? 0
         const cuerpo: AltaReserva = {
@@ -345,6 +356,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           ...(d.designaciones.some(Boolean)
             ? { pax, ...(d.otras.length ? { designaciones: d.designaciones.map((x) => x || null) } : { designacion: d.designaciones[0] ?? null }) }
             : pax !== null && { pax }),
+          ...aviso,
         }
         guardada = await alta.mutateAsync(cuerpo)
       }
@@ -352,6 +364,11 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       avisar(`Reserva guardada: ${d.otras.length ? `habitaciones ${enumerar(todas)}` : `habitación ${guardada.habitacion}`}, ${plural(guardada.noches, 'noche')}`)
       alGuardar(guardada)
     } catch (err) {
+      if (err instanceof ErrorApi && err.codigo === 'horario_pisado' && err.horarios.length) {
+        setDuda(null)
+        setError({ tono: 'bad', fuerte: SE_PISA, resto: '', choques: err.horarios })
+        return
+      }
       if (!r && esIncierto(err)) setDudosas((l) => [...l, ...todas])
       const respuesta = errorServidor(err, !r, todas.some((h) => dudosas.includes(h)))
       setDuda(esIncierto(err) ? respuesta : null)
@@ -359,6 +376,14 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     } finally {
       enviando.current = false
     }
+  }
+
+  // Si mientras tanto apareció otro problema, eso va primero.
+  const choques = revision.tono === 'ok' && !faltaConfirmar ? error?.choques : undefined
+  function cambiarHora(cual: string) {
+    const campo = form.current?.elements.namedItem(cual)
+    setError(null)
+    if (campo instanceof HTMLElement) campo.focus()
   }
 
   // De 00:00 a 10:00 se propone la noche que está terminando: sirve para el que llega de madrugada, no para el de la mañana.
@@ -374,10 +399,17 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
       tipo={r ? 'edicion' : 'alta'} titulo={r ? 'Editar reserva' : 'Nueva reserva'} tamano="l" extra={deMadrugada}
       alCerrar={alCerrar} ocupado={guardando} sinGuardar={sinGuardar} incierto={duda ? 'revisá Reservas' : undefined} resumen={resumen} {...(!r && { alCompletar: completar })}
     >
-      <form className="mdl-form" onSubmit={(e) => void guardar(e)} noValidate>
+      <form
+        ref={form} className="mdl-form" noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          // Con la pregunta a la vista, Enter no la contesta.
+          if (!choques) void guardar(e.currentTarget)
+        }}
+      >
         <div className="mdl-b">
           <GrupoCampos
-            titulo="Estadía"
+            titulo="Estadía y servicios"
             grilla={estadia}
             nota={
               <>
@@ -385,14 +417,22 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                   <button type="button" className="enlace" onClick={() => ponerHabitaciones({ otras: [...d.otras, ''], designaciones: [...d.designaciones, ''] })}>Agregar otra habitación</button>
                 )}
                 {(alojado || (variosTramos && !cerrada)) && <p className="hint">Para pasarlo a otra, usá «Cambiar de habitación» en la reserva.</p>}
+                {r && !cerrada && (!r.hora_entrada || !r.hora_salida) && r.adicional !== undefined && <p className="hint">Sin hora cargada vale la habitual: entra {HABITUAL.entrada}, sale {HABITUAL.salida}.</p>}
+                {sobraAdicional && <p className="msg info" role="status"><b>Sigue el adicional de {pesos(adicionalDe(r))}.</b> Con las horas habituales quizás ya no va: se saca desde «Cambiar horarios».</p>}
               </>
             }
           >
             <Campo etiqueta="Entrada">
               {(id) => <input id={id} type="date" required disabled={alojado || cerrada} value={d.entrada} onChange={(e) => poner({ entrada: e.target.value })} />}
             </Campo>
+            <Campo etiqueta="Hora de entrada">
+              {(id) => <input id={id} name="hora_entrada" type="time" autoComplete="off" value={d.hora_entrada} onChange={(e) => poner({ hora_entrada: e.target.value })} />}
+            </Campo>
             <Campo etiqueta="Salida">
               {(id) => <input id={id} type="date" required disabled={cerrada} min={alojado ? fecha : undefined} value={d.salida} onChange={(e) => poner({ salida: e.target.value })} />}
+            </Campo>
+            <Campo etiqueta="Hora de salida">
+              {(id) => <input id={id} name="hora_salida" type="time" autoComplete="off" value={d.hora_salida} onChange={(e) => poner({ hora_salida: e.target.value })} />}
             </Campo>
             <Campo clase="is-2" etiqueta="Habitación">
               {(id) => (
@@ -421,6 +461,27 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 {designar(i + 1)}
               </Fragment>
             ))}
+            <Campo etiqueta="Desayuno">
+              {(id) => (
+                <Selector
+                  id={id} valor={d.desayuno} alCambiar={(v) => poner({ desayuno: v as Borrador['desayuno'] })}
+                  opciones={[...(r?.desayuno == null ? [{ valor: '', texto: SIN_CARGAR }] : []), { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]}
+                />
+              )}
+            </Campo>
+            {d.desayuno === 'si' && (
+              <Campo etiqueta={d.otras.length > 0 ? 'Desayunos por hab.' : 'Desayuno para cuántos'}>
+                {(id) => <input id={id} name="desayuno_personas" inputMode="numeric" autoComplete="off" maxLength={2} value={d.desayuno_personas} onChange={(e) => poner({ desayuno_personas: e.target.value })} />}
+              </Campo>
+            )}
+            <Campo etiqueta="Estacionamiento">
+              {(id) => (
+                <Selector
+                  id={id} valor={d.estacionamiento} alCambiar={(v) => poner({ estacionamiento: v as Borrador['estacionamiento'] })}
+                  opciones={[...(r?.estacionamiento == null ? [{ valor: '', texto: SIN_CARGAR }] : []), ...ESTACIONAMIENTOS.map(([valor, texto]) => ({ valor, texto }))]}
+                />
+              )}
+            </Campo>
           </GrupoCampos>
           <GrupoCampos titulo="Huésped" nota={<p id={idPax} className="hint" aria-live="polite">{sobrePax}</p>}>
             <Campo etiqueta="Nombre">
@@ -447,7 +508,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               {(id) => <input id={id} disabled={alojado || cerrada} autoComplete="off" maxLength={60} placeholder="Opcional" value={d.codigo_externo} onChange={(e) => poner({ codigo_externo: e.target.value })} />}
             </Campo>
           </GrupoCampos>
-          <GrupoCampos titulo="Pago y servicios" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.{d.desayuno === 'si' && ' Los desayunos, los de cada una.'}</p>}>
+          <GrupoCampos titulo="Pago" nota={d.otras.length > 0 && <p className="hint">El precio y la seña son el total de las {todas.length} habitaciones.{d.desayuno === 'si' && ' Los desayunos, los de cada una.'}</p>}>
             <CampoPesos clase="is-2" etiqueta="Precio total de la estadía ($)" disabled={cerrada} valor={monto} alCambiar={(v) => { setError(null); setMonto(v); if (noches > 0) setNochesDelTotal(noches) }} />
             {!r && <CampoPesos etiqueta="Seña recibida ($)" valor={d.sena} alCambiar={(v) => poner({ sena: v })} />}
             {!r && (
@@ -457,29 +518,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 )}
               </Campo>
             )}
-            <Campo etiqueta="Desayuno">
-              {(id) => (
-                <Selector
-                  id={id} valor={d.desayuno} alCambiar={(v) => poner({ desayuno: v as Borrador['desayuno'] })}
-                  opciones={[...(r?.desayuno == null ? [{ valor: '', texto: SIN_CARGAR }] : []), { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]}
-                />
-              )}
-            </Campo>
-            {d.desayuno === 'si' && (
-              <Campo etiqueta={d.otras.length > 0 ? 'Desayunos por hab.' : 'Desayuno para cuántos'}>
-                {(id) => <input id={id} name="desayuno_personas" inputMode="numeric" autoComplete="off" maxLength={2} value={d.desayuno_personas} onChange={(e) => poner({ desayuno_personas: e.target.value })} />}
-              </Campo>
-            )}
-            <Campo etiqueta="Estacionamiento">
-              {(id) => (
-                <Selector
-                  id={id} valor={d.estacionamiento} alCambiar={(v) => poner({ estacionamiento: v as Borrador['estacionamiento'] })}
-                  opciones={[...(r?.estacionamiento == null ? [{ valor: '', texto: SIN_CARGAR }] : []), ...ESTACIONAMIENTOS.map(([valor, texto]) => ({ valor, texto }))]}
-                />
-              )}
-            </Campo>
-            {/* En el alta, «para cuántos» empuja a Estacionamiento de fila: las notas completan esa misma. */}
-            <Campo etiqueta="Notas" clase={!r && d.desayuno === 'si' ? 'is-resto' : 'is-all'}>
+            <Campo etiqueta="Notas" clase={r ? 'is-resto' : 'is-2'}>
               {(id) => <CampoTexto id={id} maxLength={1000} placeholder="Opcional" value={d.notas} alCambiar={(notas) => poner({ notas })} />}
             </Campo>
           </GrupoCampos>
@@ -495,16 +534,12 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               <Campo etiqueta="Patente">
                 {(id) => <input id={id} name="patente" autoComplete="off" maxLength={20} value={d.patente} onChange={(e) => poner({ patente: e.target.value })} />}
               </Campo>
-              <Campo etiqueta="Hora de entrada">
-                {(id) => <input id={id} name="hora_entrada" type="time" autoComplete="off" value={d.hora_entrada} onChange={(e) => poner({ hora_entrada: e.target.value })} />}
-              </Campo>
-              <Campo etiqueta="Hora de salida">
-                {(id) => <input id={id} name="hora_salida" type="time" autoComplete="off" value={d.hora_salida} onChange={(e) => poner({ hora_salida: e.target.value })} />}
-              </Campo>
             </div>
           </details>
         </div>
-        <div className="mdl-f">
+        {choques ? (
+          <PieChoque choques={choques} propia={r?.id ?? null} ocupado={guardando} cambiarHora={cambiarHora} ver={alVer} guardarIgual={() => form.current && void guardar(form.current, false)} />
+        ) : <div className="mdl-f">
           <div className={`mdl-sum ${mensaje.tono}`} role="status">
             {duda && <div className="bad duda"><b>{duda.fuerte}</b> {duda.resto}</div>}
             <b>{mensaje.fuerte}</b> {mensaje.resto}
@@ -517,7 +552,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
           </div>
           <BotonCancelar disabled={guardando} />
           <button className="cta" disabled={guardando || revision.tono !== 'ok' || faltaConfirmar}>{guardando ? 'Guardando…' : 'Guardar reserva'}</button>
-        </div>
+        </div>}
       </form>
     </Dialogo>
   )

@@ -293,6 +293,7 @@ export const COLUMNAS: Columna[] = [
   { titulo: 'Salida', ancho: 12, tipo: 'fecha', valor: (r) => r.salida },
   { titulo: 'Noches', ancho: 8, tipo: 'numero', valor: (r) => r.noches },
   { titulo: 'Monto', ancho: 13, tipo: 'numero', valor: (r) => r.monto },
+  { titulo: 'Horario especial', ancho: 17, tipo: 'numero', valor: (r) => r.adicional ?? null },
   { titulo: 'Seña', ancho: 13, tipo: 'numero', valor: (r) => r.sena },
   { titulo: 'Pagado', ancho: 13, tipo: 'numero', valor: (r) => r.pagado },
   { titulo: 'Saldo', ancho: 13, tipo: 'numero', valor: (r) => r.saldo },

@@ -18,7 +18,7 @@ export function HojaComprobante({ c, firma }: { c: Comprobante; firma: string | 
   // Una nota por columna: abajo de las filas hay lugar para un solo renglón.
   const [izquierda, derecha] = c.aclaracion ? [c.sinContar, c.aclaracion] : ['', c.sinContar]
   return (
-    <article className="cmp" aria-label={`Comprobante del ${c.entrada} al ${c.salida}`}>
+    <article className={c.especial ? 'cmp con-especial' : 'cmp'} aria-label={`Comprobante del ${c.entrada} al ${c.salida}`}>
       <header className="cmp-head">
         <img className="cmp-logo" src={logo} alt={HOTEL.nombre} width={52} height={52} />
         <div className="cmp-id"><h3>{HOTEL.nombre}</h3><span>{`${HOTEL.localidad} · Comprobante de reserva`}</span></div>
@@ -38,6 +38,7 @@ export function HojaComprobante({ c, firma }: { c: Comprobante; firma: string | 
           <Importe k={<span className="k">Desayuno</span>} r={c.desayuno} importe="is-soft" />
           <Importe k={<span className="k">Estacionamiento</span>} r={c.estacionamiento} importe="is-soft" />
           <Importe k={<span className="k">Precio habitación</span>} r={c.precio} />
+          {c.especial && <Importe k={<span className="k">Horario especial</span>} r={{ texto: '', importe: c.especial }} />}
           <Importe k={<span className="k is-strong">Seña o depósito</span>} clase="is-soft" r={{ texto: `Saldo ${c.saldo}`, importe: c.sena }} />
           {derecha && <span className="cmp-nota">{derecha}</span>}
         </section>

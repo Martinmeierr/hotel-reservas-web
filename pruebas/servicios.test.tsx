@@ -61,7 +61,7 @@ describe('desayuno y estacionamiento', () => {
     await elegir(t.usuario, dialogo().getByLabelText('Desayuno'), 'No')
     await guardar(t)
     await dialogo().findByText('Huésped')
-    expect(cambio(t)).toEqual({ desayuno: false })
+    expect(cambio(t)).toEqual({ desayuno: false, avisar_choque: true })
     expect(dato('Desayuno')).toHaveTextContent('No')
   })
 
@@ -76,7 +76,7 @@ describe('desayuno y estacionamiento', () => {
     await elegir(t.usuario, dialogo().getByLabelText('Estacionamiento'), 'Camioneta')
     await guardar(t)
     await dialogo().findByText('Huésped')
-    expect(cambio(t)).toEqual({ desayuno: true, estacionamiento: 'camioneta' })
+    expect(cambio(t)).toEqual({ desayuno: true, estacionamiento: 'camioneta', avisar_choque: true })
     expect(dato('Estacionamiento')).toHaveTextContent('Camioneta')
   })
 
@@ -105,7 +105,7 @@ describe('desayuno y estacionamiento', () => {
     await t.usuario.type(dialogo().getByLabelText('Notas'), 'x')
     await guardar(t)
     await dialogo().findByText('Huésped')
-    expect(cambio(t)).toEqual({ notas: 'X' })
+    expect(cambio(t)).toEqual({ notas: 'X', avisar_choque: true })
   })
 
   it('el historial los nombra', () => {

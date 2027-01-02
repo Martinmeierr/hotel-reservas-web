@@ -15,6 +15,7 @@ import { DetalleReserva } from './dialogos/DetalleReserva.tsx'
 import { EditarHabitacion } from './dialogos/EditarHabitacion.tsx'
 import { FormReserva } from './dialogos/FormReserva.tsx'
 import { HistorialLimpieza } from './dialogos/HistorialLimpieza.tsx'
+import { Horarios } from './dialogos/Horarios.tsx'
 import { Importar } from './dialogos/Importar.tsx'
 import { Medialunas } from './dialogos/Medialunas.tsx'
 import { PedidoPanaderia } from './dialogos/PedidoPanaderia.tsx'
@@ -41,15 +42,17 @@ function Dialogos({ d, hoy, fecha, volverA, seguir }: { d: Abierto; hoy: string;
     ventanas.seguirMinimizada = ventanas.actual?.minimizada() ?? false
     seguir(a)
   }
+  const verOtra = (id: number) => seguir({ tipo: 'detalle', id })
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} />
-    case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => volver({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => guardado({ tipo: 'detalle', id: r.id })} />
+    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} alVer={verOtra} />
+    case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => volver({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => guardado({ tipo: 'detalle', id: r.id })} alVer={verOtra} />
     case 'detalle': return (
       <DetalleReserva
         key={d.id} id={d.id} hoy={hoy} fecha={fecha} alCerrar={() => (volverA ? volver(volverA) : cerrar())} alEditar={(reserva) => seguir({ tipo: 'edicion', reserva })}
-        alVer={(id) => seguir({ tipo: 'detalle', id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
+        alVer={verOtra} alCambiarHorarios={() => seguir({ tipo: 'horarios', id: d.id })} alVerComprobante={() => seguir({ tipo: 'comprobante', id: d.id, volver: true })}
       />
     )
+    case 'horarios': return <Horarios id={d.id} alCerrar={() => volver({ tipo: 'detalle', id: d.id })} alGuardar={() => guardado({ tipo: 'detalle', id: d.id })} alVer={verOtra} />
     case 'comprobante': return <VerComprobante id={d.id} fecha={fecha} alCerrar={() => (d.volver ? volver({ tipo: 'detalle', id: d.id }) : cerrar())} />
     case 'verBloqueo': return <VerBloqueo b={d.barra} alCerrar={cerrar} />
     case 'bloqueo': return <NuevoBloqueo desde={fecha} alCerrar={cerrar} />
@@ -72,7 +75,7 @@ function Vista({ pantalla, params, hoy, fecha }: { pantalla: Pantalla; params: U
     case 'tablero': return <Tablero fecha={fecha} />
     case 'planilla': return <Planilla params={params} hoy={hoy} />
     case 'reservas': return <Reservas hoy={hoy} />
-    case 'limpieza': return <Limpieza />
+    case 'limpieza': return <Limpieza fecha={fecha} />
     case 'reclamos': return <Reclamos params={params} fecha={fecha} />
     case 'cobros': return <Cobros />
     case 'habitaciones': return <Habitaciones />

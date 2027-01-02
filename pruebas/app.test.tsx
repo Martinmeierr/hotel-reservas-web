@@ -142,7 +142,7 @@ describe('alta de reserva', () => {
     await altaCerrada()
     const altas = t.pedidos.filter((p) => p.metodo === 'POST' && p.ruta === '/api/reservas')
     expect(altas).toHaveLength(1)
-    expect(altas[0]?.cuerpo).toEqual({ habitacion: '4', nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-11', monto: 90000, sena: 30000, medio_sena: 'transferencia', hora_entrada: '14:00', hora_salida: '10:00' })
+    expect(altas[0]?.cuerpo).toEqual({ habitacion: '4', nombre: 'Ana Prueba', entrada: HOY, salida: '2027-01-11', monto: 90000, sena: 30000, medio_sena: 'transferencia', hora_entrada: '14:00', hora_salida: '10:00', avisar_choque: true })
     expect(await screen.findByText('Ana Prueba')).toBeVisible()
   })
 
@@ -193,7 +193,7 @@ describe('detalle', () => {
     await t.usuario.clear(await dialogo().findByLabelText('Teléfono'))
     await t.usuario.click(dialogo().getByRole('button', { name: 'Guardar reserva' }))
     expect((await dialogo().findByText('Teléfono', { selector: 'dt' })).nextElementSibling).toHaveTextContent('Sin cargar')
-    expect(t.pedidos.find((p) => p.metodo === 'PATCH')).toEqual({ metodo: 'PATCH', ruta: `/api/reservas/${id}`, cuerpo: { telefono: '' } })
+    expect(t.pedidos.find((p) => p.metodo === 'PATCH')).toEqual({ metodo: 'PATCH', ruta: `/api/reservas/${id}`, cuerpo: { telefono: '', avisar_choque: true } })
   })
 
   it('el check-out con saldo avisa y pide un segundo toque', async () => {

@@ -43,6 +43,7 @@ export const diaSemana = (s: string): number => aFecha(s).getUTCDay()
 
 const formato = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-AR', { ...o, timeZone: 'UTC' })
 const fSemana = formato({ weekday: 'short' })
+const fDia = formato({ weekday: 'long' })
 const fLetra = formato({ weekday: 'narrow' })
 const fLarga = formato({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const fMedia = formato({ weekday: 'long', day: 'numeric', month: 'long' })
@@ -59,6 +60,10 @@ export function corta(s: string): string {
 export const numerica = (s: string): string => s.split('-').reverse().join('/')
 export const larga = (s: string): string => mayuscula(fLarga.format(aFecha(s)))
 export const media = (s: string): string => mayuscula(fMedia.format(aFecha(s)))
+/** «9/1» */
+export const diaMes = (s: string): string => `${Number(s.slice(8))}/${Number(s.slice(5, 7))}`
+/** «sábado 9/1» */
+export const conSemana = (s: string): string => `${fDia.format(aFecha(s))} ${diaMes(s)}`
 export const nombreMes = (mes: string): string => mayuscula(fMes.format(aFecha(`${mes}-01`)))
 export const letraDia = (s: string): string => fLetra.format(aFecha(s))
 

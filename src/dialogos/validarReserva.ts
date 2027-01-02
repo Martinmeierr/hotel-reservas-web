@@ -18,6 +18,8 @@ export interface Situacion {
   sena: number | null
   /** Lo ya cobrado, al editar: el monto no puede quedar por debajo. */
   pagado: number
+  /** Lo que se cobra aparte por el horario especial. */
+  adicional?: number
   /** undefined mientras se consulta; null si no hace falta mirarla (no cambia ni fecha ni habitación). */
   habitaciones: HabDisponible[] | null | undefined
 }
@@ -54,11 +56,12 @@ export function revisar(s: Situacion): Resultado {
   if (s.monto === null) return mal('Revisá el precio total: va en pesos enteros, por ejemplo 48.000.')
   if (s.sena === null) return mal('Revisá la seña: va en pesos enteros, por ejemplo 20.000.')
   if (s.sena > s.monto) return mal('La seña no puede ser mayor que el precio total.')
-  if (s.pagado > s.monto) return mal(`Ya se cobraron ${pesos(s.pagado)}: el precio total no puede ser menor.`)
+  const total = s.monto + (s.adicional ?? 0)
+  if (s.pagado > total) return mal(`Ya se cobraron ${pesos(s.pagado)}: el precio total no puede ser menor.`)
   return {
     tono: 'ok',
     fuerte: elegidas.length > 1 ? `Habitaciones ${enumerar(elegidas)} libres.` : s.habitaciones ? `Habitación ${s.habitacion} libre.` : `Habitación ${s.habitacion}.`,
-    resto: `${noches}, ${rango}. ${s.monto === 0 ? `Atención: el precio es ${pesos(0)}, no va a quedar nada por cobrar.` : `Saldo a cobrar: ${pesos(s.monto - s.sena - s.pagado)}.`}`,
+    resto: `${noches}, ${rango}. ${total === 0 ? `Atención: el precio es ${pesos(0)}, no va a quedar nada por cobrar.` : `Saldo a cobrar: ${pesos(total - s.sena - s.pagado)}${s.adicional ? `, con ${pesos(s.adicional)} de horario especial` : ''}.`}`,
   }
 }
 

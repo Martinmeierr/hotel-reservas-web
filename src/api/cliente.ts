@@ -1,4 +1,4 @@
-import type { Choque } from './tipos.ts'
+import type { Choque, ChoqueHorario } from './tipos.ts'
 
 const BASE = import.meta.env.VITE_API_URL.replace(/\/+$/, '')
 const CLAVE_TOKEN = 'hotel-token'
@@ -9,13 +9,16 @@ export class ErrorApi extends Error {
   readonly codigo: string
   readonly choque: Choque | undefined
   readonly espera: number | undefined
-  constructor(estado: number, codigo: string, mensaje: string, extra: { choque?: Choque | undefined; espera?: number | undefined } = {}) {
+  /** Los de un 409 `horario_pisado`. */
+  readonly horarios: ChoqueHorario[]
+  constructor(estado: number, codigo: string, mensaje: string, extra: { choque?: Choque | undefined; espera?: number | undefined; horarios?: ChoqueHorario[] } = {}) {
     super(mensaje)
     this.name = 'ErrorApi'
     this.estado = estado
     this.codigo = codigo
     this.choque = extra.choque
     this.espera = extra.espera
+    this.horarios = extra.horarios ?? []
   }
 }
 
@@ -95,6 +98,7 @@ async function leerError(r: Response): Promise<ErrorApi> {
     typeof o.mensaje === 'string' ? o.mensaje : `El servidor respondió con un error (${r.status}). Probá de nuevo.`,
     {
       choque: esObjeto(o.choque) ? (o.choque as unknown as Choque) : undefined,
+      horarios: Array.isArray(o.horarios) ? (o.horarios as ChoqueHorario[]) : [],
       espera: typeof o.espera_segundos === 'number' ? Math.max(1, Math.ceil(o.espera_segundos)) : undefined,
     },
   )

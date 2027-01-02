@@ -330,6 +330,8 @@ test.describe('en un monitor de recepción', () => {
     await cargarTodo(page, tipo, ['3', '4'], nombre)
     await campo(page, 'Patente').focus()
     const antes = await valores(page)
+    // Safari desplaza hasta el campo un instante después de enfocarlo.
+    await expect(campo(page, 'Patente')).toBeInViewport({ ratio: 1 })
     const desplazado = await cuerpo(page).evaluate((e) => e.scrollTop)
     expect(desplazado).toBeGreaterThan(0)
 

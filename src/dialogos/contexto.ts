@@ -7,6 +7,8 @@ export type Abierto =
   /** `volver`: al cerrarlo se vuelve al detalle. */
   | { tipo: 'comprobante'; id: number; volver?: boolean }
   | { tipo: 'detalle'; id: number }
+  /** Las horas de una reserva. Al cerrarlo se vuelve al detalle. */
+  | { tipo: 'horarios'; id: number }
   | { tipo: 'verBloqueo'; barra: Barra }
   | { tipo: 'bloqueo'; habitacion?: string }
   | { tipo: 'habitacion'; habitacion: Habitacion }

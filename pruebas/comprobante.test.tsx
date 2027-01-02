@@ -28,7 +28,7 @@ describe('datos del comprobante', () => {
     expect(llano(comprobantes([reserva()]))).toEqual([{
       titulo: 'Comprobante - Carlos Gómez - 26-12-2026', nombre: 'Carlos', apellido: 'Gómez', documento: '12.345.678', telefono: '11 5555-0142',
       entrada: '26/12/2026', horaEntrada: '14:00', salida: '30/12/2026', horaSalida: '10:00', desayuno: { texto: 'Sí', importe: 'incluido' }, estacionamiento: { texto: 'Sí', importe: 'incluido' },
-      precio: { texto: '4 noches', importe: '$ 260.000' }, sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '', sinContar: '', emitido: '31/12/2026',
+      precio: { texto: '4 noches', importe: '$ 260.000' }, especial: '', sena: '$ 80.000', saldo: '$ 180.000', total: '$ 260.000', pagado: false, cancelada: false, aclaracion: '', sinContar: '', emitido: '31/12/2026',
     }])
   })
   it('sin seña: $ 0 y el saldo es el total', () => {
@@ -258,7 +258,7 @@ describe('campos nuevos', () => {
     expect(dialogo().queryByLabelText('Desayuno para cuántos')).toBeNull()
     await guardar(t)
     await altaCerrada()
-    expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, hora_entrada: '14:00', hora_salida: '10:00' })
+    expect(alta(t)).toEqual({ habitacion: '4', nombre: 'Ana', entrada: HOY, salida: '2027-01-11', monto: 1000, hora_entrada: '14:00', hora_salida: '10:00', avisar_choque: true })
   })
   it('viajan todos', async () => {
     const t = montar()
@@ -302,7 +302,7 @@ describe('campos nuevos', () => {
     await t.usuario.clear(dialogo().getByLabelText('Apellido'))
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ apellido: '', patente: '' })
+    expect(cambio(t)).toEqual({ apellido: '', patente: '', avisar_choque: true })
   })
   it('lo que la API no deja vaciar no se pierde en silencio', async () => {
     const t = montar()
@@ -322,7 +322,7 @@ describe('campos nuevos', () => {
     await elegir(t.usuario, await screen.findByLabelText('Desayuno'), 'No')
     await guardar(t)
     await screen.findByText('Huésped')
-    expect(cambio(t)).toEqual({ desayuno: false })
+    expect(cambio(t)).toEqual({ desayuno: false, avisar_choque: true })
     expect(dato('Desayuno')).toHaveTextContent('No')
   })
 })

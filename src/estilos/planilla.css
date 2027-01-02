@@ -14,6 +14,8 @@
 .pl-pie .legend { margin-left: 0; }
 .legend i { display: inline-block; width: 22px; height: 11px; border-radius: 4px; vertical-align: -1px; margin-right: 5px; }
 .legend .l-reservada, .bar.e-reservada { background: color-mix(in srgb, var(--res) var(--res-tinte), var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--res) 60%, var(--panel)); }
+/* Sin el borde del lado que se estira. */
+.bar.e-reservada.sigue { --b: color-mix(in srgb, var(--res) 60%, var(--panel)); box-shadow: inset 1px 0 var(--b), inset 0 1px var(--b), inset 0 -1px var(--b); }
 .legend .l-entradas { background: var(--entra); }
 .legend .l-alojado { background: var(--aloj); }
 .legend .l-finalizada { background: color-mix(in srgb, var(--ink) 12%, var(--panel)); }
@@ -49,11 +51,29 @@
 .bar.bar.bar:hover, .bar.bar.bar:focus-visible { z-index: 3; box-shadow: 0 0 0 2px var(--accent); }
 .bar.e-alojado { background: var(--aloj); color: var(--aloj-ink); }
 .bar.e-reservada.entra { background: var(--entra); color: var(--entra-ink); font-weight: 600; box-shadow: none; }
-.bar.e-finalizada { background: color-mix(in srgb, var(--ink) 9%, var(--panel)); color: var(--muted); }
+.bar.e-finalizada { background: color-mix(in srgb, var(--ink) 9%, var(--panel)); color: color-mix(in srgb, var(--ink) 25%, var(--muted)); }
 .bar.e-bloqueo { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--block) 34%, var(--panel)) 0 5px, color-mix(in srgb, var(--block) 14%, var(--panel)) 5px 9px); }
 .bar.cl { border-radius: 0 7px 7px 0; }
 .bar.cr { border-radius: 7px 0 0 7px; }
 .bar.cl.cr { border-radius: 0; }
+/* Con horario especial: la hora en una etiqueta, y lo que se estira sobre el día de salida, por debajo. */
+.bar.con-hora { container-type: inline-size; padding: 0 2px; }
+.bar.sigue { border-radius: 7px 0 0 7px; }
+.bar.cl.sigue { border-radius: 0; }
+.bar.cola { left: calc(var(--w) * var(--a) - 8px); width: calc(var(--w) * var(--n) + 8px); padding: 0; z-index: 1; pointer-events: none; }
+.bar-dentro { display: flex; align-items: center; gap: 4px; height: 100%; }
+.bar-nombre { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+.bar-hora { flex: none; padding: 0 5px; border-radius: 99px; background: #ffb14f; color: #2b1600; font-size: 10px; font-weight: 600; line-height: 16px; font-variant-numeric: normal; }
+/* En poco lugar, la hora sola; en menos, sin el nombre, que está en el título; y con las dos puntas, una sobre la otra. */
+.bar-nombre + .bar-hora { margin-left: auto; }
+@container (max-width: 94px) { .bar-hora > span { display: none; } .bar-hora { padding: 0 3px; } }
+@container (max-width: 150px) { .dos .bar-hora > span { display: none; } }
+@container (max-width: 90px) { .dos .bar-nombre { display: none; } }
+@container (max-width: 56px) { .bar-nombre { display: none; } .bar-hora { font-size: 9.5px; padding: 0 1px; } }
+@container (max-width: 68px) {
+  .dos .bar-dentro { flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; text-align: center; }
+  .dos .bar-hora { margin: 0; font-size: 8.5px; line-height: 9.5px; }
+}
 
 @media (max-width: 560px) {
   /* Como los demás campos: con menos de 16 px, iOS agranda la pantalla al enfocarlo. */
@@ -123,4 +143,8 @@
   .pl-row { break-inside: avoid; border-bottom-width: 0.2mm; }
   .pl-row:last-child { border-bottom: 0; }
   .bar { top: 0.35mm; height: 3mm; line-height: 3mm; font-size: 6.2pt; padding: 0 0.8mm; border-radius: 0.8mm; left: calc(var(--w) * var(--a) + 0.2mm); width: calc(var(--w) * var(--n) - 0.4mm); }
+  .bar.con-hora { padding: 0 0.3mm; }
+  .bar.cola { left: calc(var(--w) * var(--a) - 1mm); width: calc(var(--w) * var(--n) + 1mm); }
+  .bar-hora { font-size: 5pt; line-height: 2.4mm; padding: 0 0.5mm; }
+  @container (max-width: 68px) { .dos .bar-dentro { gap: 0; } .dos .bar-hora { font-size: 3.6pt; line-height: 1.35mm; } }
 }

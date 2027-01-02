@@ -35,7 +35,7 @@ describe('al editar', () => {
     await t.usuario.click(ventana().getByRole('button', { name: 'Confirmar ese total' }))
     await t.usuario.click(guardar())
     await ventana().findByText('Huésped')
-    expect(t.cambios()).toEqual([{ salida: '2027-01-13' }])
+    expect(t.cambios()).toEqual([{ salida: '2027-01-13', avisar_choque: true }])
   })
   it('corregirlo alcanza, y volver a las noches de antes quita el aviso', async () => {
     const t = await editar()

@@ -355,9 +355,12 @@ test.describe('en el celular, con el teclado abierto', () => {
     // Con «resizes-content», al abrirse el teclado la ventana se achica.
     await page.setViewportSize({ width: 390, height: 420 })
     await expect(campo).toBeInViewport({ ratio: 1 })
-    const [c, cabeza, pie] = [await caja(campo), await caja(dialogo(page).locator('.mdl-h')), await caja(dialogo(page).locator('.mdl-f'))]
-    expect(c.y).toBeGreaterThanOrEqual(cabeza.y + cabeza.height)
-    expect(c.y + c.height).toBeLessThanOrEqual(pie.y)
+    // El pie puede pasar a dos renglones al llegar la disponibilidad: se acomoda un instante después.
+    await expect(async () => {
+      const [c, cabeza, pie] = [await caja(campo), await caja(dialogo(page).locator('.mdl-h')), await caja(dialogo(page).locator('.mdl-f'))]
+      expect(c.y).toBeGreaterThanOrEqual(cabeza.y + cabeza.height)
+      expect(c.y + c.height).toBeLessThanOrEqual(pie.y)
+    }).toPass({ timeout: 3_000 })
     await expect(guardar(page)).toBeInViewport({ ratio: 1 })
   })
 
@@ -371,7 +374,7 @@ test.describe('en el celular, con el teclado abierto', () => {
     await campo.focus()
     // Apoyado justo arriba del pie, que es donde lo taparía.
     await campo.evaluate((e) => e.scrollIntoView({ block: 'end' }))
-    expect(await libre()).toBeGreaterThanOrEqual(0)
+    await expect.poll(libre).toBeGreaterThanOrEqual(0)
     await pie.evaluate((e) => { e.style.paddingTop = '52px' })
     await expect.poll(libre).toBeGreaterThanOrEqual(0)
     // Si la persona se fue a mirar otra cosa, no la trae de vuelta.

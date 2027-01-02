@@ -10,28 +10,41 @@ import { ventanas } from '../componentes/ventana.ts'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta, diaSemana, diasEntre, letraDia, numerica, sumarDias } from '../lib/fechas.ts'
 import { feriadosEntre, sinPuentes } from '../lib/feriados.ts'
-import { anchoDia, atajos, cambiarDesde, cambiarHasta, columnaDe, correr, describirRango, DIA_MIN, entraEn, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
+import { horaCorta } from '../lib/horarios.ts'
+import { anchoDia, atajos, cambiarDesde, cambiarHasta, colaBarra, columnaDe, correr, describirRango, DIA_MIN, entraEn, hojasDeImpresion, largo, leerRango, mesesDe, posicionBarra, type Rango } from '../lib/planilla.ts'
 import { irA, leerRuta } from '../lib/rutas.ts'
 import { plural } from '../lib/texto.ts'
 import { tituloBarra } from '../lib/textos.ts'
 
-function BarraEstadia({ b, entraHoy, desde, dias }: { b: Barra; entraHoy: boolean; desde: string; dias: number }) {
+/** Sin lugar queda sólo la hora: «sale» está en el título. */
+const Hora = ({ que, hora }: { que: string; hora: string }) => <span className="bar-hora"><span>{que} </span>{horaCorta(hora)}</span>
+
+function BarraEstadia({ b, todas, hoy, desde, dias }: { b: Barra; todas: Barra[]; hoy: string; desde: string; dias: number }) {
   const { abrir } = useDialogos()
   const p = posicionBarra(desde, dias, b.entrada, b.salida)
   if (!p) return null
   const id = b.reserva_id
+  const entraHoy = entraEn(hoy, b, todas)
   const titulo = tituloBarra(b, entraHoy)
+  const cola = colaBarra(desde, dias, b, todas)
+  // La hora va sólo en la punta que se ve.
+  const [entra, sale] = [p.cortaAntes ? null : b.entra, p.cortaDespues ? null : b.sale]
+  const color = `bar e-${b.estado}${entraHoy ? ' entra' : ''}`
   return (
-    <button
-      type="button"
-      className={`bar e-${b.estado}${entraHoy ? ' entra' : ''}${p.cortaAntes ? ' cl' : ''}${p.cortaDespues ? ' cr' : ''}`}
-      style={variables({ '--a': p.izquierda, '--n': p.ancho })}
-      title={titulo}
-      aria-label={titulo}
-      onClick={() => abrir(id === null ? { tipo: 'verBloqueo', barra: b } : { tipo: 'detalle', id })}
-    >
-      {b.nombre}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`${color}${p.cortaAntes ? ' cl' : ''}${p.cortaDespues ? ' cr' : ''}${entra || sale ? ' con-hora' : ''}${entra && sale ? ' dos' : ''}${cola ? ' sigue' : ''}`}
+        style={variables({ '--a': p.izquierda, '--n': p.ancho })}
+        title={titulo}
+        aria-label={titulo}
+        onClick={() => abrir(id === null ? { tipo: 'verBloqueo', barra: b } : { tipo: 'detalle', id })}
+      >
+        {entra || sale ? <span className="bar-dentro">{entra && <Hora que="entra" hora={entra} />}<span className="bar-nombre">{b.nombre}</span>{sale && <Hora que="sale" hora={sale} />}</span> : b.nombre}
+      </button>
+      {/* Sólo dibujo: esa noche está libre, y tocar ahí carga una reserva como en cualquier casillero. */}
+      {cola && <i className={`${color} cola`} aria-hidden="true" style={variables({ '--a': cola.izquierda, '--n': cola.ancho })} />}
+    </>
   )
 }
 
@@ -94,7 +107,7 @@ function Grilla({ p, desde, dias, ancho }: { p: DatosPlanilla; desde: string; di
               abrir({ tipo: 'alta', habitacion: h.numero, entrada: sumarDias(desde, columnaDe(x, ancho ?? DIA_MIN, dias)) })
             }}
           >
-            {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} entraHoy={entraEn(p.hoy, b, p.barras)} desde={desde} dias={dias} />)}
+            {p.barras.filter((b) => b.habitacion === h.numero).map((b) => <BarraEstadia key={b.tramo_id} b={b} todas={p.barras} hoy={p.hoy} desde={desde} dias={dias} />)}
           </div>
         </div>
       ))}

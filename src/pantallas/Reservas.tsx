@@ -8,6 +8,7 @@ import { useDialogos } from '../dialogos/contexto.ts'
 import { cargar } from '../lib/cargar.ts'
 import { descargar } from '../lib/descargar.ts'
 import { corta } from '../lib/fechas.ts'
+import { adicionalDe } from '../lib/horarios.ts'
 import { pesos } from '../lib/plata.ts'
 import { ESTADOS, nombreCompleto, ORIGENES, textoServicios } from '../lib/textos.ts'
 
@@ -82,7 +83,7 @@ export function Reservas({ hoy }: { hoy: string }) {
                     <td>{corta(r.entrada)}</td>
                     <td>{corta(r.salida)}</td>
                     <td className="n">{r.noches}</td>
-                    <td className="n">{pesos(r.monto)}</td>
+                    <td className="n">{pesos(r.monto)}{adicionalDe(r) > 0 && <small className="recargo-de">+ {pesos(adicionalDe(r))} de horario especial</small>}</td>
                     <td className="n">{pesos(r.sena)}</td>
                     <td className={r.saldo > 0 ? 'n saldo' : 'n'}>{pesos(r.saldo)}</td>
                     <td><PastillaEstado estado={r.estado} />{r.atrasada && <Pastilla tono="dirty">Atrasada</Pastilla>}</td>

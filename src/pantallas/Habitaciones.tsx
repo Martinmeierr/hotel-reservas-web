@@ -5,13 +5,11 @@ import { avisar } from '../componentes/avisos.ts'
 import { BotonConfirmar, Circulo, Datos, Grupo, Pastilla, Titulo } from '../componentes/Partes.tsx'
 import { MarcaReclamos } from '../componentes/Reclamos.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
-import { corta } from '../lib/fechas.ts'
+import { corta, diaMes } from '../lib/fechas.ts'
+import { horaCorta } from '../lib/horarios.ts'
 import { pesos } from '../lib/plata.ts'
 import { plural } from '../lib/texto.ts'
 import { ESTADOS_HAB } from '../lib/textos.ts'
-
-/** «9/1» */
-const diaMes = (s: string) => `${Number(s.slice(8))}/${Number(s.slice(5, 7))}`
 
 /** `bloqueo`: el que la tiene fuera de servicio hoy, si ya se sabe cuál es. */
 function Tarjeta({ h, bloqueo }: { h: Habitacion; bloqueo: Bloqueo | undefined }) {
@@ -30,7 +28,7 @@ function Tarjeta({ h, bloqueo }: { h: Habitacion; bloqueo: Bloqueo | undefined }
       <b>{h.numero}</b>
       <span className="t">{h.tipo}{h.capacidad !== null && ` · ${plural(h.capacidad, 'persona')}`}</span>
       {h.tarifa_base !== null && <span className="t">{pesos(h.tarifa_base)} por noche</span>}
-      <div><Pastilla tono={tono}>{hasta ? `Fuera de servicio hasta el ${diaMes(hasta)}` : h.estado === 'bloqueada' && h.detalle ? `${texto}: ${h.detalle}` : texto}</Pastilla></div>
+      <div><Pastilla tono={tono}>{hasta ? `Fuera de servicio hasta el ${diaMes(hasta)}` : h.estado === 'bloqueada' && h.detalle ? `${texto}: ${h.detalle}` : h.hora_salida ? `${texto} · ${horaCorta(h.hora_salida)}` : texto}</Pastilla></div>
       {hasta && h.detalle && <span className="t">{h.detalle}</span>}
       <MarcaReclamos habitacion={h.numero} de={reclamos} />
       <div className="botones">

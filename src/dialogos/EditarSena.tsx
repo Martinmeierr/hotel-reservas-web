@@ -8,6 +8,7 @@ import { aLaVista, BotonConfirmar, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { useOcupado, useSinGuardar, ventanas } from '../componentes/ventana.ts'
 import { fechaUtil, numerica } from '../lib/fechas.ts'
+import { adicionalDe } from '../lib/horarios.ts'
 import { leerImporte, miles, pesos } from '../lib/plata.ts'
 import { MEDIOS, nombreMedio } from '../lib/textos.ts'
 
@@ -60,7 +61,7 @@ export function EditarSena({ r, fecha: calendario, alTerminar }: { r: ReservaDet
 
   const importe = leerImporte(monto)
   const otros = r.pagado - r.sena
-  const maximo = r.monto - otros
+  const maximo = r.monto + adicionalDe(r) - otros
   const problema =
     importe === null ? 'Ingresá un monto válido'
     : importe > maximo ? `La seña supera lo que falta pagar. Máximo: ${pesos(maximo)}`

@@ -26,6 +26,7 @@ Todos usan `src/componentes/Dialogo.tsx`: cabecera y pie fijos, y el cuerpo (`.m
 - Hay una sola ventana. Con algo cargado, guardando, o siendo un alta cuando se pide otra, no se reemplaza: se restaura y, si se pidió otra cosa, un aviso lo dice.
 - Guardar y ver el comprobante no pregunta. «Editar», «Ver comprobante», «Cambiar de habitación», otra habitación del grupo y «Volver» preguntan si descartarían algo a medio cargar.
 - «Salir» con una ventana abierta hace la misma pregunta; si está guardando, avisa y no sale. Si vence la sesión, se cierra sin preguntar.
+- «Horarios de la reserva» se abre desde el detalle y vuelve a él. Si el horario se pisa con otra reserva, ahí y en el formulario el pie pasa a ser la pregunta: «Cambiar la hora», «Ver la otra reserva» (que avisa si descartaría algo) y «Guardar igual», que no responde en el primer medio segundo para que un doble toque en «Guardar» no conteste solo.
 - La seña se edita dentro de la ventana del detalle, sin otra encima. Lo escrito cuenta como cargado: no lo pisa un refresco, y mientras guarda no se cierra.
 - Con un check-in, check-out, cancelación, pago, anulación, mudanza o cambio de habitación en camino, el diálogo no se cierra ni se reemplaza hasta la respuesta. Un pago que quedó en duda sí se puede cerrar: queda guardado aparte.
 - Un guardado sin respuesta deja su aviso en el pie y en la barra hasta que otro guardado tenga respuesta, y la pregunta de descartar dice que no se sabe si se guardó.
@@ -52,10 +53,10 @@ Medidas en Chromium sobre macOS, ancho × alto en px. En el celular (390×760) t
 | Diálogo | Tamaño | 1366×640 | 1920×950 | 2560×1310 | 1024×680 | Desplaza |
 |---|---|---|---|---|---|---|
 | Nueva reserva | l | 1120×580 | 1120×580 | 1120×580 | 976×632 | Sólo en 1024 y celular |
-| Nueva reserva, dos habitaciones | l | 1120×592 | 1120×658 | 1120×658 | 976×632 | 1366, 1024 y celular |
-| Nueva reserva, todo abierto | l | 1120×592 | 1120×741 | 1120×741 | 976×632 | 1366, 1024 y celular |
-| Editar reserva | l | 1120×580 | 1120×580 | 1120×580 | 976×632 | 1024 (26 px) y celular |
-| Detalle de reserva | m | 640×592 | 640×634 | 640×634 | 640×632 | 1366 (42 px), 1024 (2 px) y celular |
+| Nueva reserva, dos habitaciones | l | 1120×580 | 1120×580 | 1120×580 | 976×632 | 1024 y celular |
+| Nueva reserva, todo abierto | l | 1120×592 | 1120×663 | 1120×663 | 976×632 | 1366, 1024 y celular |
+| Editar reserva | l | 1120×580 | 1120×580 | 1120×580 | 976×632 | 1024 (104 px) y celular |
+| Detalle de reserva | m | 640×592 | 640×718 | 640×718 | 640×632 | 1366 (125 px), 1024 (85 px) y celular |
 | Cambiar de habitación | m | 640×296 | 640×296 | 640×296 | 640×296 | No |
 | Comprobante | l | 1120×555 | 1120×555 | 1120×555 | 976×555 | No |
 | Tipos de habitación | l | 1120×425 | 1120×425 | 1120×425 | 976×444 | No, con cuatro tipos |

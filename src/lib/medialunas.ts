@@ -1,16 +1,13 @@
 /** Los textos de la cuenta de medialunas. Con habitaciones sin contar nunca puede parecer que está completa. */
 import type { ResumenMedialunas } from '../api/tiposOperacion.ts'
-import { media } from './fechas.ts'
+import { conSemana } from './fechas.ts'
 import { plural } from './texto.ts'
 
 const docenas = (n: number) => plural(n, 'docena')
 /** «hoy» sólo entre la medianoche y las 10, cuando el desayuno ya es en la fecha del calendario. */
 export const paraCuando = (fecha: string, calendario: string): string => (fecha > calendario ? 'mañana' : 'hoy')
 /** «sábado 2/1» */
-export function diaDesayuno(fecha: string): string {
-  const [, mes, dia] = fecha.split('-').map(Number)
-  return `${media(fecha).split(/[, ]/)[0]?.toLowerCase()} ${dia}/${mes}`
-}
+export const diaDesayuno = conSemana
 
 /** «8 docenas y 8»; vacío si no llega a una. */
 export function enDocenas(medialunas: number): string {

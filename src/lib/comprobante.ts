@@ -1,5 +1,6 @@
 import type { ReservaDetalle } from '../api/tipos.ts'
 import { diasEntre, numerica } from './fechas.ts'
+import { adicionalDe } from './horarios.ts'
 import { miles, pesos } from './plata.ts'
 import { plural } from './texto.ts'
 
@@ -28,6 +29,8 @@ export interface Comprobante {
   desayuno: Renglon
   estacionamiento: Renglon
   precio: Renglon
+  /** El horario especial que se cobra; vacío si no hay, y ahí no sale el renglón. */
+  especial: string
   sena: string
   saldo: string
   total: string
@@ -103,6 +106,8 @@ export function comprobantes(grupo: ReservaDetalle[], abierta: number, emitido: 
   // De cada par de fechas, los datos son los de la que se abrió; si no está ahí, los de la primera.
   const hojas = [...new Set(rs.map(fechas))].map((f) => (fechas(ella) === f ? ella : rs.find((x) => fechas(x) === f) ?? ella))
   const [monto, saldo] = [sumar(rs, 'monto'), sumar(rs, 'saldo')]
+  const especial = rs.reduce((s, r) => s + adicionalDe(r), 0)
+  const total = monto + especial
   const sinContar = rs === enPie ? senasSinContar(grupo.filter((x) => !rs.includes(x))) : ''
 
   /** Primero lo de su reserva y lo de la que se abrió. Los datos se copian en todas al cargarlas, pero después se pueden completar en una sola. */
@@ -117,6 +122,8 @@ export function comprobantes(grupo: ReservaDetalle[], abierta: number, emitido: 
 
   return hojas.map((x) => {
     const estacionamiento = dato(x, 'estacionamiento')
+    // Si el horario especial se cobró por otra habitación de las mismas fechas, las horas son las de ésa: explican el cargo.
+    const horas = adicionalDe(x) ? x : rs.find((y) => fechas(y) === fechas(x) && adicionalDe(y) > 0) ?? x
     return {
       titulo,
       nombre: x.nombre,
@@ -124,16 +131,17 @@ export function comprobantes(grupo: ReservaDetalle[], abierta: number, emitido: 
       documento: conPuntos(dato(x, 'documento')),
       telefono: dato(x, 'telefono'),
       entrada: numerica(x.entrada),
-      horaEntrada: x.hora_entrada ?? '',
+      horaEntrada: horas.hora_entrada ?? '',
       salida: numerica(x.salida),
-      horaSalida: x.hora_salida ?? '',
+      horaSalida: horas.hora_salida ?? '',
       desayuno: servicio(dato(x, 'desayuno') === true),
       estacionamiento: servicio(estacionamiento != null && estacionamiento !== 'no'),
       precio: { texto: plural(diasEntre(x.entrada, x.salida), 'noche'), importe: pesos(monto) },
+      especial: especial > 0 ? pesos(especial) : '',
       sena: pesos(sumar(rs, 'sena')),
       saldo: pesos(saldo),
-      total: pesos(monto),
-      pagado: saldo === 0 && monto > 0,
+      total: pesos(total),
+      pagado: saldo === 0 && total > 0,
       cancelada: rs.some((y) => y.estado === 'cancelada'),
       aclaracion: hojas.length > 1 ? 'Importes del grupo completo: se cobran una sola vez' : '',
       sinContar,

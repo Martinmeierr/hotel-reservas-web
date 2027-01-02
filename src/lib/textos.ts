@@ -1,5 +1,6 @@
 import type { Barra, Choque, Estacionamiento, Estado, EstadoHab, Medio, Origen, Reserva } from '../api/tipos.ts'
 import { corta } from './fechas.ts'
+import { las } from './horarios.ts'
 
 export type Tono = 'res' | 'aloj' | 'entra' | 'dep' | 'dirty' | 'ok' | 'acc' | 'block' | 'muted'
 
@@ -52,4 +53,4 @@ export function textoChoque(c: Choque): string {
 }
 
 export const tituloBarra = (b: Barra, entraHoy = false): string =>
-  `${b.nombre}, ${ESTADOS[b.estado][0].toLowerCase()}${entraHoy ? ', entra hoy' : ''}, habitación ${b.habitacion}, ${corta(b.entrada)} a ${corta(b.salida)}`
+  `${b.nombre}, ${ESTADOS[b.estado][0].toLowerCase()}${entraHoy ? ', entra hoy' : ''}, habitación ${b.habitacion}, ${corta(b.entrada)} a ${corta(b.salida)}${b.entra ? `, entra a ${las(b.entra)}` : ''}${b.sale ? `, sale a ${las(b.sale)}` : ''}`

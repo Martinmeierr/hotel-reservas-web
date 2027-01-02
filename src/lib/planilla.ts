@@ -113,6 +113,17 @@ export function posicionBarra(desde: string, dias: number, entrada: string, sali
   return { izquierda, ancho: derecha - izquierda, cortaAntes: a < 0, cortaDespues: b > dias }
 }
 
+/**
+ * Lo que una barra con salida tardía se estira sobre su día de salida. Null si ese día no se ve o si la habitación ya
+ * está tomada esa noche: ahí empieza la otra barra.
+ */
+export function colaBarra(desde: string, dias: number, b: Barra, todas: Barra[]): Pick<Posicion, 'izquierda' | 'ancho'> | null {
+  const dia = diasEntre(desde, b.salida)
+  if (!b.sale || dia < 0 || dia >= dias) return null
+  if (todas.some((o) => o.habitacion === b.habitacion && o.tramo_id !== b.tramo_id && o.entrada <= b.salida && b.salida < o.salida)) return null
+  return { izquierda: dia + 0.5, ancho: 0.36 }
+}
+
 /** La columna «Hab.»: `--lab` en planilla.css. */
 export const ANCHO_HAB = 58
 export const DIA_MIN = 34

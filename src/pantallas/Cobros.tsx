@@ -2,6 +2,7 @@ import { useAjustes, useCobros } from '../api/consultas.ts'
 import { Circulo, Datos, PastillaEstado, Titulo } from '../componentes/Partes.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta } from '../lib/fechas.ts'
+import { adicionalDe } from '../lib/horarios.ts'
 import { pesos } from '../lib/plata.ts'
 import { ESTADOS, nombreCompleto } from '../lib/textos.ts'
 import { plural } from '../lib/texto.ts'
@@ -33,7 +34,7 @@ export function Cobros() {
                       <td className="wr"><b>{nombreCompleto(r)}</b></td>
                       <td>{corta(r.entrada)}</td>
                       <td>{corta(r.salida)}</td>
-                      <td className="n">{pesos(r.monto)}</td>
+                      <td className="n">{pesos(r.monto)}{adicionalDe(r) > 0 && <small className="recargo-de">+ {pesos(adicionalDe(r))} de horario especial</small>}</td>
                       <td className="n">{pesos(r.pagado)}{r.recargos > 0 && <small className="recargo-de">+ {pesos(r.recargos)} de recargo</small>}</td>
                       <td className="n saldo">{pesos(r.saldo)}</td>
                       <td><PastillaEstado estado={r.estado} /></td>

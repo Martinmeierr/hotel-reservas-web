@@ -30,6 +30,7 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['hora_entrada', 'Hora de entrada', hora],
   ['hora_salida', 'Hora de salida', hora],
   ['monto', 'Monto', plata],
+  ['adicional', 'Horario especial', plata],
   ['importe', 'Importe', plata],
   ['fecha', 'Fecha del pago', fecha],
   ['medio', 'Medio', (v) => (typeof v === 'string' ? nombreMedio(v as Medio) : texto(v))],
@@ -43,8 +44,8 @@ const CAMPOS: [campo: string, nombre: string, ver: (v: unknown) => string][] = [
   ['notas', 'Notas', texto],
 ]
 
-/** En éstos, no tener el dato es lo mismo que 0: lo anterior al recargo no los trae, y un 0 solo no dice nada. */
-const SIN_ES_CERO = new Set(['recargo_pct', 'recargo'])
+/** En éstos, no tener el dato es lo mismo que 0: lo anterior a cada uno no los trae, y un 0 solo no dice nada. */
+const SIN_ES_CERO = new Set(['recargo_pct', 'recargo', 'adicional'])
 
 const igual = (a: unknown, b: unknown) => (a ?? '') === (b ?? '')
 const nombreEstado = (v: unknown) => (typeof v === 'string' && v in ESTADOS ? ESTADOS[v as Estado][0] : texto(v))

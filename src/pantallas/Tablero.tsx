@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { useTablero } from '../api/consultas.ts'
-import type { Reserva, Tablero as DatosTablero } from '../api/tipos.ts'
+import type { HorarioEspecial, Reserva, Tablero as DatosTablero } from '../api/tipos.ts'
 import { FranjaMedialunas } from '../componentes/FranjaMedialunas.tsx'
 import { Circulo, Datos, Grupo, Pastilla, Titulo, variables } from '../componentes/Partes.tsx'
 import { AvisoTablero } from '../componentes/Reclamos.tsx'
 import { useDialogos } from '../dialogos/contexto.ts'
 import { corta, larga } from '../lib/fechas.ts'
+import { horarioDe, horaCorta, las, notaChoque, textoEspecial } from '../lib/horarios.ts'
 import { pesos } from '../lib/plata.ts'
 import { nombreCompleto } from '../lib/textos.ts'
 import { plural } from '../lib/texto.ts'
@@ -74,6 +75,37 @@ function Avisos({ t }: { t: DatosTablero }) {
   return <Grupo titulo="Avisos" nota={filas.length}>{filas.length ? filas : <div className="empty">Nada pendiente.</div>}</Grupo>
 }
 
+const ESPECIAL = { salida_tardia: ['Salida tardía', 'dep'], entrada_temprana: ['Entrada temprana', 'acc'] } as const
+
+function FilaHorario({ h, fecha }: { h: HorarioEspecial; fecha: string }) {
+  const { abrir } = useDialogos()
+  const ver = (id: number) => () => abrir({ tipo: 'detalle', id })
+  if (h.tipo === 'choque') {
+    return (
+      <div className="row choque">
+        <Circulo habitacion={h.habitacion} tono="dirty" />
+        <span className="g">
+          <span className="choque-quienes">
+            <button type="button" className="enlace" onClick={ver(h.reserva_id)}>{h.nombre} sale {horaCorta(h.hora)}</button>
+            {h.otra && <><span aria-hidden="true">·</span><button type="button" className="enlace" onClick={ver(h.otra.reserva_id)}>{h.otra.nombre} entra {horaCorta(h.otra.hora)}</button></>}
+          </span>
+          <small>{notaChoque(h, fecha)}</small>
+        </span>
+        <span className="amt"><Pastilla tono="dirty">Choque</Pastilla></span>
+      </div>
+    )
+  }
+  const [nombre, tono] = ESPECIAL[h.tipo]
+  const { que, nota } = textoEspecial(h, fecha)
+  return (
+    <button type="button" className="row" onClick={ver(h.reserva_id)}>
+      <Circulo habitacion={h.habitacion} tono={tono} />
+      <span className="g"><b>{h.nombre} · <strong>{que}</strong></b><small>{nota}</small></span>
+      <span className="amt"><Pastilla tono={tono}>{nombre}</Pastilla></span>
+    </button>
+  )
+}
+
 const notaEntrada = (r: Reserva) => (r.estado !== 'reservada' ? 'ya ingresó' : r.atrasada ? `atrasada, tenía que entrar el ${corta(r.entrada)}` : 'todavía no entró')
 const notaSalida = (r: Reserva) => (r.estado !== 'alojado' ? 'ya salió' : r.atrasada ? `atrasada, tenía que salir el ${corta(r.salida)}` : 'todavía en la habitación')
 
@@ -87,11 +119,16 @@ function Entradas({ titulo, de }: { titulo: string; de: Reserva[] }) {
   )
 }
 
-function Salidas({ titulo, de }: { titulo: string; de: Reserva[] }) {
+/** `horas`: la API ya trabaja con los horarios. */
+function Salidas({ titulo, de, horas }: { titulo: string; de: Reserva[]; horas: boolean }) {
   const faltan = de.filter((r) => r.estado === 'alojado').length
+  const nota = (r: Reserva) => {
+    const { salida, tardia } = horarioDe(r)
+    return horas && tardia && r.estado === 'alojado' ? `${notaSalida(r)}, ${r.atrasada ? '' : 'sale '}a ${las(salida)}` : notaSalida(r)
+  }
   return (
     <Grupo titulo={titulo} nota={faltan ? `faltan salir ${faltan} de ${de.length}` : de.length ? 'ya salieron todos' : ''}>
-      {de.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={notaSalida(r)} />)}
+      {de.map((r) => <FilaReserva key={r.id} r={r} tono={r.estado === 'alojado' ? 'dep' : 'muted'} nota={nota(r)} />)}
       {!de.length && <div className="empty">Hoy no sale nadie.</div>}
     </Grupo>
   )
@@ -102,10 +139,15 @@ function Contenido({ t, fecha }: { t: DatosTablero; fecha: string }) {
     <>
       <FranjaMedialunas m={t.medialunas} fecha={fecha} />
       <Ocupacion t={t} />
+      {!!t.horarios?.length && (
+        <Grupo titulo="Horarios especiales de hoy" nota={t.horarios.length}>
+          {t.horarios.map((h) => <FilaHorario key={`${h.tipo}${h.habitacion}${h.fecha}${h.reserva_id}`} h={h} fecha={fecha} />)}
+        </Grupo>
+      )}
       <Entradas titulo="Entradas de hoy" de={t.llegadas} />
       {!!t.proximas?.length && <Entradas titulo="Entran después de las 10" de={t.proximas} />}
-      {!!t.proximas_salidas?.length && <Salidas titulo="Se van esta mañana" de={t.proximas_salidas} />}
-      <Salidas titulo="Salidas de hoy" de={t.salidas} />
+      {!!t.proximas_salidas?.length && <Salidas titulo="Se van esta mañana" horas={t.horarios !== undefined} de={t.proximas_salidas} />}
+      <Salidas titulo="Salidas de hoy" horas={t.horarios !== undefined} de={t.salidas} />
       <Avisos t={t} />
     </>
   )
