@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChoqueHorario, HorarioEspecial, Planilla, Reserva, ReservaDetalle, Tablero, Tarea } from '../src/api/tipos.ts'
 import { comprobantes } from '../src/lib/comprobante.ts'
 import { COLUMNAS, mapearColumnas } from '../src/lib/excel.ts'
-import { horaCorta, horarioDe, las, otrasDe, plazoLimpieza, textoChoqueHorario, textoEspecial } from '../src/lib/horarios.ts'
+import { horaCorta, horarioDe, las, leerHora, otrasDe, plazoLimpieza, textoChoqueHorario, textoEspecial } from '../src/lib/horarios.ts'
 import { colaBarra } from '../src/lib/planilla.ts'
 import { HOY, hab, elegir, montar } from './ayuda.tsx'
 
@@ -49,6 +49,11 @@ describe('las reglas', () => {
     expect(otrasDe([c, c], 1)).toEqual([{ id: 2, nombre: 'Raúl Vera' }])
   })
 })
+
+it.each([
+  ['18', '18:00'], ['18:30', '18:30'], ['18.30', '18:30'], ['1830', '18:30'], ['9', '09:00'], ['930', '09:30'], ['9:05', '09:05'], ['18:', '18:00'], [' 00:00 ', '00:00'], ['0', '00:00'], ['23:59', '23:59'],
+  ['', null], ['24', null], ['24:00', null], ['18:60', null], ['1860', null], ['18:3', null], ['6 pm', null], ['-1', null], ['12345', null], ['hola', null],
+])('la hora escrita «%s» es %s', (texto, hora) => expect(leerHora(texto)).toBe(hora))
 
 describe('la barra que se estira', () => {
   const b = { tramo_id: 1, reserva_id: 1, bloqueo_id: null, habitacion: '4', entrada: '2027-01-10', salida: '2027-01-12', nombre: 'Ana', estado: 'reservada' as const, sale: '18:00' }
@@ -154,6 +159,30 @@ describe('la ventana', () => {
     await ventana().findByText('Horario especial')
     expect([dato('Horario especial'), dato('Saldo')]).toEqual(['$ 15.000', '$ 65.000'])
     expect(puts(t)).toEqual([{ hora_salida: '18:00', adicional: 15_000, avisar_choque: true }])
+  })
+  it('la hora se escribe en 24 horas, y los atajos la pisan', async () => {
+    const t = await escena()
+    await t.horarios()
+    const campo = ventana().getByLabelText('Hora de salida')
+    expect(campo).toHaveAttribute('type', 'text')
+    expect(campo).toHaveValue('10:00')
+    await t.usuario.click(campo)
+    await t.usuario.keyboard('1830')
+    expect(boton('Guardar')).toBeEnabled()
+    await t.usuario.tab()
+    expect(campo).toHaveValue('18:30')
+    await t.usuario.clear(campo)
+    await t.usuario.type(campo, '18:7')
+    expect(campo).toBeInvalid()
+    expect(boton('Guardar')).toBeDisabled()
+    expect(ventana().getByText('Poné la hora de salida, de 00:00 a 23:59.')).toBeVisible()
+    await t.usuario.click(boton('15:00'))
+    expect(campo).toHaveValue('15:00')
+    expect(campo).toBeValid()
+    await t.usuario.clear(campo)
+    await t.usuario.type(campo, '18{Enter}')
+    await ventana().findByText('Huésped')
+    expect(t.ver().hora_salida).toBe('18:00')
   })
   it('volver a las horas habituales avisa que se saca el adicional', async () => {
     const t = await escena({ hora_salida: '18:00' }, (t, id) => t.llamar('PUT', `/api/reservas/${id}/horarios`, { adicional: 15_000 }))
@@ -297,6 +326,24 @@ describe('el formulario', () => {
     expect(altas).toHaveLength(3)
     expect(t.llamar<{ reservas: Reserva[] }>('GET', '/api/reservas').reservas).toHaveLength(2)
   })
+})
+
+it('en el formulario, una hora mal escrita no se pierde callada', async () => {
+  const t = montar({ ruta: '#/reservas' })
+  const { id } = t.reservar({})
+  t.abrir()
+  await t.usuario.click((await screen.findAllByRole('button', { name: /Abrir la reserva de Ana Prueba/ }))[0]!)
+  await t.usuario.click(await ventana().findByRole('button', { name: /^Editar/ }))
+  const campo = await ventana().findByLabelText('Hora de salida')
+  await t.usuario.clear(campo)
+  await t.usuario.type(campo, '25:00')
+  await t.usuario.click(boton('Guardar reserva'))
+  expect(await ventana().findByText(/Revisá la hora de salida: va de 00:00 a 23:59\./)).toBeVisible()
+  expect(campo).toHaveFocus()
+  await t.usuario.clear(campo)
+  await t.usuario.type(campo, '9')
+  await t.usuario.click(boton('Guardar reserva'))
+  await waitFor(() => expect(t.llamar<ReservaDetalle>('GET', `/api/reservas/${id}`).hora_salida).toBe('09:00'))
 })
 
 it('al editar y volver a las horas habituales, avisa que el adicional sigue', async () => {

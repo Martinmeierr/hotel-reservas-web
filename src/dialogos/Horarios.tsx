@@ -7,6 +7,7 @@ import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { PieChoque, SE_PISA } from '../componentes/ChoqueHorario.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { EntradaHora } from '../componentes/EntradaHora.tsx'
 import { Campo, Datos } from '../componentes/Partes.tsx'
 import { useOcupado, useSinGuardar, ventanas } from '../componentes/ventana.ts'
 import { conSemana, diaMes } from '../lib/fechas.ts'
@@ -22,7 +23,7 @@ function CampoHora({ cual, valor, disabled, alCambiar }: { cual: 'entrada' | 'sa
     <Campo etiqueta={`Hora de ${cual}`}>
       {(id) => (
         <>
-          <input id={id} name={`hora_${cual}`} type="time" autoComplete="off" required disabled={disabled} value={valor} onChange={(e) => alCambiar(e.target.value)} />
+          <EntradaHora id={id} name={`hora_${cual}`} required disabled={disabled} valor={valor} alCambiar={alCambiar} />
           <div className="atajos" role="group" aria-label={`Horas de ${cual} más usadas`}>
             {ATAJOS[cual].map((h) => <button key={h} type="button" className="btn sm" aria-pressed={valor === h} disabled={disabled} onClick={() => alCambiar(h)}>{horaCorta(h)}{h === HABITUAL[cual] && ' habitual'}</button>)}
           </div>
@@ -55,8 +56,8 @@ function Formulario({ r, alGuardar, alVer }: { r: ReservaDetalle; alGuardar: () 
   const leido = leerImporte(importe)
   const adicional = cobra ? leido : 0
   const saca = base.adicional > 0 && adicional === 0
-  const problema = !entrada ? 'Poné la hora de entrada.'
-    : !salida ? 'Poné la hora de salida.'
+  const problema = !entrada ? 'Poné la hora de entrada, de 00:00 a 23:59.'
+    : !salida ? 'Poné la hora de salida, de 00:00 a 23:59.'
     : cobra && !importe.trim() ? 'Poné el importe adicional, o apagá «Se cobra».'
     : cobra && !leido ? 'Revisá el importe: va en pesos enteros y tiene que ser mayor que 0.'
     : ''

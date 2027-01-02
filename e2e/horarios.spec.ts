@@ -208,3 +208,28 @@ test('@webkit la planilla: la barra se estira el día de salida sin tapar a la q
   }
   await api.vaciar('36', '37', '38', '39')
 })
+
+test.describe('con el navegador en inglés', () => {
+  test.use({ locale: 'en-US' })
+  test('@webkit la hora se ve y se escribe en 24 horas', async ({ page, api }) => {
+    await api.vaciar('129')
+    const nombre = unico('Hora Entera')
+    const r = await api.reservar({ habitacion: '129', nombre })
+    await page.goto('/#/reservas')
+    await page.getByLabel('Buscar reservas').fill(nombre)
+    await page.getByRole('button', { name: new RegExp(`^Abrir la reserva de ${nombre}`) }).click()
+    const d = dialogo(page)
+    await d.getByRole('button', { name: 'Cambiar horarios' }).click()
+    const campo = d.getByLabel('Hora de salida')
+    await expect(campo).toHaveValue('10:00')
+    // Un toque y se escribe encima.
+    await campo.click()
+    await page.keyboard.type('1830')
+    await page.keyboard.press('Tab')
+    await expect(campo).toHaveValue('18:30')
+    if (MUESTRAS) await page.screenshot({ path: `${MUESTRAS}/hora-24-${test.info().project.name}.png` })
+    await d.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await expect(d.getByText('Huésped', { exact: true })).toBeVisible()
+    expect((await api.ver(r.id)).hora_salida).toBe('18:30')
+  })
+})

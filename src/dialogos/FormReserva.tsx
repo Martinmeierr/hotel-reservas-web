@@ -7,6 +7,7 @@ import { CampoPesos } from '../componentes/CampoPesos.tsx'
 import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { PieChoque, SE_PISA } from '../componentes/ChoqueHorario.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { EntradaHora } from '../componentes/EntradaHora.tsx'
 import { aLaVista, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { vigentes } from '../lib/comprobante.ts'
@@ -68,6 +69,7 @@ function revisarOpcionales(d: Borrador, r: ReservaDetalle | undefined, fecha: st
   for (const [campo, que] of [['fecha_nacimiento', 'la fecha de nacimiento'], ['hora_entrada', 'la hora de entrada'], ['hora_salida', 'la hora de salida']] as const) {
     // A medio escribir, el navegador lo entrega vacío: sin esto se perdería callado.
     const e = form.elements.namedItem(campo)
+    if (e instanceof HTMLInputElement && e.validity.customError) return { campo, que: `Revisá ${que}: va de 00:00 a 23:59.` }
     if (e instanceof HTMLInputElement && e.validity.badInput) return { campo, que: `Terminá de escribir ${que}, o borrala.` }
   }
   if (d.fecha_nacimiento && (!esFecha(d.fecha_nacimiento) || d.fecha_nacimiento < '1900-01-01' || d.fecha_nacimiento > fecha)) return { campo: 'fecha_nacimiento', que: 'Revisá la fecha de nacimiento.' }
@@ -426,13 +428,13 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
               {(id) => <input id={id} type="date" required disabled={alojado || cerrada} value={d.entrada} onChange={(e) => poner({ entrada: e.target.value })} />}
             </Campo>
             <Campo etiqueta="Hora de entrada">
-              {(id) => <input id={id} name="hora_entrada" type="time" autoComplete="off" value={d.hora_entrada} onChange={(e) => poner({ hora_entrada: e.target.value })} />}
+              {(id) => <EntradaHora id={id} name="hora_entrada" valor={d.hora_entrada} alCambiar={(v) => poner({ hora_entrada: v })} />}
             </Campo>
             <Campo etiqueta="Salida">
               {(id) => <input id={id} type="date" required disabled={cerrada} min={alojado ? fecha : undefined} value={d.salida} onChange={(e) => poner({ salida: e.target.value })} />}
             </Campo>
             <Campo etiqueta="Hora de salida">
-              {(id) => <input id={id} name="hora_salida" type="time" autoComplete="off" value={d.hora_salida} onChange={(e) => poner({ hora_salida: e.target.value })} />}
+              {(id) => <EntradaHora id={id} name="hora_salida" valor={d.hora_salida} alCambiar={(v) => poner({ hora_salida: v })} />}
             </Campo>
             <Campo clase="is-2" etiqueta="Habitación">
               {(id) => (

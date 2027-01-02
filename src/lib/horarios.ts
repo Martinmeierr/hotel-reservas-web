@@ -18,6 +18,13 @@ export function horarioDe(r: Horas): Horario {
 
 export const adicionalDe = (r: Pick<Reserva, 'adicional'>): number => r.adicional ?? 0
 
+/** Lo que se escribe a mano: «18», «18:30», «18.30», «1830», «9», «930». null: no es una hora de 00:00 a 23:59. */
+export function leerHora(texto: string): string | null {
+  const [, h, m = ''] = /^(\d{1,2}?)(?:[:.,]?(\d{2})|[:.,])?$/.exec(texto.trim()) ?? []
+  if (h === undefined || Number(h) > 23 || Number(m) > 59) return null
+  return `${h.padStart(2, '0')}:${m || '00'}`
+}
+
 /** «9:00» */
 export const horaCorta = (h: string): string => h.replace(/^0(?=\d:)/, '')
 /** «las 9:00», «la 1:00» */
