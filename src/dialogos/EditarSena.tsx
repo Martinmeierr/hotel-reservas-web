@@ -4,6 +4,7 @@ import { useSena, useTraerReserva } from '../api/consultas.ts'
 import type { AltaSena, Estado, Medio, ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoPesos } from '../componentes/CampoPesos.tsx'
+import { EntradaFecha } from '../componentes/EntradaFecha.tsx'
 import { aLaVista, BotonConfirmar, Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { useOcupado, useSinGuardar, ventanas } from '../componentes/ventana.ts'
@@ -108,8 +109,8 @@ export function EditarSena({ r, fecha: calendario, alTerminar }: { r: ReservaDet
 
   async function enviar() {
     if (frenado || importe === null) return
-    // A medio escribir, el navegador entrega la fecha vacía: sin esto se guardaría la que tenía, callado.
-    if (importe > 0 && form.current?.querySelector<HTMLInputElement>('input[type="date"]')?.validity.badInput) {
+    // A medio escribir, el campo entrega la fecha vacía: sin esto se guardaría la que tenía, callado.
+    if (importe > 0 && form.current?.querySelector<HTMLInputElement>('.entrada-fecha input')?.validity.customError) {
       return setAviso({ fuerte: 'No se guardó.', texto: 'Terminá de escribir la fecha, o borrala.' })
     }
     const pedido: AltaSena = { importe, anterior, ...(importe > 0 && medio && { medio, ...(dia && { fecha: dia }) }) }
@@ -148,7 +149,7 @@ export function EditarSena({ r, fecha: calendario, alTerminar }: { r: ReservaDet
           )}
         </Campo>
         <Campo etiqueta="Fecha de la seña">
-          {(id) => <input id={id} type="date" max={calendario} disabled={ocupado} value={dia} onChange={(e) => escribir(setDia)(e.target.value)} />}
+          {(id) => <EntradaFecha id={id} max={calendario} disabled={ocupado} valor={dia} alCambiar={(v) => escribir(setDia)(v)} />}
         </Campo>
       </div>
       <div role="status">

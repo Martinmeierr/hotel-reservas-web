@@ -104,6 +104,16 @@ for (const vista of VISTAS) {
     await muestra(page, `historial-tabla-${vista.nombre}`)
     await cerrar()
 
+    await franja.getByRole('button', { name: 'Hacer otro pedido' }).click()
+    await expect(d.getByRole('textbox', { name: 'Medialunas de manteca (docenas)' })).toHaveValue('0')
+    await expect(enviar).toBeDisabled()
+    await revisar('ventana-otro')
+    await d.getByRole('switch', { name: 'Pedir pan' }).check()
+    await d.getByRole('textbox', { name: 'Pan sin marcar (kg)' }).fill('1,5')
+    await mandar()
+    await expect(franja.getByText(/1,5 kg de pan \(en 2 pedidos\)/)).toBeVisible()
+    await revisar('franja-dos-pedidos')
+
     await api.reservar({ habitacion: '33', nombre: unico('Pan Dos'), desayuno: true, pax: 30 })
     await page.reload()
     await expect(franja.getByText(/^Faltan \d+ docenas$/)).toBeVisible()

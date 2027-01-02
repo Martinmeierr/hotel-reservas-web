@@ -5,6 +5,7 @@ import type { Barra } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { CampoTexto } from '../componentes/CampoTexto.tsx'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { EntradaFecha } from '../componentes/EntradaFecha.tsx'
 import { BotonConfirmar, Campo, PastillaEstado } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { corta, diasEntre, fechaUtil, sumarDias } from '../lib/fechas.ts'
@@ -90,8 +91,8 @@ export function NuevoBloqueo({ desde, sacar, alCerrar }: { desde: string; sacar?
           )}
           {conFechas && (
             <div className="mdl-g">
-              <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={d.desde} onChange={(e) => poner({ desde: e.target.value })} />}</Campo>
-              <Campo etiqueta="Vuelve a estar libre el">{(id) => <input id={id} type="date" value={d.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
+              <Campo etiqueta="Desde">{(id) => <EntradaFecha id={id} valor={d.desde} alCambiar={(v) => poner({ desde: v })} />}</Campo>
+              <Campo etiqueta="Vuelve a estar libre el">{(id) => <EntradaFecha id={id} valor={d.hasta} alCambiar={(v) => poner({ hasta: v })} />}</Campo>
               {!sacar && (
                 <Campo clase="is-all" etiqueta="Habitación">
                   {(id) => (

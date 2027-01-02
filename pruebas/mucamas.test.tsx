@@ -183,7 +183,7 @@ describe('historial de limpieza', () => {
     const DE_ROSA = 'vie 8/1|4|A fondo|Rosa Prueba|15:00'
     const SIN = 'dom 10/1|5|A fondo|Sin registrar|15:00'
     await waitFor(() => expect(filas()).toEqual([DE_ROSA, SIN]))
-    expect(dialogo().getByLabelText('Desde')).toHaveValue('2027-01-04')
+    expect(dialogo().getByLabelText('Desde')).toHaveValue('04/01/2027')
 
     await elegir(t.usuario, dialogo().getByLabelText('Habitación'), '5')
     await waitFor(() => expect(filas()).toEqual([SIN]))

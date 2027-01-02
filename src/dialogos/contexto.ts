@@ -18,8 +18,8 @@ export type Abierto =
   | { tipo: 'importar' }
   | { tipo: 'clave' }
   | { tipo: 'medialunas' }
-  /** El pedido a la panadería. */
-  | { tipo: 'pedido' }
+  /** El pedido a la panadería. `otro`: arranca en 0, aunque no haga falta nada. */
+  | { tipo: 'pedido'; otro?: boolean }
   | { tipo: 'mucamas' }
   | { tipo: 'historialLimpieza' }
   | { tipo: 'nuevoReclamo'; habitacion?: string }

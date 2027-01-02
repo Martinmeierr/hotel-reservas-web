@@ -3,6 +3,7 @@ import { ErrorApi, esIncierto, mensajeDe } from '../api/cliente.ts'
 import { useCambioHabitacion, useDisponibilidad } from '../api/consultas.ts'
 import type { ReservaDetalle } from '../api/tipos.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { EntradaFecha } from '../componentes/EntradaFecha.tsx'
 import { Campo } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { useOcupado, useSinGuardar, useVentana, ventanas } from '../componentes/ventana.ts'
@@ -50,7 +51,7 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
         <h3>Cambiar de habitación</h3>
         <div className="mdl-g">
           <Campo etiqueta="Desde qué día">
-            {(id) => <input id={id} type="date" min={minimo} max={maximo} value={desde} onChange={(e) => { setDesde(e.target.value); cambio.reset() }} />}
+            {(id) => <EntradaFecha id={id} min={minimo} max={maximo} valor={desde} alCambiar={(v) => { setDesde(v); cambio.reset() }} />}
           </Campo>
           <Campo etiqueta="Pasa a la habitación">
             {(id) => (

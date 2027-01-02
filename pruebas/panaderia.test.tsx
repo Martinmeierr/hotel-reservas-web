@@ -97,7 +97,7 @@ describe('franja', () => {
     const f = await franja()
     expect(f).toHaveTextContent('Pedido enviado hoy a las 15:00')
     expect(f).toHaveTextContent('2 docenas de medialunas y 3 kg de pan · Confirmado en los movimientos de la panadería.')
-    expect(within(f).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ver pedido'])
+    expect(within(f).getAllByRole('button').map((b) => b.textContent)).toEqual(['Hacer otro pedido', 'Ver pedido'])
   })
 
   it('si sube la cuenta ofrece sólo la diferencia', async () => {
@@ -159,6 +159,17 @@ describe('franja', () => {
     const f = await franja()
     expect(f).toHaveTextContent('Ya pedido, a las 15:00')
     expect(within(f).queryByRole('button', { name: 'Armar pedido' })).toBeNull()
+    expect(within(f).getByRole('button', { name: 'Hacer otro pedido' })).toBeVisible()
+  })
+
+  it('sin desayunos se puede pedir igual', async () => {
+    const t = montar()
+    t.api.panaderia.configurada = true
+    t.abrir()
+    const f = await franja()
+    expect(f).toHaveTextContent('No hay medialunas para comprar para mañana')
+    await armar(t)
+    expect(campo()).toHaveValue('0')
   })
 })
 
@@ -300,6 +311,69 @@ describe('ventana', () => {
     await t.usuario.click(dialogo().getByRole('button', { name: 'Historial de pedidos' }))
     const tabla = await dialogo().findByRole('table', { name: 'Historial de pedidos' })
     expect(within(tabla).getByRole('row', { name: /dom 10\/1 15:00 4 docenas 2 docenas 3,25 kg Confirmado/ })).toBeInTheDocument()
+  })
+})
+
+describe('otro pedido', () => {
+  const otro = async (t: ReturnType<typeof escena>) => {
+    await t.usuario.click(within(await franja()).getByRole('button', { name: 'Hacer otro pedido' }))
+    return within(await screen.findByRole('dialog', { name: 'Pedido a la panadería' }))
+  }
+
+  it('con todo pedido, arranca en 0, muestra lo hecho y manda sólo lo nuevo', async () => {
+    const t = escena()
+    pedirPorApi(t, { docenas: 4 })
+    t.abrir()
+    const d = await otro(t)
+    expect(campo()).toHaveValue('0')
+    expect(d.getByText('Se suma a lo que ya esté pedido.')).toBeVisible()
+    expect(d.getByRole('region', { name: 'Pedidos para esta entrega' })).toHaveTextContent('4 docenas de medialunas')
+    expect(enviar()).toBeDisabled()
+    await t.usuario.click(d.getByRole('switch', { name: 'Pedir pan' }))
+    await t.usuario.clear(d.getByLabelText('Pan sin marcar (kg)'))
+    await t.usuario.type(d.getByLabelText('Pan sin marcar (kg)'), '2,5')
+    await t.usuario.click(enviar())
+    await t.confirmar(/¿Enviar\? Tocá de nuevo/)
+    await waitFor(() => expect(medialunas(t).panaderia?.pedidos).toHaveLength(2))
+    expect(medialunas(t).panaderia).toMatchObject({ docenas_pedidas: 4, pan_pedido_kg: 2.5 })
+    await waitFor(async () => expect(await franja()).toHaveTextContent('4 docenas de medialunas y 2,5 kg de pan (en 2 pedidos)'))
+  })
+
+  it('marcado «Ya pedido» por teléfono también se puede, y después no ofrece todo de nuevo', async () => {
+    const t = escena()
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    pedirPorApi(t, { docenas: 1 })
+    expect(oferta(medialunas(t))).toBeNull()
+    t.reservar({ habitacion: '5', nombre: 'Prueba Cinco', desayuno: true, pax: 10 })
+    // Subió de 4 a 6: faltan 2, y no las 5 que dan al contar sólo lo pedido desde acá.
+    expect(oferta(medialunas(t))).toEqual({ sugerido: 2, diferencia: true })
+    t.abrir()
+    expect(await franja()).toHaveTextContent('Faltan 2 docenas')
+  })
+
+  it('sólo pan, con las medialunas pedidas por teléfono: no ofrece las medialunas', () => {
+    const t = escena()
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    pedirPorApi(t, { docenas: 0, pan_kg: 1 })
+    expect(oferta(medialunas(t))).toBeNull()
+  })
+
+  it('desde «Ver pedido» también', async () => {
+    const t = escena()
+    pedirPorApi(t, { docenas: 4 })
+    t.abrir()
+    await t.usuario.click(within(await franja()).getByRole('button', { name: 'Ver pedido' }))
+    const d = within(await screen.findByRole('dialog', { name: 'Pedido a la panadería' }))
+    await t.usuario.click(await d.findByRole('button', { name: 'Hacer otro pedido' }))
+    expect(campo()).toHaveValue('0')
+  })
+
+  it('con uno sin respuesta no se ofrece', async () => {
+    const t = escena()
+    t.api.panaderia.respuesta = 'sin_respuesta'
+    pedirPorApi(t)
+    t.abrir()
+    expect(within(await franja()).queryByRole('button', { name: 'Hacer otro pedido' })).toBeNull()
   })
 })
 

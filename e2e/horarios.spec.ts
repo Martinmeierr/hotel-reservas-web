@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
-import { sumarDias } from '../src/lib/fechas.ts'
+import { numerica, sumarDias } from '../src/lib/fechas.ts'
 import { aviso, dialogo, elegir, expect, hab, habitacionAlta, test, unico } from './apoyo.ts'
 
 const MUESTRAS = process.env.MUESTRAS
@@ -188,7 +188,7 @@ test('@webkit la planilla: la barra se estira el día de salida sin tapar a la q
 
     // Tocar la parte estirada carga una reserva ese día, como el resto del casillero.
     await page.mouse.click(cola.x + cola.width - 3, cola.y + 11)
-    await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(dia(5))
+    await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(numerica(dia(5)))
     await expect(habitacionAlta(page)).toHaveText(/^36 · /)
     await page.keyboard.press('Escape')
     await expect(dialogo(page)).toHaveCount(0)

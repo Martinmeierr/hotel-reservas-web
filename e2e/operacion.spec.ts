@@ -1,3 +1,4 @@
+import { numerica } from '../src/lib/fechas.ts'
 import { abrirReserva, aviso, dialogo, expect, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('recambio en el día: check-in rechazado → pago → check-out → limpiar → check-in', async ({ page, api }) => {
@@ -160,7 +161,7 @@ test('cambio de habitación de un alojado, hoy: exige la nueva limpia y ensucia 
   await abrirReserva(page, nombre)
   const d = dialogo(page)
   await d.getByRole('button', { name: 'Cambiar de habitación' }).click()
-  await expect(d.getByLabel('Desde qué día')).toHaveValue(api.hoy)
+  await expect(d.getByLabel('Desde qué día')).toHaveValue(numerica(api.hoy))
   await elegir(d.getByLabel('Pasa a la habitación'), hab('18'))
   await d.getByRole('button', { name: 'Cambiar habitación' }).click()
   await expect(d.getByRole('alert')).toContainText('No se pudo cambiar.')

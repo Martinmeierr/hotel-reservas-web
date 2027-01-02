@@ -58,6 +58,26 @@ export function corta(s: string): string {
 }
 /** «30/12/2026» */
 export const numerica = (s: string): string => s.split('-').reverse().join('/')
+const armar = (d: string, m: string, a: string): string | null => {
+  const s = `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  return esFecha(s) && s >= '1000-01-01' ? s : null
+}
+/** Una fecha entera escrita a mano, el día primero: «4/1/2027», «04-01-2027», «04012027», o pegada como AAAA-MM-DD. null: falta o no existe. */
+export function leerFecha(texto: string): string | null {
+  const t = texto.trim()
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (iso) return armar(iso[3] ?? '', iso[2] ?? '', iso[1] ?? '')
+  const [, d = '', m = '', a = ''] = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/.exec(t) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(t) ?? []
+  return armar(d, m, a)
+}
+/** Como `leerFecha`, pero ya terminada de escribir: acepta el año de dos cifras. Con `max`, el siglo es el que no la pasa. */
+export function completarFecha(texto: string, max?: string): string | null {
+  const t = texto.trim()
+  const [, d = '', m = '', a] = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{2})$/.exec(t) ?? /^(\d{2})(\d{2})(\d{2})$/.exec(t) ?? []
+  if (a === undefined) return leerFecha(t)
+  const fecha = armar(d, m, `20${a}`)
+  return fecha && max && fecha > max ? armar(d, m, `19${a}`) : fecha
+}
 export const larga = (s: string): string => mayuscula(fLarga.format(aFecha(s)))
 export const media = (s: string): string => mayuscula(fMedia.format(aFecha(s)))
 /** «9/1» */

@@ -1,3 +1,4 @@
+import { numerica } from '../src/lib/fechas.ts'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { sesion } from '../src/api/cliente.ts'
@@ -100,7 +101,7 @@ describe('alta de reserva', () => {
     t.llamar('PATCH', '/api/habitaciones/7', { tarifa_base: 48000, tipo: 'Doble' })
     await abrirAlta(t)
     const d = dialogo()
-    expect(d.getByLabelText('Entrada')).toHaveValue(HOY)
+    expect(d.getByLabelText('Entrada')).toHaveValue(numerica(HOY))
     await elegir(t.usuario, d.getByLabelText('Habitación'), hab('7'))
     expect(d.getByLabelText('Precio total de la estadía ($)')).toHaveValue('')
     expect(d.getByRole('button', { name: 'Guardar reserva' })).toBeDisabled()

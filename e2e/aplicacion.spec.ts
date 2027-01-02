@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { larga } from '../src/lib/fechas.ts'
+import { numerica, larga } from '../src/lib/fechas.ts'
 import { descartar, dialogo, expect, habitacionAlta, test, unico, elegir, hab } from './apoyo.ts'
 
 const PANTALLAS = ['tablero', 'planilla', 'reservas', 'limpieza', 'reclamos', 'cobros', 'habitaciones']
@@ -41,7 +41,7 @@ test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero
   await page.goto('/')
   await expect(page.getByText(larga(api.hoy))).toBeVisible()
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
-  await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(api.hoy)
+  await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(numerica(api.hoy))
   await page.keyboard.press('Escape')
   const nombre = unico('Cargada Afuera')
   await api.reservar({ habitacion: '31', nombre })

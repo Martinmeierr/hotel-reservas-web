@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { diaSemana, sumarDias, sumarMeses } from '../src/lib/fechas.ts'
+import { numerica, diaSemana, sumarDias, sumarMeses } from '../src/lib/fechas.ts'
 import { describirRango, hojasDeImpresion } from '../src/lib/planilla.ts'
 import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
@@ -22,8 +22,8 @@ const abrir = async (p: Page, d?: string, h?: string) => {
 }
 /** Lo que muestran los campos y lo que se dibujó. */
 async function seVe(p: Page, d: string, h: string) {
-  await expect(desde(p)).toHaveValue(d)
-  await expect(hasta(p)).toHaveValue(h)
+  await expect(desde(p)).toHaveValue(numerica(d))
+  await expect(hasta(p)).toHaveValue(numerica(h))
   await expect(p.getByRole('region', { name: `Planilla del ${describirRango({ desde: d, hasta: h })}`, exact: true })).toBeVisible()
 }
 const caja = async (l: ReturnType<Page['locator']>) => (await l.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
@@ -80,8 +80,8 @@ test('un recambio se toca; tocar una barra abre la reserva y un vacío abre el a
     await seVe(page, d, sumarDias(d, 27))
     const pista = page.locator('[data-habitacion="19"] .pl-track')
     await pista.click({ position: { x: n * 34 + 17, y: 30 } })
-    await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(dia)
-    await expect(dialogo(page).getByLabel('Salida', { exact: true })).toHaveValue(sumarDias(dia, 1))
+    await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(numerica(dia))
+    await expect(dialogo(page).getByLabel('Salida', { exact: true })).toHaveValue(numerica(sumarDias(dia, 1)))
     await expect(habitacionAlta(page)).toHaveText(/^19 · /)
     await page.keyboard.press('Escape')
   }
@@ -135,21 +135,11 @@ test('elegir una fecha se aplica sola; cruzadas o demasiado largas, se ajusta la
   await seVe(page, '2027-01-01', '2027-04-30')
 })
 
-test('@webkit escribir la fecha a mano: lo que está a medio tipear no mueve nada', async ({ page, context, browserName }) => {
-  // El orden de día y mes lo pone el navegador.
-  const prueba = await context.newPage()
-  await prueba.setContent('<input type="date">')
-  await prueba.locator('input').focus()
-  /** Dígito por dígito. Chromium pasa solo a la parte siguiente; en WebKit hay que avanzar con la flecha. */
-  const enOrden = (...partes: string[]) => partes.flatMap((x, i) => [...x, ...(browserName === 'webkit' && i < 2 ? ['ArrowRight'] : [])])
-  for (const t of enOrden('05', '06', '2027')) await prueba.keyboard.press(t)
-  const diaPrimero = (await prueba.locator('input').inputValue()) === '2027-06-05'
-  expect(['2027-06-05', '2027-05-06']).toContain(await prueba.locator('input').inputValue())
-  await prueba.close()
-  const teclas = (f: string) => {
-    const [a = '', m = '', d = ''] = f.split('-')
-    return diaPrimero ? enOrden(d, m, a) : enOrden(m, d, a)
-  }
+test.describe('con el navegador en inglés', () => {
+test.use({ locale: 'en-US' })
+test('@webkit escribir la fecha a mano, el día primero: lo que está a medio tipear no mueve nada', async ({ page }) => {
+  /** Se escribe encima: al entrar queda todo elegido. */
+  const teclas = (f: string) => [...numerica(f)]
 
   await abrir(page, '2027-03-01', '2027-03-31')
   await seVe(page, '2027-03-01', '2027-03-31')
@@ -168,14 +158,13 @@ test('@webkit escribir la fecha a mano: lo que está a medio tipear no mueve nad
       expect(page.url()).toBe(direccion)
       await expect(otra).toHaveValue(otraAntes)
     }
-    await expect(campo).toHaveValue(f)
+    await expect(campo).toHaveValue(numerica(f))
   }
   const [d, h] = [desde(page), hasta(page)]
   await escribir(d, '2027-03-15')
   await page.waitForTimeout(300)
   expect(pedidos).toEqual([])
-  // La prueba vale sólo si de verdad hubo valores a medio escribir.
-  expect([...intermedios].some((x) => x.startsWith('0'))).toBe(true)
+  expect(intermedios).toContain('15/03/202')
   await page.keyboard.press('Enter')
   await seVe(page, '2027-03-15', '2027-03-31')
   expect(pedidos).toHaveLength(1)
@@ -200,6 +189,7 @@ test('@webkit escribir la fecha a mano: lo que está a medio tipear no mueve nad
   // Y después de deshacer, no reaparece un borrador viejo.
   await page.goBack()
   await seVe(page, '2027-03-20', '2027-04-12')
+})
 })
 
 test('el desplazamiento: hoy a la vista al abrir, al principio al cambiar, y quieto con un refresco o un diálogo', async ({ page, api }) => {
@@ -250,7 +240,7 @@ test('mientras llega el rango nuevo, la grilla vieja sigue con sus fechas', asyn
   const espera = new Promise<void>((r) => { soltar = r })
   await page.route(/\/api\/planilla/, async (r) => { await espera; await r.continue() })
   await page.getByRole('button', { name: 'Retroceder 7 días' }).click()
-  await expect(desde(page)).toHaveValue(api.dia(-7))
+  await expect(desde(page)).toHaveValue(numerica(api.dia(-7)))
   await expect(page.locator('.pl-wrap.viejo')).toBeVisible()
   expect(await x()).toBe(antes)
   await expect(page.getByRole('region', { name: `Planilla del ${describirRango({ desde: api.dia(0), hasta: api.dia(30) })}`, exact: true })).toBeVisible()

@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
-import { sumarDias } from '../src/lib/fechas.ts'
+import { numerica, sumarDias } from '../src/lib/fechas.ts'
 import { describirRango } from '../src/lib/planilla.ts'
 import { aviso, dialogo, expect, habitacionAlta, test, unico } from './apoyo.ts'
 
@@ -256,7 +256,7 @@ test('@webkit con días estirados, un casillero abre el alta de ese día y esa h
     // Los dos bordes del casillero.
     for (const x of [n * w + 3, (n + 1) * w - 3]) {
       await pista.click({ position: { x, y: 16 } })
-      await expect(campo(page, 'Entrada')).toHaveValue(sumarDias('2029-03-01', n))
+      await expect(campo(page, 'Entrada')).toHaveValue(numerica(sumarDias('2029-03-01', n)))
       await expect(habitacionAlta(page)).toHaveText(/^36 · /)
       await page.keyboard.press('Escape')
       await expect(dialogo(page)).toHaveCount(0)
@@ -371,11 +371,11 @@ test('@webkit con la lista o el calendario abiertos, Esc cierra sólo eso', asyn
     await esta(page, true)
     await boton(page, 'Cerrar').click()
   }
-  // El calendario de la planilla, abierto con el teclado y con su botón.
-  const desde = page.getByLabel('Desde', { exact: true })
+  // El calendario de la planilla, abierto con su botón.
+  const desde = page.getByLabel('Desde', { exact: true }).locator('xpath=..').locator('input[type=date]')
   const abierto = () => desde.evaluate((e) => { try { return e.matches(':open') } catch { return null } })
   if (browserName !== 'chromium') return
-  await desde.click({ position: { x: (await caja(desde)).width - 20, y: 16 } })
+  await desde.click()
   const habia = await abierto()
   console.log(`MEDIDA calendario abierto: ${habia}`)
   await page.keyboard.press('Escape')

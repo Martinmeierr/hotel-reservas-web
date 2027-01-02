@@ -10,6 +10,9 @@ import { montar } from './ayuda.tsx'
 
 const en = (s: string) => fechasDe(new Date(`${s}-03:00`))
 
+/** El calendario del navegador que acompaña a la fecha escrita. */
+const calendario = (campo: HTMLElement) => campo.parentElement?.querySelector('input[type=date]')
+
 describe('las dos fechas', () => {
   it.each([
     ['2027-01-05T00:00:00', '2027-01-04', '2027-01-05'],
@@ -234,8 +237,8 @@ describe('la aplicación entre la medianoche y las 10', () => {
     expect(grupo('Entran después de las 10')).toHaveTextContent(/faltan entrar 1 de 1.*Entra El Diez/)
     expect(grupo('Entradas de hoy')).toHaveTextContent('Hoy no entra nadie.')
     await t.usuario.click(await screen.findByRole('button', { name: 'Nueva reserva' }))
-    expect(dialogo().getByLabelText('Entrada')).toHaveValue('2027-01-09')
-    expect(dialogo().getByLabelText('Fecha de nacimiento')).toHaveAttribute('max', '2027-01-10')
+    expect(dialogo().getByLabelText('Entrada')).toHaveValue('09/01/2027')
+    expect(calendario(dialogo().getByLabelText('Fecha de nacimiento'))).toHaveAttribute('max', '2027-01-10')
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'A Medio Cargar')
 
     t.reloj.momento = '2027-01-10T10:00:00'
@@ -245,8 +248,8 @@ describe('la aplicación entre la medianoche y las 10', () => {
     expect(screen.queryByText(/El día cambia a las 10/)).toBeNull()
     expect(dialogo().getByLabelText('Nombre')).toHaveValue('A Medio Cargar')
     // Nadie tocó las fechas: proponen el día nuevo, no la noche que ya terminó.
-    expect(dialogo().getByLabelText('Entrada')).toHaveValue('2027-01-10')
-    expect(dialogo().getByLabelText('Salida')).toHaveValue('2027-01-11')
+    expect(dialogo().getByLabelText('Entrada')).toHaveValue('10/01/2027')
+    expect(dialogo().getByLabelText('Salida')).toHaveValue('11/01/2027')
   })
 
   it('al cambiar el día se pide de nuevo también lo que no se refresca solo', async () => {
@@ -271,7 +274,7 @@ describe('la aplicación entre la medianoche y las 10', () => {
     t.abrir()
     await t.usuario.click(await screen.findByRole('button', { name: /Abrir la reserva de/ }))
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Editar' }))
-    expect(await dialogo().findByLabelText('Salida')).toHaveAttribute('min', '2027-01-10')
+    expect(calendario(await dialogo().findByLabelText('Salida'))).toHaveAttribute('min', '2027-01-10')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Cancelar' }))
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Hacer check-out' }))
     expect(await dialogo().findByText('Finalizada')).toBeVisible()
@@ -287,7 +290,7 @@ describe('la aplicación entre la medianoche y las 10', () => {
     await t.usuario.click(await screen.findByRole('button', { name: /Abrir la reserva de/ }))
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Cambiar de habitación' }))
     expect(await dialogo().findByText('Se muda ahora.')).toBeVisible()
-    expect(dialogo().getByLabelText('Desde qué día')).toHaveValue('2027-01-10')
+    expect(dialogo().getByLabelText('Desde qué día')).toHaveValue('10/01/2027')
   })
 
   it('con una API anterior, que no manda la fecha ni las próximas, usa hoy', async () => {
@@ -296,6 +299,6 @@ describe('la aplicación entre la medianoche y las 10', () => {
     t.abrir()
     expect(await screen.findByText('Domingo, 10 de enero de 2027.')).toBeVisible()
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
-    expect(dialogo().getByLabelText('Fecha de nacimiento')).toHaveAttribute('max', '2027-01-10')
+    expect(calendario(dialogo().getByLabelText('Fecha de nacimiento'))).toHaveAttribute('max', '2027-01-10')
   })
 })

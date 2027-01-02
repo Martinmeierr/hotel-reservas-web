@@ -5,6 +5,7 @@ import { useEnviarPedido, useMedialunas } from '../api/operacion.ts'
 import type { Medialunas, Panaderia } from '../api/tiposOperacion.ts'
 import { avisar } from '../componentes/avisos.ts'
 import { BotonCancelar, Dialogo } from '../componentes/Dialogo.tsx'
+import { elegirTodo } from '../componentes/elegirTodo.ts'
 import { BotonConfirmar, Datos } from '../componentes/Partes.tsx'
 import { HistorialPedidos, PedidosDelDia } from '../componentes/PedidosPanaderia.tsx'
 import { useOcupado, useSinGuardar } from '../componentes/ventana.ts'
@@ -33,13 +34,16 @@ function Cantidad({ etiqueta, unidad, valor, numero, paso, max, ayuda, error, al
       <label htmlFor={id}>{etiqueta}</label>
       <div className="pan-cantidad">
         <button type="button" className="btn" aria-label={`Restar ${unidad}`} aria-disabled={n <= 0 || undefined} onClick={() => n > 0 && mover(-paso)}>−</button>
-        <input id={id} inputMode={paso < 1 ? 'decimal' : 'numeric'} autoComplete="off" maxLength={6} value={valor} aria-invalid={numero === null} aria-describedby={`${id}-ayuda`} onChange={(e) => alCambiar(e.target.value)} onFocus={(e) => e.target.select()} />
+        <input id={id} inputMode={paso < 1 ? 'decimal' : 'numeric'} autoComplete="off" maxLength={6} value={valor} aria-invalid={numero === null} aria-describedby={`${id}-ayuda`} onChange={(e) => alCambiar(e.target.value)} {...elegirTodo} />
         <button type="button" className="btn" aria-label={`Sumar ${unidad}`} aria-disabled={n >= max || undefined} onClick={() => n < max && mover(paso)}>+</button>
       </div>
       <p id={`${id}-ayuda`} className={numero === null ? 'hint saldo' : 'hint'} aria-live="polite">{numero === null ? error : ayuda}</p>
     </div>
   )
 }
+
+/** Un pedido más, sin que falte nada: arranca en 0. */
+const OTRO: Oferta = { sugerido: 0, diferencia: false }
 
 function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialunas; p: Panaderia; fecha: string; inicial: Oferta; children: ReactNode; alCerrar: () => void }) {
   const envio = useEnviarPedido()
@@ -68,7 +72,7 @@ function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialuna
     : !n && !k ? 'Poné docenas o pan para enviar.'
     : ''
   const diferencia = n === null ? 0 : n - sugerido
-  const ayuda = `Sugerido: ${plural(sugerido, 'docena')}. ${diferencia ? `Vas a pedir ${Math.abs(diferencia)} ${diferencia < 0 ? 'menos' : 'más'}.` : 'Se puede cambiar.'}`
+  const ayuda = inicial === OTRO ? 'Se suma a lo que ya esté pedido.' : `Sugerido: ${plural(sugerido, 'docena')}. ${diferencia ? `Vas a pedir ${Math.abs(diferencia)} ${diferencia < 0 ? 'menos' : 'más'}.` : 'Se puede cambiar.'}`
   const cambiar = <T,>(poner: (v: T) => void) => (v: T) => {
     envio.reset()
     poner(v)
@@ -113,36 +117,41 @@ function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialuna
   )
 }
 
-function Contenido({ m, fecha, alCerrar }: { m: Medialunas; fecha: string; alCerrar: () => void }) {
+function Contenido({ m, fecha, otro, alCerrar }: { m: Medialunas; fecha: string; otro: boolean; alCerrar: () => void }) {
   const p = panaderiaDe(m)
   const o = oferta(m)
   // Una vez abierto el formulario no se va, aunque otro haga un pedido: lo escrito no se pierde.
-  const [inicial, setInicial] = useState(o)
+  const [inicial, setInicial] = useState(otro ? OTRO : o)
   if (!inicial && o) setInicial(o)
   if (!p) return <div className="mdl-b"><p className="empty">El pedido desde el sistema no está configurado.</p></div>
   const antes = (
     <>
       <p className="pan-entrega">{m.fecha > fecha ? `Entrega mañana, ${diaDesayuno(m.fecha)} · turno mañana` : `Desayuno de hoy, ${diaDesayuno(m.fecha)}`}</p>
       <PedidosDelDia pedidos={p.pedidos} />
+      {m.pedido_el && <p className="ml-pedido">Ya pedido, a las {hora(m.pedido_el)}</p>}
     </>
   )
   if (inicial) return <Formulario m={m} p={p} fecha={fecha} inicial={inicial} alCerrar={alCerrar}>{antes}</Formulario>
   return (
     <div className="mdl-b">
       {antes}
-      {m.pedido_el && !p.pedidos.length && <p className="ml-pedido">Ya pedido, a las {hora(m.pedido_el)}</p>}
-      {!p.pedidos.some(sinResolver) && <p className="hint">No hace falta pedir nada más.</p>}
+      {!p.pedidos.some(sinResolver) && (
+        <div className="botones">
+          <p className="hint">No hace falta pedir nada más.</p>
+          <button type="button" className="btn" onClick={() => setInicial(OTRO)}>Hacer otro pedido</button>
+        </div>
+      )}
       <HistorialPedidos />
     </div>
   )
 }
 
-export function PedidoPanaderia({ fecha, alCerrar }: { fecha: string; alCerrar: () => void }) {
+export function PedidoPanaderia({ fecha, otro = false, alCerrar }: { fecha: string; otro?: boolean; alCerrar: () => void }) {
   const consulta = useMedialunas()
   return (
     <Dialogo tipo="pedido" titulo="Pedido a la panadería" alCerrar={alCerrar} resumen={consulta.data ? diaDesayuno(consulta.data.fecha) : ''}>
       {consulta.data
-        ? <Contenido m={consulta.data} fecha={fecha} alCerrar={alCerrar} />
+        ? <Contenido m={consulta.data} otro={otro} fecha={fecha} alCerrar={alCerrar} />
         : <div className="mdl-b"><Datos de={consulta}>{() => null}</Datos></div>}
     </Dialogo>
   )

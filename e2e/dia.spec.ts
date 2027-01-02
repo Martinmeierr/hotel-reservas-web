@@ -54,7 +54,7 @@ test('a las 10 en punto todo pasa al día nuevo, sin recargar y sin perder el fo
   await expect(page.getByText('Martes, 29 de febrero de 2028.')).toBeVisible()
   await expect(page.getByText('El día cambia a las 10:00.')).toHaveCount(0)
   await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('A Medio Cargar')
-  await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue('2028-03-05')
+  await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue('05/03/2028')
   await page.keyboard.press('Escape')
   await descartar(page)
 
@@ -72,10 +72,10 @@ test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pas
   await page.goto('/#/tablero')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   const [entrada, salida] = ['Entrada', 'Salida'].map((n) => dialogo(page).getByLabel(n, { exact: true })) as [ReturnType<Page['locator']>, ReturnType<Page['locator']>]
-  await expect(entrada).toHaveValue('2027-01-04')
+  await expect(entrada).toHaveValue('04/01/2027')
   await dialogo(page).getByRole('button', { name: /^Poner entrada el/ }).click()
-  await expect(entrada).toHaveValue('2027-01-05')
-  await expect(salida).toHaveValue('2027-01-06')
+  await expect(entrada).toHaveValue('05/01/2027')
+  await expect(salida).toHaveValue('06/01/2027')
   await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await descartar(page)
@@ -90,8 +90,8 @@ test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pas
   await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toBeVisible()
   e.reloj.ahora = '2027-01-05T10:00:00'
   await page.clock.fastForward(61_000)
-  await expect(entrada).toHaveValue('2027-01-05')
-  await expect(salida).toHaveValue('2027-01-06')
+  await expect(entrada).toHaveValue('05/01/2027')
+  await expect(salida).toHaveValue('06/01/2027')
   await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('Sin Tocar Fechas')
   await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
 })

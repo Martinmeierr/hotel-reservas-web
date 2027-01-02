@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { leerHora } from '../lib/horarios.ts'
+import { elegirTodo } from './elegirTodo.ts'
 
 /**
  * La hora, siempre de 00:00 a 23:59: el campo de hora del navegador la muestra con AM y PM según el idioma de la computadora.
@@ -16,13 +17,7 @@ export function EntradaHora({ id, name, valor, alCambiar, disabled = false, requ
     <input
       ref={campo} id={id} name={name} type="text" inputMode="numeric" autoComplete="off" maxLength={8} placeholder="hh:mm"
       disabled={disabled} required={required} value={visto} aria-invalid={mal}
-      // Al entrar queda todo elegido, así se escribe encima. En Safari, al soltar el botón se perdería.
-      onMouseDown={(e) => {
-        if (document.activeElement === e.currentTarget) return
-        e.preventDefault()
-        e.currentTarget.focus()
-      }}
-      onFocus={(e) => e.target.select()}
+      {...elegirTodo}
       onChange={(e) => {
         setTexto(e.target.value)
         alCambiar(leerHora(e.target.value) ?? '')

@@ -27,7 +27,13 @@ const MOTIVOS: Record<MotivoPedido, string> = {
 export const motivoDe = (m: MotivoPedido | null): string => (m ? MOTIVOS[m] ?? '' : '')
 
 /** null: como antes, sin pedidos desde el sistema. */
-export const panaderiaDe = (m: ResumenMedialunas): Panaderia | null => (m.panaderia?.configurada ? m.panaderia : null)
+export function panaderiaDe(m: ResumenMedialunas): Panaderia | null {
+  const p = m.panaderia
+  if (!p?.configurada) return null
+  // Lo pedido por teléfono no se sabe cuánto fue: falta sólo lo que subió la cuenta desde el último pedido.
+  const ultimo = m.pedido_el ? p.pedidos.find((x) => x.estado !== 'rechazado' && x.docenas > 0) : undefined
+  return ultimo ? { ...p, faltan: Math.min(p.faltan, Math.max(0, m.docenas - ultimo.hacian_falta)) } : p
+}
 
 export const enCamino = (p: PedidoPanaderia) => p.estado === 'en_cola' || p.estado === 'enviando'
 export const sinResolver = (p: PedidoPanaderia) => enCamino(p) || p.estado === 'sin_respuesta'
@@ -39,12 +45,9 @@ export interface Oferta { sugerido: number; diferencia: boolean }
 export function oferta(m: ResumenMedialunas): Oferta | null {
   const p = panaderiaDe(m)
   if (!p || p.pedidos.some(sinResolver)) return null
-  const hechos = vivos(p)
-  // Pedido por teléfono o en la página de ellos.
-  if (m.pedido_el && !hechos.length) return null
   if (p.faltan > 0) return { sugerido: p.faltan, diferencia: true }
-  // Con sólo pan pedido, las medialunas siguen faltando.
-  return hechos.some((x) => x.docenas > 0) ? null : { sugerido: m.docenas, diferencia: false }
+  // `pedido_el`: pedido por teléfono o en la página de ellos. Con sólo pan pedido, las medialunas siguen faltando.
+  return m.pedido_el || vivos(p).some((x) => x.docenas > 0) ? null : { sugerido: m.docenas, diferencia: false }
 }
 export const botonDe = (o: Oferta) => (o.diferencia ? 'Pedir la diferencia' : 'Armar pedido')
 

@@ -271,7 +271,7 @@ describe('el cambio de día con un formulario abierto', () => {
     } else act(() => ventanas.actual!.completar('4', '2027-01-09'))
     await pasar(t, '2027-01-10T10:00:00')
     await waitFor(() => expect(screen.queryByText(/El día cambia a las 10/)).toBeNull())
-    expect(entrada()).toHaveValue('2027-01-09')
+    expect(entrada()).toHaveValue('09/01/2027')
   })
 
   it('un bloqueo sin tocar no pasa a tener cambios a medianoche', async () => {
@@ -292,7 +292,7 @@ describe('el cambio de día con un formulario abierto', () => {
     await t.usuario.click(await screen.findByRole('link', { name: 'Reservas' }))
     await t.usuario.click(await screen.findByRole('button', { name: /Abrir la reserva de/ }))
     await t.usuario.click(await screen.findByRole('button', { name: 'Cambiar de habitación' }))
-    const desde = () => ventana().getByLabelText('Desde qué día')
+    const desde = () => ventana().getByLabelText('Desde qué día').parentElement!.querySelector('input[type=date]')!
     const antes = desde().getAttribute('min')
     await pasar(t, '2027-01-10T10:00:00')
     await waitFor(() => expect(desde().getAttribute('min')).not.toBe(antes))

@@ -12,8 +12,9 @@ export function FranjaMedialunas({ m, fecha }: { m: ResumenMedialunas | null | u
   const { abrir } = useDialogos()
   if (!m) return null
   const p = panaderiaDe(m)
-  if (!m.personas && !m.habitaciones_sin_personas && !p?.pedidos.length) return null
+  // Aunque no haya desayunos, se puede querer pedir algo.
   if (p) return <FranjaPedido m={m} p={p} fecha={fecha} />
+  if (!m.personas && !m.habitaciones_sin_personas) return null
   const falta = faltantes(m)
   return (
     <section className={falta ? 'franja incompleta' : 'franja'} aria-label="Medialunas">
@@ -56,12 +57,13 @@ function FranjaPedido({ m, p, fecha }: { m: ResumenMedialunas; p: Panaderia; fec
 
   const ver = (texto: string) => <button type="button" className={o || texto === 'Ver pedido' ? 'btn' : 'cta'} onClick={() => abrir({ tipo: texto === 'Ver pedido' ? 'pedido' : 'medialunas' })}>{texto}</button>
   const armar = o && <button type="button" className="cta" onClick={() => abrir({ tipo: 'pedido' })}>{botonDe(o)}</button>
+  const otro = !o && <button type="button" className="btn" onClick={() => abrir({ tipo: 'pedido', otro: true })}>Hacer otro pedido</button>
   const noSalio = rechazado && <p>{ultimo && <strong>El último pedido no se guardó. </strong>}{motivoDe(rechazado.motivo)}</p>
 
   let tono = ''
   let titulo: string = titular(m, fecha)
   let cuerpo: ReactNode
-  let botones: ReactNode = <>{ver('Ver detalle')}{armar}</>
+  let botones: ReactNode = <>{otro}{ver('Ver detalle')}{armar}</>
 
   if (viajando) {
     titulo = viajando.estado === 'en_cola' ? 'Pedido en cola para enviar' : 'Enviando el pedido a la panadería…'
@@ -79,13 +81,13 @@ function FranjaPedido({ m, p, fecha }: { m: ResumenMedialunas; p: Panaderia; fec
     botones = <><AccionesPedido key={dudoso.id} p={dudoso} />{ver('Ver pedido')}</>
   } else if (ultimo && p.faltan > 0) {
     titulo = faltanDocenas(p.faltan)
-    cuerpo = <><p>Después del pedido subió la cuenta. Pedido: {p.docenas_pedidas} · Hacen falta: {m.docenas}.</p>{noSalio}</>
+    cuerpo = <><p>Después del pedido subió la cuenta.{!m.pedido_el && ` Pedido: ${p.docenas_pedidas} · Hacen falta: ${m.docenas}.`}</p>{noSalio}</>
     botones = <>{ver('Ver pedido')}{armar}</>
   } else if (ultimo && !o) {
     tono = 'hecha'
     titulo = `Pedido enviado ${aLas(ultimo.creado_el, fecha)}`
-    cuerpo = <><p>{total} · {comoEsta(hechos)}</p>{noSalio}</>
-    botones = ver('Ver pedido')
+    cuerpo = <><p>{total} · {comoEsta(hechos)}</p>{m.pedido_el && <p>Además está marcado «Ya pedido», a las {hora(m.pedido_el)}.</p>}{noSalio}</>
+    botones = <>{otro}{ver('Ver pedido')}</>
   } else {
     if (rechazado) {
       tono = 'alerta'

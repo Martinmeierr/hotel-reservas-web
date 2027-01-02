@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import type { Disponibilidad, Reserva } from '../src/api/tipos.ts'
-import { sumarDias } from '../src/lib/fechas.ts'
+import { numerica, sumarDias } from '../src/lib/fechas.ts'
 import { anchoUtil, altaCerrada, elegir, expect, hab, habitacionAlta, test, unico, type Api } from './apoyo.ts'
 
 /** Fechas que ninguna otra prueba usa. */
@@ -707,7 +707,8 @@ test.describe('en un monitor de recepción', () => {
 
   test.describe('un casillero de la planilla con «Nueva reserva» abierta', () => {
     const pie = (p: Page) => ventana(p).locator('.mdl-sum')
-    const estadia = async (p: Page) => [(await habitacionAlta(p).textContent())?.split(' · ')[0], await campo(p, 'Entrada').inputValue(), await campo(p, 'Salida').inputValue()]
+    const aIso = (f: string) => f.split('/').reverse().join('-')
+    const estadia = async (p: Page) => [(await habitacionAlta(p).textContent())?.split(' · ')[0], aIso(await campo(p, 'Entrada').inputValue()), aIso(await campo(p, 'Salida').inputValue())]
     async function abrirCorrida(page: Page, desde: string) {
       await planilla(page, desde)
       await masNueva(page).click()
@@ -822,7 +823,7 @@ test.describe('en un monitor de recepción', () => {
       await boton(page, 'Guardar reserva').click()
       await casillero(page, '16', 8)
       await expect(page.locator('.toast')).toHaveText('Esperá a que termine de guardar.')
-      expect(await campo(page, 'Entrada').inputValue()).toBe(sumarDias(desde, 4))
+      expect(await campo(page, 'Entrada').inputValue()).toBe(numerica(sumarDias(desde, 4)))
       soltar()
       await altaCerrada(page)
 
@@ -841,7 +842,7 @@ test.describe('en un monitor de recepción', () => {
       await casillero(page, '16', 8)
       await expect(page.locator('.toast')).toHaveText('Primero guardá o cerrá la ventana que está abierta.')
       await expect(ventana(page)).toHaveAccessibleName('Editar reserva')
-      await expect(campo(page, 'Entrada')).toHaveValue(sumarDias(desde, 1))
+      await expect(campo(page, 'Entrada')).toHaveValue(numerica(sumarDias(desde, 1)))
     })
 
     test('@webkit el final de un arrastre o de un desplazamiento no completa nada', async ({ page, api }) => {
@@ -859,7 +860,7 @@ test.describe('en un monitor de recepción', () => {
       await page.getByRole('region', { name: /^Planilla del/ }).evaluate((m) => m.scrollBy(68, 0))
       await page.mouse.up()
       await expect(habitacionAlta(page)).toHaveText('Elegir habitación…')
-      await expect(campo(page, 'Entrada')).toHaveValue(api.hoy)
+      await expect(campo(page, 'Entrada')).toHaveValue(numerica(api.hoy))
     })
   })
 })

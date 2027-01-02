@@ -362,3 +362,12 @@ td .pill + .pill { margin-left: 4px; }
   .btn { min-height: 42px; }
   .btn.sm { min-height: 40px; }
 }
+
+/* La fecha escrita, y el calendario del navegador invisible sobre el ícono. */
+.entrada-fecha { position: relative; display: block; }
+.entrada-fecha > input[type='text'] { padding-right: 40px; }
+.entrada-fecha > svg { position: absolute; right: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.entrada-fecha > input[type='date'] { position: absolute; inset: 0 0 0 auto; width: 42px; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.entrada-fecha > input[type='date']:disabled { cursor: not-allowed; }
+.entrada-fecha > input[type='date']:hover:not(:disabled) { opacity: 0; }
+.rf .entrada-fecha > input[type='text'] { width: 138px; }

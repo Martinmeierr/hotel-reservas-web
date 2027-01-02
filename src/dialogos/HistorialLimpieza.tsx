@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useHabitaciones } from '../api/consultas.ts'
 import { useHistorialLimpieza, useMucamas, type FiltroLimpiezas } from '../api/operacion.ts'
 import { Dialogo } from '../componentes/Dialogo.tsx'
+import { EntradaFecha } from '../componentes/EntradaFecha.tsx'
 import { Campo, Datos } from '../componentes/Partes.tsx'
 import { Selector } from '../componentes/Selector.tsx'
 import { corta, diasEntre, fechaUtil, sumarDias } from '../lib/fechas.ts'
@@ -29,8 +30,8 @@ export function HistorialLimpieza({ hoy, alCerrar }: { hoy: string; alCerrar: ()
         <Campo etiqueta="Persona">
           {(id) => <Selector id={id} valor={f.mucama} alCambiar={(mucama) => poner({ mucama })} opciones={[{ valor: '', texto: 'Todas' }, { valor: 'sin', texto: 'Sin registrar' }, ...mucamas.map((m) => ({ valor: String(m.id), texto: m.activa ? m.nombre : `${m.nombre} (de baja)` }))]} />}
         </Campo>
-        <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={f.desde} onChange={(e) => poner({ desde: e.target.value })} />}</Campo>
-        <Campo etiqueta="Hasta">{(id) => <input id={id} type="date" value={f.hasta} onChange={(e) => poner({ hasta: e.target.value })} />}</Campo>
+        <Campo etiqueta="Desde">{(id) => <EntradaFecha id={id} valor={f.desde} alCambiar={(v) => poner({ desde: v })} />}</Campo>
+        <Campo etiqueta="Hasta">{(id) => <EntradaFecha id={id} valor={f.hasta} alCambiar={(v) => poner({ hasta: v })} />}</Campo>
       </div>
       <div className="mdl-b">
         {mal

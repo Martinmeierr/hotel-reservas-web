@@ -4,6 +4,7 @@ import { useHabitaciones } from '../api/consultas.ts'
 import { useEstadoReclamo, useReclamos } from '../api/operacion.ts'
 import type { EstadoReclamos, Reclamo } from '../api/tiposOperacion.ts'
 import { avisar } from '../componentes/avisos.ts'
+import { EntradaFecha } from '../componentes/EntradaFecha.tsx'
 import { BotonConfirmar, Campo, Circulo, Datos, Pastilla, Titulo } from '../componentes/Partes.tsx'
 import { PastillaReclamo } from '../componentes/Reclamos.tsx'
 import { Selector } from '../componentes/Selector.tsx'
@@ -72,8 +73,8 @@ export function Reclamos({ params, fecha }: { params: URLSearchParams; fecha: st
             />
           )}
         </Campo>
-        <Campo etiqueta="Desde">{(id) => <input id={id} type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />}</Campo>
-        <Campo etiqueta="Hasta">{(id) => <input id={id} type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />}</Campo>
+        <Campo etiqueta="Desde">{(id) => <EntradaFecha id={id} valor={desde} alCambiar={(v) => setDesde(v)} />}</Campo>
+        <Campo etiqueta="Hasta">{(id) => <EntradaFecha id={id} valor={hasta} alCambiar={(v) => setHasta(v)} />}</Campo>
       </div>
       {alReves && <p className="hint saldo" role="alert">«Hasta» es anterior a «Desde».</p>}
       <Datos de={consulta}>

@@ -63,7 +63,7 @@ function Dialogos({ d, hoy, fecha, volverA, seguir }: { d: Abierto; hoy: string;
     case 'importar': return <Importar alCerrar={cerrar} />
     case 'clave': return <CambiarClave alCerrar={cerrar} />
     case 'medialunas': return <Medialunas fecha={fecha} alCerrar={cerrar} />
-    case 'pedido': return <PedidoPanaderia fecha={fecha} alCerrar={() => (volverA ? volver(volverA) : cerrar())} />
+    case 'pedido': return <PedidoPanaderia otro={d.otro ?? false} fecha={fecha} alCerrar={() => (volverA ? volver(volverA) : cerrar())} />
     case 'mucamas': return <Mucamas alCerrar={cerrar} />
     case 'historialLimpieza': return <HistorialLimpieza hoy={hoy} alCerrar={cerrar} />
     case 'nuevoReclamo': return <NuevoReclamo habitacion={d.habitacion} alCerrar={cerrar} />

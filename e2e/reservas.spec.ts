@@ -1,3 +1,4 @@
+import { numerica } from '../src/lib/fechas.ts'
 import { abrirReserva, aviso, altaCerrada, dialogo, expect, habitacionAlta, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
 
 test('alta completa con el precio escrito a mano, edición, búsqueda y cancelación', async ({ page, api }) => {
@@ -7,10 +8,10 @@ test('alta completa con el precio escrito a mano, edición, búsqueda y cancelac
   await page.goto('/#/reservas')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   const d = dialogo(page)
-  await expect(d.getByLabel('Entrada', { exact: true })).toHaveValue(api.hoy)
+  await expect(d.getByLabel('Entrada', { exact: true })).toHaveValue(numerica(api.hoy))
   await d.getByLabel('Entrada', { exact: true }).fill(api.dia(20))
   // La salida se acomoda sola a la noche siguiente.
-  await expect(d.getByLabel('Salida', { exact: true })).toHaveValue(api.dia(21))
+  await expect(d.getByLabel('Salida', { exact: true })).toHaveValue(numerica(api.dia(21)))
   await d.getByLabel('Salida', { exact: true }).fill(api.dia(23))
   await elegir(habitacionAlta(page), hab('1'))
   // La tarifa de la habitación no propone ningún precio.
