@@ -62,7 +62,7 @@ describe('en el alta', () => {
   it('avisa sin frenar si cambian las noches con el total ya escrito', async () => {
     const t = montar()
     t.abrir()
-    await screen.findByText('Entradas de hoy')
+    await screen.findByRole('tab', { name: /^Faltan entrar/ })
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
     await elegir(t.usuario, ventana().getByLabelText('Habitación'), hab('4'))

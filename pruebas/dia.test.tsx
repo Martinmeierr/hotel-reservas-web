@@ -13,23 +13,22 @@ const en = (s: string) => fechasDe(new Date(`${s}-03:00`))
 /** El calendario del navegador que acompaña a la fecha escrita. */
 const calendario = (campo: HTMLElement) => campo.parentElement?.querySelector('input[type=date]')
 
-describe('las dos fechas', () => {
+describe('la fecha y la madrugada', () => {
   it.each([
-    ['2027-01-05T00:00:00', '2027-01-04', '2027-01-05'],
-    ['2027-01-05T09:59:59.999', '2027-01-04', '2027-01-05'],
-    ['2027-01-05T10:00:00', '2027-01-05', '2027-01-05'],
-    ['2027-01-05T23:59:59', '2027-01-05', '2027-01-05'],
-    ['2027-02-01T09:00:00', '2027-01-31', '2027-02-01'],
-    ['2027-01-01T09:59:59', '2026-12-31', '2027-01-01'],
-    ['2028-02-29T09:59:59', '2028-02-28', '2028-02-29'],
-    ['2028-03-01T09:59:59', '2028-02-29', '2028-03-01'],
-  ])('%s: hoy %s, fecha %s', (m, hoy, fecha) => expect(en(m)).toEqual({ hoy, fecha }))
+    ['2027-01-04T23:59:59.999', '2027-01-04', false],
+    ['2027-01-05T00:00:00', '2027-01-05', true],
+    ['2027-01-05T05:59:59.999', '2027-01-05', true],
+    ['2027-01-05T06:00:00', '2027-01-05', false],
+    ['2027-01-05T09:59:59', '2027-01-05', false],
+    ['2027-01-01T00:00:00', '2027-01-01', true],
+    ['2028-02-29T00:00:00', '2028-02-29', true],
+  ])('%s: hoy %s, madrugada %s', (m, hoy, madrugada) => expect(en(m)).toEqual({ hoy, fecha: hoy, madrugada }))
 
-  it('hoy es la fecha desde las 10, y la anterior hasta entonces', () =>
+  it('hoy es siempre la fecha del calendario', () =>
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 36_000 }), fc.integer({ min: 0, max: 86_399 }), (d, s) => {
         const dia = sumarDias('2000-01-01', d)
-        expect(en(`${dia}T${new Date(s * 1000).toISOString().slice(11, 19)}`)).toEqual({ fecha: dia, hoy: s >= 36_000 ? dia : sumarDias(dia, -1) })
+        expect(en(`${dia}T${new Date(s * 1000).toISOString().slice(11, 19)}`)).toEqual({ fecha: dia, hoy: dia, madrugada: s < 21_600 })
       }),
       { numRuns: 500 },
     ))
@@ -56,15 +55,40 @@ function escena(inicio: string) {
   }
 }
 
-describe('escenarios del día hotelero en la API simulada', () => {
-  it('1. a las 2 de la mañana entra quien tenía la entrada del día anterior', () => {
-    const e = escena('2027-01-05T02:00:00')
-    const id = e.reservar('2027-01-04', '2027-01-06')
-    expect(e.tablero().llegadas.map((r) => [r.id, r.atrasada])).toEqual([[id, false]])
-    expect(e.accion(id, 'checkin').estado).toBe('alojado')
+describe('escenarios del día en la API simulada', () => {
+  it('a la 1 de la mañana entra quien tenía la entrada del día anterior, también si era por una sola noche', () => {
+    for (const salida of ['2027-01-06', '2027-01-05']) {
+      const e = escena('2027-01-05T01:00:00')
+      const id = e.reservar('2027-01-04', salida)
+      expect(e.tablero().llegadas.map((r) => [r.id, r.atrasada])).toEqual([[id, true]])
+      expect(e.accion(id, 'checkin')).toMatchObject({ estado: 'alojado', atrasada: false, entrada: '2027-01-04', salida })
+      expect(e.tablero()).toMatchObject({ llegadas: [{ id, estado: 'alojado' }], alojados: [{ id, habitacion: '4' }], avance: { ocupadas: 1, llegadas_hechas: 1 } })
+    }
   })
 
-  it.each([['2027-01-05', '2027-01-05'], ['2027-01-07', '2027-01-05']])('2 a 4. se va a las 8 con salida %s: queda %s, se limpia y a las 10 sigue hecha', (salida, queda) => {
+  it('un check-in olvidado se registra después de la salida, en la última habitación, y después se va', () => {
+    const e = escena('2027-01-03T15:00:00')
+    const id = e.reservar('2027-01-03', '2027-01-05')
+    e.pedir('POST', `reservas/${id}/cambio`, { habitacion: '5', desde: '2027-01-04' })
+    e.a('2027-01-09T11:00:00')
+    expect(e.tablero().llegadas.map((r) => [r.id, r.atrasada])).toEqual([[id, true]])
+    expect(e.accion(id, 'checkin')).toMatchObject({ estado: 'alojado', habitacion: '5', atrasada: true })
+    expect(e.tablero()).toMatchObject({ mudanzas: [], salidas: [{ id, atrasada: true }], alojados: [{ id, habitacion: '5' }] })
+    expect(e.accion(id, 'checkout')).toMatchObject({ estado: 'finalizada', habitacion: '5', entrada: '2027-01-03', salida: '2027-01-05' })
+    expect(e.tablero()).toMatchObject({ llegadas: [{ id }], salidas: [{ id }], alojados: [] })
+  })
+
+  it('con otro huésped adentro, el check-in olvidado no se registra; «No se presentó» sí', () => {
+    const e = escena('2027-01-03T15:00:00')
+    const id = e.reservar('2027-01-03', '2027-01-05')
+    e.a('2027-01-06T11:00:00')
+    e.accion(e.reservar('2027-01-06', '2027-01-08', { nombre: 'Beto Prueba' }), 'checkin')
+    expect(e.crudo('POST', `reservas/${id}/checkin`)).toMatchObject({ estado: 409, cuerpo: { mensaje: 'Falta que salga Beto Prueba.' } })
+    expect(e.accion(id, 'noshow').estado).toBe('no_show')
+    expect(e.tablero().llegadas.map((r) => r.nombre)).toEqual(['Beto Prueba'])
+  })
+
+  it.each([['2027-01-05', '2027-01-05'], ['2027-01-07', '2027-01-05']])('2 a 4. se va a las 8 con salida %s: queda %s, se limpia y sigue hecha todo el día', (salida, queda) => {
     const e = escena('2027-01-03T15:00:00')
     const id = e.reservar('2027-01-03', salida)
     e.accion(id, 'checkin')
@@ -73,16 +97,15 @@ describe('escenarios del día hotelero en la API simulada', () => {
     expect(e.habitacion()).toBe('para_limpiar')
     expect(e.tarea()).toMatchObject({ tipo: 'a_fondo', estado: 'limpiar', sale: 'Ana Prueba' })
     const nueva = e.reservar('2027-01-05', '2027-01-06', { nombre: 'Beto Prueba' })
-    e.a('2027-01-05T10:01:00')
+    e.a('2027-01-05T18:00:00')
     expect(e.tarea(), 'sin limpiar sigue pendiente').toMatchObject({ estado: 'limpiar', sale: 'Ana Prueba', entra: 'Beto Prueba', urgente: true })
     expect(e.tablero().salidas.map((r) => [r.id, r.estado])).toEqual([[id, 'finalizada']])
-    e.a('2027-01-05T09:00:00')
     e.pedir('POST', 'limpieza/4/lista')
-    e.a('2027-01-05T10:01:00')
+    e.a('2027-01-05T18:00:00')
     expect(e.tarea()).toMatchObject({ estado: 'lista', sale: 'Ana Prueba' })
     expect(e.tablero().avance).toMatchObject({ limpieza: 1, limpieza_hecha: 1 })
     expect(e.accion(nueva, 'checkin').estado).toBe('alojado')
-    e.a('2027-01-06T10:00:00')
+    e.a('2027-01-06T00:00:00')
     expect(e.tarea()).toMatchObject({ estado: 'espera' })
   })
 
@@ -117,18 +140,29 @@ describe('escenarios del día hotelero en la API simulada', () => {
     expect(motivo()).toBeNull()
   })
 
-  it('quien entró temprano: no suma en el día que termina, y a las 10 es una entrada hecha, sin repaso', () => {
+  it('quien entró temprano es una entrada hecha de ese día, sin repaso; el repaso empieza a medianoche y el que no se hizo no se junta', () => {
     const e = escena('2027-01-05T08:00:00')
-    const id = e.reservar('2027-01-05', '2027-01-07')
-    expect(e.tablero().proximas?.map((r) => [r.id, r.estado])).toEqual([[id, 'reservada']])
-    expect(e.accion(id, 'checkin')).toMatchObject({ entrada: '2027-01-05', salida: '2027-01-07', noches: 2, monto: 1000, atrasada: false })
-    expect(e.tablero()).toMatchObject({ llegadas: [], proximas: [{ id, estado: 'alojado' }], avance: { llegadas: 0, llegadas_hechas: 0, ocupadas: 1 } })
+    const id = e.reservar('2027-01-05', '2027-01-08')
+    expect(e.accion(id, 'checkin')).toMatchObject({ entrada: '2027-01-05', noches: 3, atrasada: false })
+    expect(e.tablero()).toMatchObject({ llegadas: [{ id, estado: 'alojado' }], avance: { llegadas: 1, llegadas_hechas: 1, ocupadas: 1 } })
+    e.a('2027-01-05T23:59:59')
     expect([e.habitacion(), e.tarea()]).toEqual(['ocupada', undefined])
-    e.a('2027-01-05T10:00:00')
-    expect(e.tablero()).toMatchObject({ llegadas: [{ id, atrasada: false }], proximas: [], avance: { llegadas: 1, llegadas_hechas: 1 } })
-    expect([e.habitacion(), e.tarea()]).toEqual(['ocupada', undefined])
-    e.a('2027-01-06T10:00:00')
+    e.a('2027-01-06T00:00:00')
     expect(e.tarea()).toMatchObject({ tipo: 'repaso', estado: 'limpiar' })
+    e.pedir('POST', 'limpieza/4/lista')
+    expect(e.tarea()).toMatchObject({ tipo: 'repaso', estado: 'lista' })
+    e.a('2027-01-07T00:00:00')
+    expect(e.tarea()).toMatchObject({ tipo: 'repaso', estado: 'limpiar' })
+  })
+
+  it('una limpieza a fondo pendiente sí pasa al día siguiente', () => {
+    const e = escena('2027-01-04T15:00:00')
+    const id = e.reservar('2027-01-04', '2027-01-05')
+    e.accion(id, 'checkin')
+    e.a('2027-01-05T11:00:00')
+    e.accion(id, 'checkout')
+    e.a('2027-01-06T00:00:00')
+    expect([e.habitacion(), e.tarea()]).toMatchObject(['para_limpiar', { tipo: 'a_fondo', estado: 'limpiar' }])
   })
 
   it('un check-in hecho por error se deshace, salvo que el huésped ya haya cambiado de habitación', () => {
@@ -143,7 +177,7 @@ describe('escenarios del día hotelero en la API simulada', () => {
     expect(e.crudo('POST', `reservas/${id}/deshacer-checkin`)).toMatchObject({ estado: 409, cuerpo: { error: 'ya_se_mudo' } })
   })
 
-  it('quien entró temprano se puede ir, editar, cobrar y cambiar de habitación antes de las 10', () => {
+  it('quien entró temprano se puede ir, editar, cobrar y cambiar de habitación en el momento', () => {
     const e = escena('2027-01-05T08:00:00')
     const id = e.reservar('2027-01-05', '2027-01-08')
     e.accion(id, 'checkin')
@@ -165,34 +199,34 @@ describe('escenarios del día hotelero en la API simulada', () => {
     expect(e.crudo('POST', `reservas/${id}/pagos`, { importe: 1, medio: 'efectivo', fecha: '2027-02-01' }).estado).toBe(400)
   })
 
-  it('7. la mudanza prevista se puede hacer desde las 10', () => {
+  it('7. la mudanza prevista se puede hacer desde medianoche', () => {
     const e = escena('2027-01-04T15:00:00')
     const id = e.reservar('2027-01-04', '2027-01-07')
     e.accion(id, 'checkin')
     e.pedir('POST', `reservas/${id}/cambio`, { habitacion: '5', desde: '2027-01-05' })
-    e.a('2027-01-05T09:59:00')
+    e.a('2027-01-04T23:59:59')
     expect([e.tablero().mudanzas.length, e.crudo('POST', `reservas/${id}/mudar`).estado]).toEqual([0, 409])
-    e.a('2027-01-05T10:00:00')
+    e.a('2027-01-05T00:00:00')
     expect([e.tablero().mudanzas.length, e.accion(id, 'mudar').habitacion]).toEqual([1, '5'])
   })
 
-  it('8. la salida se espera desde las 10 y se atrasa a las 10 del día siguiente', () => {
+  it('8. la salida se espera desde medianoche y se atrasa a la medianoche siguiente', () => {
     const e = escena('2027-01-04T15:00:00')
     const id = e.reservar('2027-01-04', '2027-01-05')
     e.accion(id, 'checkin')
     const salidas = () => e.tablero().salidas.map((r) => [r.id, r.atrasada])
-    e.a('2027-01-05T09:59:00')
+    e.a('2027-01-04T23:59:59')
     expect([salidas(), e.habitacion()]).toEqual([[], 'ocupada'])
-    e.a('2027-01-05T10:00:00')
+    e.a('2027-01-05T00:00:00')
     expect([salidas(), e.habitacion()]).toEqual([[[id, false]], 'sale_hoy'])
-    e.a('2027-01-06T10:00:00')
+    e.a('2027-01-06T00:00:00')
     expect(salidas()).toEqual([[id, true]])
   })
 
-  it.each([['2027-02-01', '2027-01-31'], ['2027-01-01', '2026-12-31'], ['2028-02-29', '2028-02-28'], ['2028-03-01', '2028-02-29']])('9. el %s a la mañana la planilla sigue en %s', (fecha, hoy) => {
-    const e = escena(`${fecha}T09:59:59`)
+  it.each([['2027-02-01', '2027-01-31'], ['2027-01-01', '2026-12-31'], ['2028-02-29', '2028-02-28'], ['2028-03-01', '2028-02-29']])('9. al empezar el %s la planilla pasa sola desde el %s', (fecha, hoy) => {
+    const e = escena(`${hoy}T23:59:59`)
     expect(e.pedir<Planilla>('GET', 'planilla')).toMatchObject({ hoy, desde: sumarDias(hoy, -3) })
-    e.a(`${fecha}T10:00:00`)
+    e.a(`${fecha}T00:00:00`)
     expect(e.pedir<Planilla>('GET', 'planilla')).toMatchObject({ hoy: fecha, desde: sumarDias(fecha, -3) })
   })
 
@@ -222,45 +256,49 @@ describe('la barra de quien entra hoy', () => {
   })
 })
 
-describe('la aplicación entre la medianoche y las 10', () => {
+describe('la aplicación alrededor de la medianoche', () => {
   afterEach(() => vi.useRealTimers())
   const dialogo = () => within(screen.getByRole('dialog'))
 
-  it('el tablero aclara cuándo cambia el día, y a las 10 pasa solo sin perder el formulario abierto', async () => {
+  it('a medianoche el tablero pasa solo al día nuevo, sin perder el formulario abierto; el alta propone la noche que termina hasta las 6', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const t = montar()
-    t.reloj.momento = '2027-01-10T09:59:00'
+    t.reloj.momento = '2027-01-09T23:59:00'
     t.reservar({ nombre: 'Entra El Diez' })
     t.abrir()
-    expect(await screen.findByText(/9 de enero de 2027\. El día cambia a las 10:00\./)).toBeVisible()
-    const grupo = (nombre: string) => screen.queryByRole('region', { name: nombre, hidden: true })
-    expect(grupo('Entran después de las 10')).toHaveTextContent(/faltan entrar 1 de 1.*Entra El Diez/)
-    expect(grupo('Entradas de hoy')).toHaveTextContent('Hoy no entra nadie.')
+    expect(await screen.findByText('Hoy es sábado 9 de enero de 2027.')).toBeVisible()
+    const panel = () => screen.getByRole('tabpanel', { hidden: true })
+    expect(panel()).toHaveTextContent('Hoy no entra nadie.')
     await t.usuario.click(await screen.findByRole('button', { name: 'Nueva reserva' }))
-    expect(dialogo().getByLabelText('Entrada')).toHaveValue('09/01/2027')
-    expect(calendario(dialogo().getByLabelText('Fecha de nacimiento'))).toHaveAttribute('max', '2027-01-10')
+    const fechas = () => ['Entrada', 'Salida'].map((c) => dialogo().getByLabelText<HTMLInputElement>(c).value)
+    expect(fechas()).toEqual(['09/01/2027', '10/01/2027'])
     await t.usuario.type(dialogo().getByLabelText('Nombre'), 'A Medio Cargar')
+    expect(dialogo().queryByText('Es la noche que está terminando.')).toBeNull()
 
-    t.reloj.momento = '2027-01-10T10:00:00'
+    t.reloj.momento = '2027-01-10T00:00:00'
     await act(() => vi.advanceTimersByTimeAsync(61_000))
-    await waitFor(() => expect(grupo('Entradas de hoy')).toHaveTextContent('Entra El Diez'))
-    expect(grupo('Entran después de las 10')).toBeNull()
-    expect(screen.queryByText(/El día cambia a las 10/)).toBeNull()
+    await waitFor(() => expect(panel()).toHaveTextContent('Entra El Diez'))
+    expect(calendario(dialogo().getByLabelText('Fecha de nacimiento'))).toHaveAttribute('max', '2027-01-10')
+    expect(fechas()).toEqual(['09/01/2027', '10/01/2027'])
+    expect(dialogo().getByText('Es la noche que está terminando.')).toBeVisible()
+
+    t.reloj.momento = '2027-01-10T06:00:00'
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    // Nadie tocó las fechas: proponen la noche que viene, no la que ya terminó.
+    await waitFor(() => expect(fechas()).toEqual(['10/01/2027', '11/01/2027']))
+    expect(dialogo().queryByText('Es la noche que está terminando.')).toBeNull()
     expect(dialogo().getByLabelText('Nombre')).toHaveValue('A Medio Cargar')
-    // Nadie tocó las fechas: proponen el día nuevo, no la noche que ya terminó.
-    expect(dialogo().getByLabelText('Entrada')).toHaveValue('10/01/2027')
-    expect(dialogo().getByLabelText('Salida')).toHaveValue('11/01/2027')
   })
 
   it('al cambiar el día se pide de nuevo también lo que no se refresca solo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const t = montar({ ruta: '#/habitaciones' })
-    t.reloj.momento = '2027-01-10T09:59:00'
+    t.reloj.momento = '2027-01-09T23:59:00'
     t.reservar({})
     t.abrir()
     const cuatro = within(await screen.findByRole('article', { name: 'Habitación 4' }))
     expect(cuatro.getByText('Libre')).toBeVisible()
-    t.reloj.momento = '2027-01-10T10:00:00'
+    t.reloj.momento = '2027-01-10T00:00:00'
     await act(() => vi.advanceTimersByTimeAsync(61_000))
     expect(await cuatro.findByText('Entra hoy')).toBeVisible()
   })
@@ -291,14 +329,5 @@ describe('la aplicación entre la medianoche y las 10', () => {
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Cambiar de habitación' }))
     expect(await dialogo().findByText('Se muda ahora.')).toBeVisible()
     expect(dialogo().getByLabelText('Desde qué día')).toHaveValue('10/01/2027')
-  })
-
-  it('con una API anterior, que no manda la fecha ni las próximas, usa hoy', async () => {
-    const t = montar()
-    t.control.interceptar = (m, r) => (m === 'GET' && r === '/api/sesion' ? { estado: 200, cuerpo: { ok: true, hoy: '2027-01-10' } } : r === '/api/tablero' ? { estado: 200, cuerpo: { ...t.llamar<Tablero>('GET', r), proximas: undefined } } : undefined)
-    t.abrir()
-    expect(await screen.findByText('Domingo, 10 de enero de 2027.')).toBeVisible()
-    await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
-    expect(calendario(dialogo().getByLabelText('Fecha de nacimiento'))).toHaveAttribute('max', '2027-01-10')
   })
 })

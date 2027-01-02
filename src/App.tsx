@@ -34,7 +34,7 @@ import { Reclamos } from './pantallas/Reclamos.tsx'
 import { Reservas } from './pantallas/Reservas.tsx'
 import { ColumnaTablero, Tablero } from './pantallas/Tablero.tsx'
 
-function Dialogos({ d, hoy, fecha, volverA, seguir }: { d: Abierto; hoy: string; fecha: string; volverA: Abierto | undefined; seguir: (siguiente: Abierto | null) => void }) {
+function Dialogos({ d, hoy, fecha, madrugada, volverA, seguir }: { d: Abierto; hoy: string; fecha: string; madrugada: boolean; volverA: Abierto | undefined; seguir: (siguiente: Abierto | null) => void }) {
   const cerrar = () => seguir(null)
   // Cerrada desde la barra, se va: no vuelve al detalle tapando lo que se estaba mirando.
   const volver = (a: Abierto) => seguir(ventanas.actual?.minimizada() ? null : a)
@@ -44,7 +44,7 @@ function Dialogos({ d, hoy, fecha, volverA, seguir }: { d: Abierto; hoy: string;
   }
   const verOtra = (id: number) => seguir({ tipo: 'detalle', id })
   switch (d.tipo) {
-    case 'alta': return <FormReserva hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} alVer={verOtra} />
+    case 'alta': return <FormReserva madrugada={madrugada} hoy={hoy} fecha={fecha} habitacion={d.habitacion} entrada={d.entrada} alCerrar={cerrar} alGuardar={cerrar} alVer={verOtra} />
     case 'edicion': return <FormReserva hoy={hoy} fecha={fecha} reserva={d.reserva} alCerrar={() => volver({ tipo: 'detalle', id: d.reserva.id })} alGuardar={(r) => guardado({ tipo: 'detalle', id: r.id })} alVer={verOtra} />
     case 'detalle': return (
       <DetalleReserva
@@ -86,7 +86,7 @@ function Sistema() {
   const { pantalla, params } = useRuta()
   const consulta = useSesion()
   useCambioDeDia(consulta.data)
-  const { hoy, fecha } = consulta.data ?? {}
+  const { hoy, fecha, madrugada = false } = consulta.data ?? {}
   /** `vez`: cada pedido de la pantalla es un diálogo nuevo; los pasos propios de uno, no. */
   const [{ dialogo, vez, volverA }, setAbierto] = useState<{ dialogo: Abierto | null; vez: number; volverA?: Abierto | undefined }>({ dialogo: null, vez: 0 })
   const abierto = useRef(dialogo)
@@ -132,7 +132,7 @@ function Sistema() {
       </div>
       {fecha && <RecordatorioMedialunas fecha={fecha} />}
       {/* Cada diálogo sólo puede cerrarse a sí mismo: una respuesta tardía no toca el que se haya abierto después. */}
-      {dialogo && hoy && fecha && <Dialogos key={vez} d={dialogo} hoy={hoy} fecha={fecha} volverA={volverA} seguir={(n) => setAbierto((a) => (a.dialogo === dialogo ? { ...a, dialogo: n } : a))} />}
+      {dialogo && hoy && fecha && <Dialogos key={vez} d={dialogo} hoy={hoy} fecha={fecha} madrugada={madrugada} volverA={volverA} seguir={(n) => setAbierto((a) => (a.dialogo === dialogo ? { ...a, dialogo: n } : a))} />}
     </ContextoDialogos>
   )
 }

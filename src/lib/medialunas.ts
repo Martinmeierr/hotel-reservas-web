@@ -4,7 +4,7 @@ import { conSemana } from './fechas.ts'
 import { plural } from './texto.ts'
 
 const docenas = (n: number) => plural(n, 'docena')
-/** «hoy» sólo entre la medianoche y las 10, cuando el desayuno ya es en la fecha del calendario. */
+/** «hoy» sólo si la pantalla quedó con la cuenta de antes de medianoche. */
 export const paraCuando = (fecha: string, calendario: string): string => (fecha > calendario ? 'mañana' : 'hoy')
 /** «sábado 2/1» */
 export const diaDesayuno = conSemana

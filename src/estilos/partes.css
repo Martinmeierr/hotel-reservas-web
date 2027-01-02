@@ -14,10 +14,10 @@
 .vh.con-botones > div:first-child { flex: 1 1 320px; }
 .botones { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.chart { display: flex; gap: 5px; align-items: flex-end; height: 66px; }
-.chart i { flex: 1; background: var(--accent-soft); min-height: 3px; border-radius: 1px; }
+.chart { display: flex; gap: 2px; align-items: flex-end; height: 66px; }
+.chart i { flex: 1; background: color-mix(in srgb, var(--accent) 30%, var(--side)); min-height: 3px; border-radius: 1px; }
 .chart i.hoy { background: var(--accent); }
-.chart-cap { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: -16px; }
+.chart-cap { font-size: 12px; color: var(--muted); margin: -16px 0 0; }
 .grp > h2 { font-size: 17px; font-weight: 500; padding-bottom: 12px; border-bottom: 1.5px solid var(--line); display: flex; align-items: baseline; gap: 10px; }
 .grp > h2 small { font-size: 12.5px; font-weight: 400; color: var(--muted); margin-left: auto; }
 .row { display: flex; align-items: center; gap: 16px; width: 100%; background: none; border: 0; padding: 12px 0; text-align: left; border-radius: 14px; color: inherit; text-decoration: none; }
@@ -371,3 +371,15 @@ td .pill + .pill { margin-left: 4px; }
 .entrada-fecha > input[type='date']:disabled { cursor: not-allowed; }
 .entrada-fecha > input[type='date']:hover:not(:disabled) { opacity: 0; }
 .rf .entrada-fecha > input[type='text'] { width: 138px; }
+
+/* ---------- Pestañas del Tablero ---------- */
+.pestanas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.pestanas button { border: 1.5px solid var(--line); border-radius: 16px; background: var(--side); padding: 12px 16px; min-height: 76px; display: flex; flex-direction: column; text-align: left; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; }
+.pestanas button b { display: block; font-size: 26px; font-weight: 600; line-height: 1.2; }
+.pestanas button:hover { border-color: var(--field-line); }
+.pestanas button[aria-selected='true'] { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border-color: var(--accent); }
+.definicion { margin: 8px 0 6px; font-size: 13.5px; color: var(--muted); }
+.row .amt .pill + .pill { margin-top: 4px; }
+.hechos { margin-top: 14px; border-top: 1.5px solid var(--line); padding-top: 6px; }
+.hechos summary { cursor: pointer; padding: 10px 0; font-weight: 500; }
+@media (max-width: 700px) { .pestanas { grid-template-columns: repeat(2, 1fr); gap: 10px; } }

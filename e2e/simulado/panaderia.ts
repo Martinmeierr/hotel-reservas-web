@@ -68,8 +68,7 @@ export function crearPanaderia(d: Dependencias) {
     const conDocenas = hechos.find((p) => p.docenas > 0)
     return {
       configurada: configurada(), horario: HORARIO, abierta,
-      // Antes de las 10 la cuenta todavía es la de hoy: recién a esa hora es para mañana.
-      abre_el: abierta || !configurada() ? null : new Date(`${fecha === dia ? dia : sumarDias(dia, 1)}T10:00:00-03:00`).toISOString(),
+      abre_el: abierta || !configurada() ? null : new Date(`${reloj < HORARIO.desde ? dia : sumarDias(dia, 1)}T${HORARIO.desde}:00-03:00`).toISOString(),
       docenas_pedidas: pedidas, pan_pedido_kg: hechos.reduce((s, p) => s + p.pan_kg, 0),
       faltan: conDocenas && docenas > conDocenas.hacian_falta ? Math.max(0, docenas - pedidas) : 0,
       ultimo: Math.max(0, ...suyos.map((p) => p.id)),

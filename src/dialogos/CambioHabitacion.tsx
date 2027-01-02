@@ -28,14 +28,13 @@ export function CambioHabitacion({ r, hoy, alTerminar }: { r: ReservaDetalle; ho
   const disponibilidad = useDisponibilidad(valida ? desde : '', tramo?.salida ?? '', r.id)
   const opciones = (valida && !disponibilidad.isPlaceholderData ? disponibilidad.data?.habitaciones : undefined)?.filter((h) => h.numero !== tramo?.habitacion) ?? []
   const elegida = opciones.find((h) => h.numero === habitacion && h.libre)
-  // Quien entró antes de las 10 ya está adentro, aunque para el hotel su entrada sea «mañana».
   const ahora = r.estado === 'alojado' && desde === minimo
 
   function guardar(e: FormEvent) {
     e.preventDefault()
     if (!elegida || cambio.isPending) return
     cambio.mutate({ habitacion, desde }, {
-      // Lo que pasó lo dice la respuesta: a las 10 cambia el día y un cambio previsto puede hacerse en el momento.
+      // Lo que pasó lo dice la respuesta: a medianoche cambia el día y un cambio previsto puede hacerse en el momento.
       onSuccess: (n) => {
         const paso = n.tramos.some((t) => t.habitacion === habitacion && t.ocupada && !t.liberada)
         avisar(paso ? `Listo, pasó a la ${habitacion}` : `Desde el ${corta(desde)} queda en la ${habitacion}`)

@@ -72,3 +72,14 @@ export function alternarMenu() {
   guardar('hotel-menu', mini ? 'mini' : 'full')
   avisar()
 }
+
+/** La pestaña del Tablero que se estaba mirando. */
+export const PESTANAS = ['entrar', 'salir', 'alojados', 'avisos'] as const
+export type Pestana = (typeof PESTANAS)[number]
+let pestana: Pestana = PESTANAS.find((p) => p === leer('hotel-tablero')) ?? 'entrar'
+export const usePestana = (): Pestana => useSyncExternalStore(suscribir, () => pestana)
+export function elegirPestana(p: Pestana) {
+  pestana = p
+  guardar('hotel-tablero', p)
+  avisar()
+}

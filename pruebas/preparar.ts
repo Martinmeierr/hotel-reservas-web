@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { elegirPestana } from '../src/lib/preferencias.ts'
 
 // jsdom no implementa del todo los diálogos modales.
 HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -24,6 +25,7 @@ Element.prototype.releasePointerCapture = () => undefined
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 
 afterEach(() => {
+  elegirPestana('entrar')
   cleanup()
   vi.unstubAllGlobals()
 })

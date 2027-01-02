@@ -360,17 +360,16 @@ it('al editar y volver a las horas habituales, avisa que el adicional sigue', as
 })
 
 describe('las pantallas', () => {
-  it('Tablero: la sección sólo si hay, y en el choque se abre cada una', async () => {
+  it('Tablero: entre los avisos sólo si hay, y en el choque se abre cada una', async () => {
     const t = montar()
     t.reservar({ habitacion: '5' })
     const { unmount } = t.abrir()
-    await screen.findByText('Entradas de hoy')
-    expect(screen.queryByText('Horarios especiales de hoy')).toBeNull()
+    expect(await screen.findByRole('tab', { name: 'Avisos: 1' })).toBeVisible()
     unmount()
     t.reservar({ hora_salida: '18:00' })
     t.reservar({ nombre: 'Beto Prueba', entrada: PASADO, salida: '2027-01-14' })
     t.abrir()
-    expect(await screen.findByText('Horarios especiales de hoy')).toBeVisible()
+    await t.usuario.click(await screen.findByRole('tab', { name: /^Avisos/ }))
     await t.usuario.click(screen.getByRole('button', { name: 'Beto Prueba entra 14:00' }))
     expect(await ventana().findByText(/Beto Prueba/, { selector: 'dd' })).toBeVisible()
   })

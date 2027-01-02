@@ -1,28 +1,18 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import type { RespuestaPanaderia } from './simulado/panaderia.ts'
-import { Api, API, dialogo, expect, test, unico } from './apoyo.ts'
+import { conReloj, dialogo, expect, test } from './apoyo.ts'
 
 const MUESTRAS = process.env.MUESTRAS
 const muestra = async (p: Page, nombre: string) => { if (MUESTRAS) await p.screenshot({ path: `${MUESTRAS}/${nombre}.png` }) }
-// La panadería de mentira sólo está en el simulado: contra la API real no se prueba, para no pedir nada.
-test.skip(process.env.HOTEL_E2E !== 'simulado', 'sólo contra la API simulada')
-// Comparten los pedidos del día.
-test.describe.configure({ mode: 'serial' })
 
-const panaderia = (api: Api, d: { configurada?: boolean; respuesta?: RespuestaPanaderia; figura?: boolean; olvidar?: boolean }) =>
-  fetch(`${API}/_prueba/panaderia`, { method: 'POST', headers: { Authorization: `Bearer ${api.token}` }, body: JSON.stringify(d) })
-
-/** Una sesión propia: la panadería queda configurada sólo para esta pantalla. */
-async function sesionPropia(page: Page) {
-  const r = await fetch(`${API}/api/sesion`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clave: '12345', dispositivo: 'panaderia' }) })
-  const { token } = (await r.json()) as { token: string }
-  await page.addInitScript((t) => localStorage.setItem('hotel-token', t), token)
-  const api = new Api(token)
-  const s = await api.pedir<{ hoy: string }>('GET', '/api/sesion')
-  api.hoy = s.hoy
-  await panaderia(api, { configurada: true, respuesta: 'ok', figura: true, olvidar: true })
-  return api
+/** Con una API en memoria propia: nadie más cambia las medialunas, y nunca se le pide nada a la panadería real. */
+async function propia(page: Page) {
+  const e = await conReloj(page, '2027-01-05T15:00:00')
+  const poner = (d: { respuesta: RespuestaPanaderia; figura?: boolean }) => Object.assign(e.panaderia, d)
+  e.panaderia.sesiones.add(e.token)
+  poner({ respuesta: 'ok', figura: true })
+  return { poner, reservar: (habitacion: string, nombre: string, pax: number) => e.pedir('POST', 'reservas', { habitacion, nombre, entrada: '2027-01-05', salida: '2027-01-07', monto: 100_000, desayuno: true, pax }) }
 }
 
 async function accesible(page: Page, donde: string) {
@@ -44,9 +34,8 @@ for (const vista of VISTAS) {
   test(`pedido a la panadería (${vista.nombre})`, async ({ page }) => {
     await page.setViewportSize({ width: vista.ancho, height: vista.alto })
     await page.emulateMedia({ colorScheme: vista.tema, reducedMotion: 'reduce' })
-    const api = await sesionPropia(page)
-    await api.vaciar('32', '33')
-    await api.reservar({ habitacion: '32', nombre: unico('Pan Uno'), desayuno: true, pax: 12 })
+    const e = await propia(page)
+    e.reservar('32', 'Pan Uno', 12)
 
     const revisar = async (estado: string) => {
       await accesible(page, estado)
@@ -67,7 +56,7 @@ for (const vista of VISTAS) {
     await page.goto('/#/tablero')
 
     await revisar('franja-antes')
-    await panaderia(api, { respuesta: 'sin_respuesta', figura: false })
+    e.poner({ respuesta: 'sin_respuesta', figura: false })
     await armar.click()
     await expect(d.getByRole('textbox', { name: 'Medialunas de manteca (docenas)' })).toBeVisible()
     await revisar('ventana')
@@ -80,7 +69,7 @@ for (const vista of VISTAS) {
     await expect(d).toHaveCount(0)
     await expect(franja.getByText('No sabemos si el pedido llegó')).toBeVisible()
     await revisar('franja-sin-respuesta')
-    await panaderia(api, { respuesta: 'demora' })
+    e.poner({ respuesta: 'demora' })
     const no = franja.getByRole('button', { name: /No llegó/ })
     await no.click()
     await expect(no).not.toHaveAttribute('aria-disabled', 'true')
@@ -92,7 +81,7 @@ for (const vista of VISTAS) {
     await mandar()
     await expect(franja.getByText('Pedido en cola para enviar')).toBeVisible()
     await revisar('franja-en-cola')
-    await panaderia(api, { respuesta: 'ok' })
+    e.poner({ respuesta: 'ok' })
     // Con algo en camino se refresca solo.
     await expect(franja.getByText(/^Pedido enviado hoy a las/)).toBeVisible()
     await revisar('franja-enviado')
@@ -114,7 +103,7 @@ for (const vista of VISTAS) {
     await expect(franja.getByText(/1,5 kg de pan \(en 2 pedidos\)/)).toBeVisible()
     await revisar('franja-dos-pedidos')
 
-    await api.reservar({ habitacion: '33', nombre: unico('Pan Dos'), desayuno: true, pax: 30 })
+    e.reservar('33', 'Pan Dos', 30)
     await page.reload()
     await expect(franja.getByText(/^Faltan \d+ docenas$/)).toBeVisible()
     await revisar('franja-diferencia')
@@ -122,8 +111,5 @@ for (const vista of VISTAS) {
     await expect(enviar).toBeEnabled()
     await revisar('ventana-diferencia')
     await cerrar()
-    await franja.getByRole('button', { name: 'Ver pedido' }).waitFor()
-    await panaderia(api, { configurada: false })
-    await api.vaciar('32', '33')
   })
 }

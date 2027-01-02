@@ -16,7 +16,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
     await foto('0-ingreso')
     await p.getByLabel('Contraseña', { exact: true }).fill(process.env.HOTEL_CLAVE ?? '12345')
     await p.getByRole('button', { name: 'Entrar' }).click()
-    await p.getByRole('heading', { name: 'Entradas de hoy' }).waitFor()
+    await p.getByRole('heading', { name: 'Faltan entrar hoy' }).waitFor()
     for (const [i, s] of ['tablero', 'planilla', 'reservas', 'limpieza', 'cobros', 'habitaciones'].entries()) {
       await p.goto(`${url}/#/${s}`)
       await expect(p.getByText('Cargando…')).toHaveCount(0)

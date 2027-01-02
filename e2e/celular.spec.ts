@@ -33,7 +33,7 @@ test('cargar una reserva y hacer el check-in', async ({ page, api }) => {
   await dialogo(page).getByLabel('Precio total de la estadía ($)').fill('1000')
   await dialogo(page).getByRole('button', { name: 'Guardar reserva' }).tap()
   await altaCerrada(page)
-  await page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
+  await page.getByRole('tabpanel', { name: 'Faltan entrar hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
   // Pantalla completa.
   expect(await dialogo(page).locator('.mdl-caja').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
   await dialogo(page).getByRole('button', { name: 'Hacer check-in' }).tap()
@@ -48,7 +48,7 @@ test('la pantalla actual queda a la vista en el menú y los pagos entran en el d
   const r = await api.reservar({ habitacion: '38', nombre, monto: 9_000_000, sena: 1_000_000, medio_sena: 'transferencia' })
   await api.pedir('POST', `/api/reservas/${r.id}/pagos`, { importe: 1_250_000, medio: 'transferencia' })
   await page.goto('/#/tablero')
-  await page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
+  await page.getByRole('tabpanel', { name: 'Faltan entrar hoy' }).getByRole('button', { name: new RegExp(nombre) }).tap()
   const pagos = page.getByRole('table', { name: 'Pagos' })
   await expect(pagos).toContainText('1.250.000')
   const entra = () => pagos.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth)

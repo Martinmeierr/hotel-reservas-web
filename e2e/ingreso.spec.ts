@@ -38,7 +38,7 @@ test.describe('sin sesión', () => {
 test('una sesión que vence en medio del uso vuelve al ingreso', async ({ page, permitidos }) => {
   permitidos.push(/401/)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Entradas de hoy' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Faltan entrar hoy' })).toBeVisible()
   await page.route('**/api/cobros', (r) => r.fulfill({ status: 401, headers: { 'Access-Control-Allow-Origin': '*' }, json: { error: 'sin_sesion', mensaje: 'Hay que ingresar de nuevo.' } }))
   await page.getByRole('link', { name: 'Cobros' }).click()
   await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible()

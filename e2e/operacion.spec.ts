@@ -1,5 +1,5 @@
 import { numerica } from '../src/lib/fechas.ts'
-import { abrirReserva, aviso, dialogo, expect, test, unico, elegir, conLaLista, hab } from './apoyo.ts'
+import { abrirReserva, aviso, dialogo, expect, test, unico, elegir, conLaLista, hab, pestana } from './apoyo.ts'
 
 test('recambio en el día: check-in rechazado → pago → check-out → limpiar → check-in', async ({ page, api }) => {
   await api.vaciar('6')
@@ -8,9 +8,11 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await api.saleHoy('6', sale, { monto: 90_000, sena: 30_000, medio_sena: 'efectivo' })
   await api.reservar({ habitacion: '6', nombre: entra, monto: 80_000 })
 
-  const llegada = page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: new RegExp(entra) })
+  const llegada = page.getByRole('tabpanel').getByRole('button', { name: new RegExp(entra) })
   await page.goto('/')
+  await pestana(page, 'Avisos')
   await expect(page.getByRole('link', { name: /Recambio en el día/ }).filter({ hasText: entra })).toContainText(`Todavía no salió ${sale}`)
+  await pestana(page, 'Faltan entrar')
   await llegada.click()
   const d = dialogo(page)
   await expect(d.getByRole('button', { name: 'Hacer check-in' })).toBeDisabled()
@@ -24,7 +26,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await expect(tarjeta).toContainText('Entra hoy')
 
   await page.getByRole('link', { name: 'Tablero' }).click()
-  await page.getByRole('region', { name: 'Salidas de hoy' }).getByRole('button', { name: new RegExp(sale) }).click()
+  await (await pestana(page, 'Faltan salir')).getByRole('button', { name: new RegExp(sale) }).click()
   await expect(d.getByText('Tiene saldo pendiente.')).toBeVisible()
   await expect(d.getByLabel('Registrar pago ($)')).toHaveValue('60.000')
   await elegir(d.getByLabel('Medio'), 'Mercado Pago')
@@ -38,6 +40,7 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await page.keyboard.press('Escape')
 
   // Salió, pero sigue sucia.
+  await pestana(page, 'Faltan entrar')
   await llegada.click()
   await expect(d.getByRole('button', { name: 'Hacer check-in' })).toBeDisabled()
   await expect(d.getByText('Todavía no se puede hacer el check-in.')).toBeVisible()
@@ -53,7 +56,8 @@ test('recambio en el día: check-in rechazado → pago → check-out → limpiar
   await aviso(page, `Check-in hecho: ${entra}, habitación 6`)
   await expect(d.getByText('Alojado')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(llegada).toContainText('ya ingresó')
+  // Pasó al grupo de los que ya ingresaron, que está plegado si falta entrar alguien más.
+  await expect(page.locator('.hechos .row', { hasText: entra })).toContainText('Ingresó a las')
 })
 
 test('limpieza: deshacer vuelve a dejarla pendiente', async ({ page, api }) => {
@@ -192,7 +196,7 @@ test('mudanza planificada: se avisa ese día y se hace desde la reserva', async 
   await api.retroceder(r.id)
   await page.goto('/#/tablero')
   await page.reload()
-  await page.getByRole('region', { name: 'Avisos' }).getByRole('button', { name: new RegExp(nombre) }).filter({ hasText: 'Cambio de habitación' }).click()
+  await (await pestana(page, 'Avisos')).getByRole('button', { name: new RegExp(nombre) }).filter({ hasText: 'Cambio de habitación' }).click()
   await d.getByRole('button', { name: 'Hacer la mudanza' }).click()
   await aviso(page, 'Mudanza hecha: ahora está en la 36')
   await expect(d.getByRole('heading', { name: 'Habitación 36' })).toBeVisible()

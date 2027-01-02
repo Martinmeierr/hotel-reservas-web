@@ -1,82 +1,54 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { descartar, dialogo, expect, test } from './apoyo.ts'
-import { crearSimulado } from './simulado/simulado.ts'
+import { conReloj, descartar, dialogo, expect, pestana, test } from './apoyo.ts'
 
-/**
- * Estas pruebas necesitan mover el reloj de la API sin molestar a las demás: cada una atiende sus pedidos
- * con su propia API en memoria, también cuando el resto corre contra la real.
- */
-async function conReloj(page: Page, inicio: string) {
-  const reloj = { ahora: inicio }
-  const api = crearSimulado({ momento: () => new Date(`${reloj.ahora}-03:00`) })
-  const { token } = api.atender('POST', '/api/sesion', { clave: '12345' }).cuerpo as { token: string }
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
-  await page.route((u) => u.pathname.startsWith('/api/'), async (r) => {
-    const p = r.request()
-    if (p.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': 'authorization, content-type' } })
-    const u = new URL(p.url())
-    const x = api.atender(p.method(), u.pathname + u.search, p.postDataJSON() ?? undefined, token)
-    return r.fulfill({ status: x.estado, headers: cors, ...(x.cuerpo !== undefined && { json: x.cuerpo }) })
-  })
-  const pedir = <T = { id: number }>(metodo: string, ruta: string, cuerpo?: unknown): T => {
-    const x = api.atender(metodo, `/api/${ruta}`, cuerpo, token)
-    if (x.estado >= 400) throw new Error(JSON.stringify(x.cuerpo))
-    return x.cuerpo as T
-  }
-  return {
-    reloj, pedir,
-    reservar: (habitacion: string, nombre: string, entrada: string, salida: string) => pedir('POST', 'reservas', { habitacion, nombre, entrada, salida, monto: 90_000, sena: 30_000, medio_sena: 'efectivo' }).id,
-    accion: (id: number, a: string) => pedir('POST', `reservas/${id}/${a}`),
-  }
-}
-
-test('a las 10 en punto todo pasa al día nuevo, sin recargar y sin perder el formulario', async ({ page }) => {
+test('a medianoche todo pasa al día nuevo, sin recargar y sin perder el formulario', async ({ page }) => {
   const e = await conReloj(page, '2028-02-28T15:00:00')
-  e.accion(e.reservar('5', 'Sale A La Mañana', '2028-02-28', '2028-02-29'), 'checkin')
+  e.accion(e.reservar('5', 'Sale El Bisiesto', '2028-02-28', '2028-02-29'), 'checkin')
   e.reservar('4', 'Entra El Bisiesto', '2028-02-29', '2028-03-02')
-  e.reloj.ahora = '2028-02-29T09:58:00'
+  e.reloj.ahora = '2028-02-28T23:59:00'
   await page.clock.install()
   await page.goto('/#/planilla')
   const barra = page.getByRole('button', { name: /^Entra El Bisiesto/ })
   await expect(page.locator('.pl-dias .hoy')).toHaveText(/^28/)
   await expect(barra).not.toHaveAccessibleName(/entra hoy/)
   await page.getByRole('link', { name: 'Tablero' }).click()
-  await expect(page.getByText('Lunes, 28 de febrero de 2028. El día cambia a las 10:00.')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Entradas de hoy' })).not.toContainText('Entra El Bisiesto')
-  await expect(page.getByRole('region', { name: 'Entran después de las 10' })).toContainText('Entra El Bisiesto')
+  await expect(page.getByText('Hoy es lunes 28 de febrero de 2028.')).toBeVisible()
+  await expect(page.getByRole('tabpanel')).not.toContainText('Entra El Bisiesto')
 
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill('A Medio Cargar')
   await dialogo(page).getByLabel('Entrada', { exact: true }).fill('2028-03-05')
-  e.reloj.ahora = '2028-02-29T10:00:00'
+  e.reloj.ahora = '2028-02-29T00:00:00'
   await page.clock.fastForward(61_000)
-  await expect(page.getByText('Martes, 29 de febrero de 2028.')).toBeVisible()
-  await expect(page.getByText('El día cambia a las 10:00.')).toHaveCount(0)
+  await expect(page.getByText('Hoy es martes 29 de febrero de 2028.')).toBeVisible()
   await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('A Medio Cargar')
   await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue('05/03/2028')
   await page.keyboard.press('Escape')
   await descartar(page)
 
-  const entradas = page.getByRole('region', { name: 'Entradas de hoy' })
-  await expect(entradas).toContainText('faltan entrar 1 de 1')
-  await expect(page.getByRole('region', { name: 'Salidas de hoy' })).toContainText('Sale A La Mañana')
+  await expect(page.getByRole('tab', { name: 'Faltan entrar: 1' })).toBeVisible()
+  await expect(await pestana(page, 'Faltan entrar')).toContainText('Entra El Bisiesto')
+  await expect(await pestana(page, 'Faltan salir')).toContainText('Sale El Bisiesto')
   await page.getByRole('link', { name: 'Planilla' }).click()
   await expect(page.locator('.pl-dias .hoy')).toHaveText(/^29/)
   await expect(barra).toHaveAccessibleName(/reservada, entra hoy/)
 })
 
-test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pasa sola al día nuevo', async ({ page }) => {
-  const e = await conReloj(page, '2027-01-05T09:30:00')
+test('de madrugada el alta propone la noche que termina; a las 6 pasa sola a la que viene', async ({ page }) => {
+  const e = await conReloj(page, '2027-01-05T01:00:00')
   await page.clock.install()
   await page.goto('/#/tablero')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   const [entrada, salida] = ['Entrada', 'Salida'].map((n) => dialogo(page).getByLabel(n, { exact: true })) as [ReturnType<Page['locator']>, ReturnType<Page['locator']>]
+  const aviso = dialogo(page).getByText('Es la noche que está terminando.')
   await expect(entrada).toHaveValue('04/01/2027')
+  await expect(salida).toHaveValue('05/01/2027')
+  await expect(aviso).toBeVisible()
   await dialogo(page).getByRole('button', { name: /^Poner entrada el/ }).click()
   await expect(entrada).toHaveValue('05/01/2027')
   await expect(salida).toHaveValue('06/01/2027')
-  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
+  await expect(aviso).toHaveCount(0)
   await page.keyboard.press('Escape')
   await descartar(page)
 
@@ -87,31 +59,73 @@ test('de mañana, el alta avisa que la noche propuesta termina hoy; a las 10 pas
 
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await dialogo(page).getByLabel('Nombre', { exact: true }).fill('Sin Tocar Fechas')
-  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toBeVisible()
-  e.reloj.ahora = '2027-01-05T10:00:00'
+  await expect(aviso).toBeVisible()
+  e.reloj.ahora = '2027-01-05T06:00:00'
   await page.clock.fastForward(61_000)
   await expect(entrada).toHaveValue('05/01/2027')
   await expect(salida).toHaveValue('06/01/2027')
   await expect(dialogo(page).getByLabel('Nombre', { exact: true })).toHaveValue('Sin Tocar Fechas')
-  await expect(dialogo(page).getByText('Esta noche termina hoy a las 10.')).toHaveCount(0)
+  await expect(aviso).toHaveCount(0)
+})
+
+test('un check-in olvidado: queda entre los que faltan y en los avisos, y se registra después de la salida', async ({ page }) => {
+  const e = await conReloj(page, '2027-01-03T15:00:00')
+  e.reservar('4', 'Nunca Ingresó', '2027-01-03', '2027-01-04')
+  e.reloj.ahora = '2027-01-09T09:00:00'
+  await page.goto('/#/tablero')
+  await expect(page.getByRole('tab', { name: 'Avisos: 1' })).toBeVisible()
+  await expect(await pestana(page, 'Avisos')).toContainText('Entrada atrasada')
+  await (await pestana(page, 'Faltan entrar')).getByRole('button', { name: /Nunca Ingresó.*Atrasada/ }).click()
+  await dialogo(page).getByRole('button', { name: 'Hacer check-in' }).click()
+  await expect(dialogo(page).getByText('Alojado')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tabpanel')).toContainText('Ya ingresaron todos.')
+  await expect(await pestana(page, 'Faltan salir')).toContainText(/Nunca Ingresó.*Atrasada/)
+  await expect(await pestana(page, 'Alojados ahora')).toContainText('Nunca Ingresó')
+})
+
+test('las pestañas: teclado, número igual a la lista, y se recuerda al recargar', async ({ page }) => {
+  const e = await conReloj(page, '2027-01-09T15:00:00')
+  e.accion(e.reservar('1', 'Lucía Ficticia', '2027-01-09', '2027-01-13'), 'checkin')
+  e.reservar('2', 'Tomás Inventado', '2027-01-09', '2027-01-10')
+  await page.goto('/#/tablero')
+  const primera = page.getByRole('tab', { name: 'Faltan entrar: 1' })
+  await expect(primera).toHaveAttribute('aria-selected', 'true')
+  const hechos = page.getByText('Ya ingresaron hoy · 1')
+  const lucia = page.getByRole('button', { name: /Lucía Ficticia/ })
+  await expect(lucia).toBeHidden()
+  await hechos.click()
+  await expect(lucia).toContainText('Ingresó a las 15:00')
+  await primera.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  const alojados = page.getByRole('tab', { name: 'Alojados ahora: 1' })
+  await expect(alojados).toBeFocused()
+  await expect(page.getByRole('tabpanel', { name: 'Alojados ahora' })).toContainText(/Lucía Ficticia.*Entró hoy/)
+  await page.reload()
+  await expect(alojados).toHaveAttribute('aria-selected', 'true')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const y = await page.getByRole('tab').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().top)))
+  expect([y[0] === y[1], y[2] === y[3], (y[2] ?? 0) > (y[0] ?? 0)], 'dos filas de dos').toEqual([true, true, true])
+  const debajo = await page.evaluate(() => document.querySelector('.rp')!.getBoundingClientRect().top >= document.querySelector('[role=tabpanel]')!.getBoundingClientRect().bottom)
+  expect(debajo, 'la columna va debajo').toBe(true)
 })
 
 test('la planilla abierta cambia de día sola y no se mueve', async ({ page }) => {
-  const e = await conReloj(page, '2027-01-05T09:59:00')
+  const e = await conReloj(page, '2027-01-04T23:59:00')
   e.reservar('4', 'Entra El Cinco', '2027-01-05', '2027-01-08')
   await page.clock.install()
   await page.goto('/#/planilla?desde=2026-12-20&hasta=2027-02-20')
   await expect(page.locator('.pl-dias .hoy')).toHaveText(/^4/)
   const marco = page.locator('.pl-wrap')
   await marco.evaluate((m) => (m.scrollLeft = 150))
-  e.reloj.ahora = '2027-01-05T10:00:00'
+  e.reloj.ahora = '2027-01-05T00:00:00'
   await page.clock.fastForward(61_000)
   await expect(page.locator('.pl-dias .hoy')).toHaveText(/^5/)
   await expect(page.getByRole('button', { name: /^Entra El Cinco, reservada, entra hoy/ })).toBeVisible()
   expect(await marco.evaluate((m) => m.scrollLeft)).toBe(150)
 })
 
-test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como entrada hecha', async ({ page }) => {
+test('a las 8 sale uno, se limpia y entra el siguiente, que figura entre los que ya ingresaron', async ({ page }) => {
   const e = await conReloj(page, '2027-01-04T15:00:00')
   const madruga = e.reservar('4', 'Madruga', '2027-01-04', '2027-01-05')
   e.accion(madruga, 'checkin')
@@ -119,9 +133,7 @@ test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como ent
   e.reloj.ahora = '2027-01-05T08:00:00'
   await page.clock.install()
   await page.goto('/#/tablero')
-  const seVan = page.getByRole('region', { name: 'Se van esta mañana' })
-  await expect(seVan).toContainText('faltan salir 1 de 1')
-  await seVan.getByRole('button', { name: /Madruga/ }).click()
+  await (await pestana(page, 'Faltan salir')).getByRole('button', { name: /Madruga/ }).click()
   await dialogo(page).getByRole('button', { name: 'Hacer check-out' }).click()
   const confirmar = dialogo(page).getByRole('button', { name: /^Confirmar/ })
   await expect(confirmar).toHaveText(/sin cobrar$/)
@@ -132,12 +144,11 @@ test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como ent
   await expect(page.getByRole('region', { name: 'Para limpiar ahora' }).getByRole('article', { name: 'Habitación 4' })).toContainText('Salió Madruga')
   expect(e.pedir<{ salida: string }>('GET', `reservas/${madruga}`).salida).toBe('2027-01-05')
 
-  // El que entra el 5 no tiene que esperar a las 10: alcanza con que esté limpia.
+  // El que entra no tiene que esperar ninguna hora: alcanza con que esté limpia.
   await page.getByRole('link', { name: 'Tablero' }).click()
-  await expect(seVan).toContainText('ya salió')
-  const proximas = page.getByRole('region', { name: 'Entran después de las 10' })
-  const fila = proximas.getByRole('button', { name: /Entra Temprano/ })
-  await expect(proximas).toContainText('faltan entrar 1 de 1')
+  await expect(page.getByRole('tabpanel')).toContainText('Ya salieron todos.')
+  await expect(page.getByRole('button', { name: /Madruga/ })).toContainText('Salió a las 8:00')
+  const fila = (await pestana(page, 'Faltan entrar')).getByRole('button', { name: /Entra Temprano/ })
   await expect(fila.locator('.dot')).toHaveClass('dot t-entra')
   await fila.click()
   const checkin = dialogo(page).getByRole('button', { name: 'Hacer check-in' })
@@ -154,22 +165,13 @@ test('a las 8 sale uno, se limpia y entra el siguiente; a las 10 figura como ent
   await checkin.click()
   await expect(dialogo(page).getByText('Alojado')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(fila).toContainText('ya ingresó')
+  await expect(fila).toContainText('Ingresó a las 8:00')
   await expect(fila.locator('.dot')).toHaveClass('dot t-aloj')
-  // La única del 4 es la de quien ya se fue: la temprana todavía no suma.
-  await expect(page.getByText('Entradas hechas')).toContainText('1 de 1')
+  await expect(page.getByText('Check-in hechos hoy')).toContainText('1 de 1')
   await page.getByRole('link', { name: 'Habitaciones' }).click()
   await expect(page.getByRole('article', { name: 'Habitación 4', exact: true }).getByText('Ocupada')).toBeVisible()
   await page.getByRole('link', { name: 'Planilla' }).click()
   await expect(page.getByRole('button', { name: /^Entra Temprano, alojado/ })).toHaveCSS('background-color', 'rgb(108, 199, 242)')
-
-  e.reloj.ahora = '2027-01-05T10:00:00'
-  await page.clock.fastForward(61_000)
-  await page.getByRole('link', { name: 'Tablero' }).click()
-  await expect(page.getByRole('region', { name: 'Entradas de hoy' }).getByRole('button', { name: /Entra Temprano/ })).toContainText('ya ingresó')
-  await expect(page.getByRole('region', { name: 'Salidas de hoy' }).getByRole('button', { name: /Madruga/ })).toContainText('ya salió')
-  await expect(proximas).toHaveCount(0)
-  await expect(page.getByText('Entradas hechas')).toContainText('1 de 1')
 })
 
 for (const tema of ['light', 'dark'] as const) {
@@ -192,14 +194,20 @@ for (const tema of ['light', 'dark'] as const) {
     const [verde, celeste] = ['rgb(23, 128, 61)', 'rgb(108, 199, 242)']
 
     await page.goto('/#/tablero')
-    const entradas = page.getByRole('region', { name: 'Entradas de hoy' })
+    const entradas = page.getByRole('tabpanel')
+    await page.getByText('Ya ingresaron hoy · 1').click()
     await expect(entradas.locator('.t-entra')).toHaveCount(2)
-    await expect(entradas.locator('.t-aloj')).toHaveCount(1)
-    expect([await fondo(entradas.locator('.t-entra').first()), await fondo(entradas.locator('.t-aloj'))]).toEqual([verde, celeste])
-    await expect(page.getByText('Entradas hechas')).toBeVisible()
+    await expect(entradas.locator('.dot.t-aloj')).toHaveCount(1)
+    expect([await fondo(entradas.locator('.t-entra').first()), await fondo(entradas.locator('.dot.t-aloj'))]).toEqual([verde, celeste])
+    await expect(page.getByText('Check-in hechos hoy')).toBeVisible()
     await expect(page.getByText(/llegada/i)).toHaveCount(0)
     await revisar('tablero')
     await foto('tablero')
+    for (const p of ['Faltan salir', 'Alojados ahora', 'Avisos'] as const) {
+      await pestana(page, p)
+      await revisar(p)
+      await foto(p.replace(' ', '-').toLowerCase())
+    }
 
     for (const p of ['habitaciones', 'reservas', 'limpieza', 'cobros']) {
       await page.goto(`/#/${p}`)

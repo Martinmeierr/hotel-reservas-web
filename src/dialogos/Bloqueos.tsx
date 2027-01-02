@@ -14,7 +14,6 @@ import { textoChoque } from '../lib/textos.ts'
 import { opcionHabitacion, revisar } from './validarReserva.ts'
 
 /**
- * `desde`: la fecha de calendario. El día del hotel, antes de las 10, daría un bloqueo que vence esa misma mañana.
  * `sacar`: la habitación que se saca de servicio; puede ser sin fecha de vuelta, o por unos días, que es un bloqueo.
  */
 export function NuevoBloqueo({ desde, sacar, alCerrar }: { desde: string; sacar?: string; alCerrar: () => void }) {

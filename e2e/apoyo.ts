@@ -3,6 +3,7 @@ import { userInfo } from 'node:os'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import type { Bloqueo, Reserva, ReservaDetalle, TipoHabitacion } from '../src/api/tipos.ts'
 import { readFileSync } from 'node:fs'
+import { crearSimulado } from './simulado/simulado.ts'
 import { sumarDias } from '../src/lib/fechas.ts'
 
 export const API = process.env.HOTEL_API_URL ?? 'http://127.0.0.1:8092'
@@ -12,7 +13,6 @@ export const ARCHIVO_TOKEN = 'e2e/.sesion/token.txt'
 export class Api {
   readonly token: string
   hoy = ''
-  /** La del calendario: entre la medianoche y las 10 es el día siguiente al del hotel. */
   fecha = ''
   constructor(token: string) {
     this.token = token
@@ -163,3 +163,39 @@ export async function abrirReserva(p: Page, nombre: string, estado?: string) {
 
 /** Cerrar con algo cargado pregunta antes. */
 export const descartar = (p: Page) => p.getByRole('button', { name: 'Descartar' }).click()
+
+/** Abre una pestaña del Tablero y da su lista. */
+export async function pestana(page: Page, nombre: 'Faltan entrar' | 'Faltan salir' | 'Alojados ahora' | 'Avisos') {
+  const boton = page.getByRole('tab', { name: new RegExp(`^${nombre}`) })
+  await boton.click()
+  await expect(boton).toHaveAttribute('aria-selected', 'true')
+  return page.getByRole('tabpanel')
+}
+
+/**
+ * Una API en memoria sólo para esta pantalla: se le puede mover el reloj y nadie más le toca los datos,
+ * también cuando el resto de las pruebas corre contra la real.
+ */
+export async function conReloj(page: Page, inicio: string) {
+  const reloj = { ahora: inicio }
+  const api = crearSimulado({ momento: () => new Date(`${reloj.ahora}-03:00`) })
+  const { token } = api.atender('POST', '/api/sesion', { clave: '12345' }).cuerpo as { token: string }
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+  await page.route((u) => u.pathname.startsWith('/api/'), async (r) => {
+    const p = r.request()
+    if (p.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': 'authorization, content-type' } })
+    const u = new URL(p.url())
+    const x = api.atender(p.method(), u.pathname + u.search, p.postDataJSON() ?? undefined, token)
+    return r.fulfill({ status: x.estado, headers: cors, ...(x.cuerpo !== undefined && { json: x.cuerpo }) })
+  })
+  const pedir = <T = { id: number }>(metodo: string, ruta: string, cuerpo?: unknown): T => {
+    const x = api.atender(metodo, `/api/${ruta}`, cuerpo, token)
+    if (x.estado >= 400) throw new Error(JSON.stringify(x.cuerpo))
+    return x.cuerpo as T
+  }
+  return {
+    reloj, pedir, token, panaderia: api.panaderia,
+    reservar: (habitacion: string, nombre: string, entrada: string, salida: string) => pedir('POST', 'reservas', { habitacion, nombre, entrada, salida, monto: 90_000, sena: 30_000, medio_sena: 'efectivo' }).id,
+    accion: (id: number, a: string) => pedir('POST', `reservas/${id}/${a}`),
+  }
+}

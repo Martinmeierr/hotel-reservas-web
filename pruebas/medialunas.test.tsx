@@ -45,12 +45,12 @@ describe('franja de medialunas', () => {
     expect(await dialogo().findByText(new RegExp(texto.replaceAll('.', '\\.')))).toBeVisible()
   })
 
-  it('de la medianoche a las 10 el desayuno es hoy', async () => {
+  it('desde la medianoche la cuenta es para el desayuno siguiente', async () => {
     const t = montar()
     con(t, '4', { pax: 2 })
-    t.reloj.momento = '2027-01-11T08:00:00'
+    t.reloj.momento = '2027-01-11T00:00:00'
     t.abrir()
-    expect(await franja()).toHaveTextContent('Comprar 1 docena de medialunas para hoy')
+    expect(await franja()).toHaveTextContent(/medialunas para mañana/)
   })
 
   it('con faltantes nunca parece completa: «al menos», cuántas faltan y la estimación', async () => {
@@ -93,7 +93,7 @@ describe('franja de medialunas', () => {
     const t = montar()
     con(t, '4', { desayuno: false, pax: 2 })
     t.abrir()
-    await screen.findByText('Entradas de hoy')
+    await screen.findByRole('tab', { name: /^Faltan entrar/ })
     expect(screen.queryByRole('region', { name: 'Medialunas' })).toBeNull()
   })
 
@@ -103,7 +103,7 @@ describe('franja de medialunas', () => {
     const { medialunas: _m, reclamos: _r, ...vieja } = t.llamar<Tablero>('GET', '/api/tablero')
     t.control.interceptar = (_, r) => (r === '/api/tablero' ? { estado: 200, cuerpo: vieja } : undefined)
     t.abrir()
-    expect(await screen.findByRole('region', { name: 'Entradas de hoy' })).toHaveTextContent('Prueba 4')
+    expect(await screen.findByRole('tabpanel', { name: 'Faltan entrar hoy' })).toHaveTextContent('Prueba 4')
     expect(screen.queryByRole('region', { name: 'Medialunas' })).toBeNull()
   })
 })
@@ -190,7 +190,7 @@ describe('detalle de medialunas', () => {
     await dialogo().findByText('Falta cargar la cantidad de personas')
     await t.usuario.click(dialogo().getByRole('button', { name: 'Cerrar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await t.usuario.click(within(screen.getByRole('region', { name: 'Entradas de hoy' })).getByRole('button', { name: /Prueba 5/ }))
+    await t.usuario.click(within(screen.getByRole('tabpanel', { name: 'Faltan entrar hoy' })).getByRole('button', { name: /Prueba 5/ }))
     await t.usuario.click(await dialogo().findByRole('button', { name: 'Cerrar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })

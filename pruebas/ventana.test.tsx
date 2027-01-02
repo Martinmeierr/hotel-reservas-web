@@ -36,7 +36,7 @@ function fallar(t: T, metodo: string, ruta: RegExp, estado = 500) {
 
 async function abrirAlta(t: T) {
   t.abrir()
-  await screen.findByText('Entradas de hoy')
+  await screen.findByRole('tab', { name: /^Faltan entrar/ })
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
 }
@@ -261,7 +261,7 @@ describe('el cambio de día con un formulario abierto', () => {
   }
 
   it.each(['a mano', 'con un casillero'])('la fecha elegida %s no se corre, aunque sea la propuesta', async (como) => {
-    const t = preparar('2027-01-10T09:59:00')
+    const t = preparar('2027-01-10T05:59:00')
     await abrirAlta(t)
     const entrada = () => ventana().getByLabelText('Entrada')
     if (como === 'a mano') {
@@ -269,9 +269,22 @@ describe('el cambio de día con un formulario abierto', () => {
       fireEvent.change(entrada(), { target: { value: '2027-01-09' } })
       fireEvent.change(ventana().getByLabelText('Salida'), { target: { value: '2027-01-10' } })
     } else act(() => ventanas.actual!.completar('4', '2027-01-09'))
-    await pasar(t, '2027-01-10T10:00:00')
-    await waitFor(() => expect(screen.queryByText(/El día cambia a las 10/)).toBeNull())
+    expect(ventana().getByText('Es la noche que está terminando.')).toBeVisible()
+    await pasar(t, '2027-01-10T06:00:00')
+    await waitFor(() => expect(ventana().queryByText('Es la noche que está terminando.')).toBeNull())
     expect(entrada()).toHaveValue('09/01/2027')
+  })
+
+  it('con un guardado en duda las fechas no se corren: repetirlo choca, no carga otra', async () => {
+    const t = preparar('2027-01-10T05:59:00')
+    await cargarAlta(t)
+    fallar(t, 'POST', /\/api\/reservas$/)
+    await t.usuario.click(boton('Guardar reserva'))
+    expect(await ventana().findByText('No sabemos si se guardó.')).toBeInTheDocument()
+    await pasar(t, '2027-01-10T06:00:00')
+    await waitFor(() => expect(ventana().queryByText('Es la noche que está terminando.')).toBeNull())
+    expect(ventana().getByLabelText('Entrada')).toHaveValue('09/01/2027')
+    expect(ventana().getByLabelText('Salida')).toHaveValue('10/01/2027')
   })
 
   it('un bloqueo sin tocar no pasa a tener cambios a medianoche', async () => {
@@ -285,7 +298,7 @@ describe('el cambio de día con un formulario abierto', () => {
   })
 
   it('un cambio de habitación sin tocar, tampoco cuando cambia el día', async () => {
-    const t = preparar('2027-01-10T09:59:00')
+    const t = preparar('2027-01-09T23:59:00')
     const { id } = t.reservar({ entrada: '2027-01-08' })
     t.llamar('POST', `/api/reservas/${id}/checkin`)
     t.abrir()
@@ -294,7 +307,7 @@ describe('el cambio de día con un formulario abierto', () => {
     await t.usuario.click(await screen.findByRole('button', { name: 'Cambiar de habitación' }))
     const desde = () => ventana().getByLabelText('Desde qué día').parentElement!.querySelector('input[type=date]')!
     const antes = desde().getAttribute('min')
-    await pasar(t, '2027-01-10T10:00:00')
+    await pasar(t, '2027-01-10T00:00:00')
     await waitFor(() => expect(desde().getAttribute('min')).not.toBe(antes))
     await t.usuario.click(boton('Cerrar'))
     expect(screen.queryByRole('dialog')).toBeNull()

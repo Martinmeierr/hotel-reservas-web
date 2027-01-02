@@ -41,7 +41,7 @@ La API tiene que aceptar el origen de Pages en `HOTEL_ORIGENES`.
 
 ## Para tener en cuenta
 
-- **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. Son dos: `hoy`, el día del hotel, que cambia a las 10:00, y `fecha`, la del calendario, que se usa sólo para la plata, la salida, la fecha de nacimiento y desde cuándo se puede hacer el check-in. El linter no deja usar el reloj del navegador.
+- **Las fechas** son texto `AAAA-MM-DD` y «hoy» viene siempre de la API. Es la fecha del calendario de Buenos Aires y cambia a las 00:00 (`fecha` es la misma, se mantiene por compatibilidad). Con `madrugada`, de 00:00 a 6:00, el alta propone la noche que está terminando. El linter no deja usar el reloj del navegador.
 - **La plata** va en pesos enteros. El precio total de la estadía se escribe siempre a mano (la tarifa es una referencia interna) y no se recalcula solo.
 - **La seña** se corrige o se quita desde el detalle («Editar seña»), mandando la que se veía al empezar: si otra persona la cambió, no se pisa.
 - **Los horarios**: sin hora cargada vale la habitual (entra 14:00, sale 10:00). Entrar antes o salir después es especial, y lo decide sólo `src/lib/horarios.ts`. Lo que se cobra por eso (`adicional`) va aparte del precio y suma al saldo. Si se pisa con otra reserva de la misma habitación no se guarda: se pregunta, y se puede guardar igual.

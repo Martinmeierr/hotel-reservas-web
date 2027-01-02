@@ -328,16 +328,15 @@ test('con un diálogo abierto la página de fondo no se desplaza ni se corre', a
   expect(await page.evaluate(() => scrollY)).toBe(antes)
 })
 
-test('entre la medianoche y las 10 el aviso se ve en la cabecera, sin desplazarse', async ({ page, api }) => {
+test('de madrugada el aviso se ve en la cabecera, sin desplazarse', async ({ page, api }) => {
   await page.setViewportSize({ width: 1366, height: 640 })
-  // Como a la madrugada: el día del hotel es el anterior al del calendario.
   await page.route('**/api/sesion', async (ruta) => {
     const respuesta = await ruta.fetch()
-    await ruta.fulfill({ response: respuesta, json: { ...((await respuesta.json()) as object), hoy: api.dia(0), fecha: api.dia(1) } })
+    await ruta.fulfill({ response: respuesta, json: { ...((await respuesta.json()) as object), hoy: api.dia(0), fecha: api.dia(0), madrugada: true } })
   })
   await page.goto('/#/reservas')
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
-  const aviso = dialogo(page).getByText('Esta noche termina hoy a las 10.')
+  const aviso = dialogo(page).getByText('Es la noche que está terminando.')
   await expect(aviso).toBeInViewport({ ratio: 1 })
   await elegir(habitacionAlta(page), /^\d+ · [^(]*$/).catch(() => undefined)
   await entra(page, 'Nueva reserva de madrugada', [guardar(page), dialogo(page).getByRole('button', { name: /^Poner entrada/ })])

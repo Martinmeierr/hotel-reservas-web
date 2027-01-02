@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { mkdirSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { numerica, sumarDias } from '../src/lib/fechas.ts'
-import { aviso, dialogo, elegir, expect, hab, habitacionAlta, test, unico } from './apoyo.ts'
+import { aviso, dialogo, elegir, expect, hab, habitacionAlta, test, unico, pestana } from './apoyo.ts'
 
 const MUESTRAS = process.env.MUESTRAS
 if (MUESTRAS) mkdirSync(MUESTRAS, { recursive: true })
@@ -92,7 +92,7 @@ for (const vista of VISTAS) {
     await revisar('detalle-choque')
 
     await ir('/#/tablero')
-    const seccion = page.getByText('Horarios especiales de hoy')
+    const seccion = await pestana(page, 'Avisos')
     await expect(page.getByText(/sale a las 18:00/).first()).toBeVisible()
     await expect(page.getByText(/entra a las 9:00/)).toBeVisible()
     await revisar('tablero', seccion)

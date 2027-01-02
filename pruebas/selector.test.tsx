@@ -9,7 +9,7 @@ const habitacion = () => dialogo().getByLabelText('Habitación')
 async function abrirAlta() {
   const t = montar()
   t.abrir()
-  await screen.findByText('Entradas de hoy')
+  await screen.findByRole('tab', { name: /^Faltan entrar/ })
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
   return t

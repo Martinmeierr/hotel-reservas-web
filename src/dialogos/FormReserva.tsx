@@ -25,6 +25,8 @@ interface Props {
   habitacion?: string | undefined
   entrada?: string | undefined
   hoy: string
+  /** De 00:00 a 6:00 se propone la noche que está terminando: la del que llega de madrugada. */
+  madrugada?: boolean
   /** La del calendario, para la salida y la fecha de nacimiento. */
   fecha: string
   alCerrar: () => void
@@ -113,10 +115,11 @@ function errorServidor(e: unknown, esAlta: boolean, repetida: boolean): Resultad
   return { tono: 'bad', fuerte: 'No se guardó.', resto: mensajeDe(e) }
 }
 
-export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, fecha, alCerrar, alGuardar, alVer }: Props) {
+export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: entradaInicial, hoy, madrugada = false, fecha, alCerrar, alGuardar, alVer }: Props) {
+  const propuesta = madrugada ? sumarDias(hoy, -1) : hoy
   const [d, setD] = useState<Borrador>(() => ({
-    entrada: r?.entrada ?? entradaInicial ?? hoy,
-    salida: r?.salida ?? sumarDias(entradaInicial ?? hoy, 1),
+    entrada: r?.entrada ?? entradaInicial ?? propuesta,
+    salida: r?.salida ?? sumarDias(entradaInicial ?? propuesta, 1),
     habitacion: r?.habitacion ?? habInicial,
     otras: [],
     designaciones: [r?.designacion ?? ''],
@@ -144,16 +147,6 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const [inicial, setInicial] = useState(d)
   /** `choques`: no se guardó porque el horario se pisa, y hay que decidir. */
   const [error, setError] = useState<(Resultado & { choques?: ChoqueHorario[] }) | null>(null)
-  // A las 10 el alta que nadie fechó pasa al día nuevo: si no, guardaría una noche que ya terminó.
-  const [dia, setDia] = useState(hoy)
-  if (dia !== hoy) {
-    setDia(hoy)
-    if (!r && !entradaInicial && !fechada && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
-      setError(null)
-      setD({ ...d, entrada: hoy, salida: sumarDias(hoy, 1) })
-      setInicial({ ...inicial, entrada: hoy, salida: sumarDias(hoy, 1) })
-    }
-  }
   /** El precio total de la estadía: se escribe a mano y nunca se calcula. */
   const [monto, setMonto] = useState(r ? miles(r.monto) : '')
   /** Para cuántas noches se escribió o se confirmó ese total; 0, todavía ninguna. */
@@ -208,6 +201,17 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
   const ocupadaPorEsa = opciones.some((h) => !h.libre && h.choque && h.choque.reserva_id !== null && todas.includes(h.numero) && dudosas.includes(h.numero))
   const mensaje = (revision.tono === 'bad' && error?.choques ? null : error) ?? (ocupadaPorEsa && revision.tono === 'bad' ? { ...revision, resto: `${revision.resto} ${PUEDE_SER_ESA}` } : revision)
   const guardando = alta.isPending || edicion.isPending
+  // A las 6 el alta que nadie fechó pasa a la noche que viene: si no, guardaría una que ya terminó.
+  // Con un guardado en curso o en duda se queda quieta: repetirlo con otras noches cargaría una segunda reserva.
+  const [dia, setDia] = useState(propuesta)
+  if (dia !== propuesta && !guardando && !duda) {
+    setDia(propuesta)
+    if (!r && !entradaInicial && !fechada && d.entrada === dia && d.salida === sumarDias(dia, 1)) {
+      setError(null)
+      setD({ ...d, entrada: propuesta, salida: sumarDias(propuesta, 1) })
+      setInicial({ ...inicial, entrada: propuesta, salida: sumarDias(propuesta, 1) })
+    }
+  }
   const horas = horarioDe(d)
   const sobraAdicional = r && adicionalDe(r) > 0 && !horas.temprana && !horas.tardia
 
@@ -388,10 +392,10 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
     if (campo instanceof HTMLElement) campo.focus()
   }
 
-  // De 00:00 a 10:00 se propone la noche que está terminando: sirve para el que llega de madrugada, no para el de la mañana.
-  const deMadrugada = !r && hoy < fecha && d.entrada === hoy && d.salida === fecha && (
+  // Sirve para el que llega ahora y se va a la mañana, no para el que se queda la noche que viene.
+  const deMadrugada = !r && madrugada && d.entrada === propuesta && d.salida === hoy && (
     <div className="msg info mdl-aviso">
-      <b>Esta noche termina hoy a las 10.</b> Si llega ahora y se queda la noche que viene, la entrada es el {corta(fecha)}.{' '}
+      <b>Es la noche que está terminando.</b> Si llega ahora y se queda la noche que viene, la entrada es el {corta(fecha)}.{' '}
       <button type="button" className="btn sm" onClick={() => poner({ entrada: fecha, salida: sumarDias(fecha, 1) })}>Poner entrada el {corta(fecha)}</button>
     </div>
   )

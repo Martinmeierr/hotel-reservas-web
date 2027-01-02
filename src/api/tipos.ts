@@ -48,6 +48,9 @@ export interface Reserva {
   adicional?: number
   desayuno_personas: number | null
   atrasada: boolean
+  /** Cuándo entró y cuándo se fue (ISO). Ausentes si la API es anterior. */
+  ingreso_el?: string | null
+  salio_el?: string | null
   /** Suma del recargo de los pagos vigentes. No entra en `pagado` ni en `saldo`. */
   recargos: number
 }
@@ -134,11 +137,14 @@ export interface Barra {
   entra?: string | null
   sale?: string | null
 }
-/**
- * `hoy` es el día del hotel, que cambia a las 10:00; `fecha`, la del calendario, que cambia a medianoche.
- * Con `fecha` van la plata, la salida, la fecha de nacimiento y desde cuándo se puede entrar; todo lo demás, con `hoy`.
- */
-export interface Sesion { ok: true; hoy: string; fecha: string }
+/** `hoy` y `fecha` son la misma: la del calendario, que cambia a medianoche. */
+export interface Sesion {
+  ok: true
+  hoy: string
+  fecha: string
+  /** De 00:00 a 6:00: el alta propone la noche que está terminando. */
+  madrugada?: boolean
+}
 
 /** `hasta` es el último día que se ve. */
 export interface Planilla { hoy: string; desde: string; hasta: string; habitaciones: { numero: string; tipo: string; activa: boolean }[]; barras: Barra[] }
@@ -147,11 +153,9 @@ export interface Tablero {
   fecha: string
   hoy: string
   llegadas: Reserva[]
-  /** De medianoche a las 10, las que entran en la fecha que empieza: ya se les puede hacer el check-in. Una API anterior no lo manda. */
-  proximas?: Reserva[]
-  /** Lo mismo con las que se van esa mañana. */
-  proximas_salidas?: Reserva[]
   salidas: Reserva[]
+  /** Una por habitación ocupada en este momento, con la habitación en la que está. */
+  alojados: Reserva[]
   avance: {
     ocupadas: number
     llegadas_hechas: number

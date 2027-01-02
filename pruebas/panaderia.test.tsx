@@ -261,7 +261,7 @@ describe('ventana', () => {
     t.abrir()
     await armar(t)
     expect(enviar()).toBeDisabled()
-    expect(dialogo().getByText('Cerrado por ahora: se puede enviar desde mañana a las 10:00.')).toBeVisible()
+    expect(dialogo().getByText('Cerrado por ahora: se puede enviar desde mañana a las 9:00.')).toBeVisible()
   })
 
   it('tras un error incierto, el reintento lleva la misma operación', async () => {

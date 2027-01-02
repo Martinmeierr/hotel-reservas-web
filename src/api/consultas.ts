@@ -35,7 +35,7 @@ export const useSesion = () =>
     queryKey: ['sesion'],
     queryFn: async ({ signal }): Promise<Sesion> => {
       const s = await pedir<Omit<Sesion, 'fecha'> & Partial<Sesion>>('GET', '/api/sesion', { signal })
-      // Una API anterior al día hotelero manda sólo `hoy`.
+      // Una API muy anterior manda sólo `hoy`.
       return { ...s, fecha: s.fecha ?? s.hoy }
     },
     refetchInterval: 60_000,

@@ -24,7 +24,7 @@ function hotel() {
 }
 async function abrirAlta(t: T) {
   t.abrir()
-  await screen.findByText('Entradas de hoy')
+  await screen.findByRole('tab', { name: /^Faltan entrar/ })
   await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
   await screen.findByText(/habitaciones libres/)
   await elegir(t.usuario, dialogo().getByLabelText('Habitación'), hab('4'))

@@ -39,7 +39,7 @@ test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero
   await api.vaciar('31')
   await page.clock.install({ time: new Date('2031-05-05T12:00:00Z') })
   await page.goto('/')
-  await expect(page.getByText(larga(api.hoy))).toBeVisible()
+  await expect(page.getByText(larga(api.hoy).replace(',', ''))).toBeVisible()
   await page.getByRole('button', { name: 'Nueva reserva' }).click()
   await expect(dialogo(page).getByLabel('Entrada', { exact: true })).toHaveValue(numerica(api.hoy))
   await page.keyboard.press('Escape')
@@ -47,7 +47,7 @@ test('la fecha sale de la API aunque el reloj del equipo esté mal, y el tablero
   await api.reservar({ habitacion: '31', nombre })
   await expect(page.getByText(nombre)).toHaveCount(0)
   await page.clock.fastForward(31_000)
-  await expect(page.getByRole('region', { name: 'Entradas de hoy' }).getByText(nombre)).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Faltan entrar hoy' }).getByText(nombre)).toBeVisible()
 })
 
 test('Escape cierra el diálogo y el foco vuelve a donde estaba', async ({ page }) => {

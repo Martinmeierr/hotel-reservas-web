@@ -2,6 +2,7 @@ import { numerica } from '../src/lib/fechas.ts'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { sesion } from '../src/api/cliente.ts'
+import { elegirPestana } from '../src/lib/preferencias.ts'
 import { altaCerrada, HOY, montar, conLaLista, elegir, hab } from './ayuda.tsx'
 
 const dialogo = () => within(screen.getByRole('dialog'))
@@ -57,7 +58,7 @@ describe('ingreso', () => {
   it('salir cierra la sesión aunque el servidor no responda', async () => {
     const t = montar()
     t.abrir()
-    await screen.findByText('Entradas de hoy')
+    await screen.findByRole('tab', { name: /^Faltan entrar/ })
     t.control.interceptar = () => Promise.reject(new TypeError('sin red'))
     await t.usuario.click(screen.getByRole('button', { name: 'Salir' }))
     expect(screen.getByLabelText('Contraseña')).toBeVisible()
@@ -90,7 +91,7 @@ describe('ingreso', () => {
 describe('alta de reserva', () => {
   async function abrirAlta(t: ReturnType<typeof montar>) {
     t.abrir()
-    await screen.findByText('Entradas de hoy')
+    await screen.findByRole('tab', { name: /^Faltan entrar/ })
     await t.usuario.click(screen.getByRole('button', { name: 'Nueva reserva' }))
     await screen.findByText(/habitaciones libres/)
   }
@@ -202,6 +203,7 @@ describe('detalle', () => {
     const { id } = t.reservar({ salida: '2027-01-11' })
     t.llamar('POST', `/api/reservas/${id}/checkin`)
     t.reloj.hoy = '2027-01-11'
+    elegirPestana('salir')
     await abrirDetalle(t)
     expect(dialogo().getByText('Tiene saldo pendiente.')).toBeVisible()
     await t.usuario.click(dialogo().getByRole('button', { name: 'Hacer check-out' }))
