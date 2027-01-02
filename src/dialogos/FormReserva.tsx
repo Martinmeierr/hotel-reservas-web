@@ -531,7 +531,7 @@ export function FormReserva({ reserva: r, habitacion: habInicial = '', entrada: 
                 {(id) => <input id={id} name="documento" autoComplete="off" maxLength={60} value={d.documento} onChange={(e) => poner({ documento: e.target.value })} />}
               </Campo>
               <Campo etiqueta="Fecha de nacimiento">
-                {(id) => <EntradaFecha id={id} name="fecha_nacimiento" min="1900-01-01" max={fecha} valor={d.fecha_nacimiento} alCambiar={(v) => poner({ fecha_nacimiento: v })} />}
+                {(id) => <EntradaFecha id={id} name="fecha_nacimiento" nacimiento min="1900-01-01" max={fecha} valor={d.fecha_nacimiento} alCambiar={(v) => poner({ fecha_nacimiento: v })} />}
               </Campo>
               <Campo etiqueta="Patente">
                 {(id) => <input id={id} name="patente" autoComplete="off" maxLength={20} value={d.patente} onChange={(e) => poner({ patente: e.target.value })} />}

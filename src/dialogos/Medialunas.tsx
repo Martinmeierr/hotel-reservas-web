@@ -8,7 +8,7 @@ import { Circulo, Datos, Pastilla } from '../componentes/Partes.tsx'
 import { HistorialPedidos, PedidosDelDia } from '../componentes/PedidosPanaderia.tsx'
 import { diaDesayuno, enDocenas, estimacion, faltantes, paraCuando, titular } from '../lib/medialunas.ts'
 import { hora } from '../lib/momentos.ts'
-import { botonDe, oferta, panaderiaDe, vivos } from '../lib/panaderia.ts'
+import { botonDe, oferta, panaderiaDe, sinResolver, vivos } from '../lib/panaderia.ts'
 import { enumerar, plural } from '../lib/texto.ts'
 import { useDialogos } from './contexto.ts'
 
@@ -122,6 +122,9 @@ function Pedido({ m }: { m: Datos_ }) {
         ? <button type="button" className="btn" disabled={pedido.isPending} onClick={() => marcar(false)}>Deshacer</button>
         // Con la panadería, lo principal es pedir desde acá; «Ya pedido» queda para lo pedido por afuera.
         : (!p || o || !vivos(p).length) && <button type="button" className={p ? 'btn' : 'cta'} disabled={pedido.isPending} onClick={() => marcar(true)}>Ya pedido</button>}
+      {p && !o && !p.pedidos.some(sinResolver) && (
+        <button type="button" className="btn" onClick={() => abrir({ tipo: 'pedido', otro: true }, { tipo: 'medialunas' })}>Hacer otro pedido</button>
+      )}
       {p && (o || p.pedidos.length > 0) && (
         <button type="button" className={o ? 'cta' : 'btn'} onClick={() => abrir({ tipo: 'pedido' }, { tipo: 'medialunas' })}>{o ? botonDe(o) : 'Ver pedido'}</button>
       )}

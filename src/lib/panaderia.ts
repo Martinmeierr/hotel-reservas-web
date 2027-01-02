@@ -30,9 +30,11 @@ export const motivoDe = (m: MotivoPedido | null): string => (m ? MOTIVOS[m] ?? '
 export function panaderiaDe(m: ResumenMedialunas): Panaderia | null {
   const p = m.panaderia
   if (!p?.configurada) return null
-  // Lo pedido por teléfono no se sabe cuánto fue: falta sólo lo que subió la cuenta desde el último pedido.
+  // Lo pedido por teléfono no se sabe cuánto fue. Después del último pedido, ya cubrió lo que faltaba; antes, falta sólo lo que subió la cuenta desde ese pedido.
   const ultimo = m.pedido_el ? p.pedidos.find((x) => x.estado !== 'rechazado' && x.docenas > 0) : undefined
-  return ultimo ? { ...p, faltan: Math.min(p.faltan, Math.max(0, m.docenas - ultimo.hacian_falta)) } : p
+  if (!ultimo) return p
+  const cubierto = Date.parse(m.pedido_el ?? '') > Date.parse(ultimo.creado_el)
+  return { ...p, faltan: cubierto ? 0 : Math.min(p.faltan, Math.max(0, m.docenas - ultimo.hacian_falta)) }
 }
 
 export const enCamino = (p: PedidoPanaderia) => p.estado === 'en_cola' || p.estado === 'enviando'

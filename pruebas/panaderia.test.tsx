@@ -16,7 +16,7 @@ function escena({ configurada = true, ruta = '#/tablero', recordatorio = false }
   return t
 }
 const medialunas = (t: T) => t.llamar<Medialunas>('GET', '/api/medialunas')
-const pedirPorApi = (t: T, d: Partial<{ docenas: number; pan_kg: number }> = {}) => {
+const pedirPorApi = (t: T, d: Partial<{ docenas: number; pan_kg: number; operacion: string }> = {}) => {
   const m = medialunas(t)
   t.llamar('POST', '/api/panaderia/pedidos', { fecha: m.fecha, docenas: m.docenas, pan_kg: 0, ultimo: m.panaderia!.ultimo, operacion: crypto.randomUUID(), ...d })
   return medialunas(t)
@@ -280,6 +280,60 @@ describe('ventana', () => {
     expect(a).toBe(b)
   })
 
+  /** La API lo anota, la respuesta se pierde y después se marca que no llegó. `aCiegas`: la pantalla no se entera. */
+  const perderRespuesta = async (t: T, aCiegas = false) => {
+    t.api.panaderia.respuesta = 'sin_respuesta'
+    t.abrir()
+    await armar(t)
+    t.control.interceptar = (m) => {
+      if (m !== 'POST') return undefined
+      t.control.interceptar = undefined
+      const { panaderia } = pedirPorApi(t, { operacion: (envios(t).at(-1)!.cuerpo as { operacion: string }).operacion })
+      t.llamar('POST', `/api/panaderia/pedidos/${panaderia!.pedidos[0]!.id}/resolver`, { llego: false })
+      t.api.panaderia.respuesta = 'ok'
+      if (aCiegas) t.control.interceptar = (x) => (x === 'GET' ? { estado: 500, cuerpo: { error: 'x', mensaje: 'x' } } : undefined)
+      return { estado: 500, cuerpo: { error: 'x', mensaje: 'x' } }
+    }
+    await t.usuario.click(enviar())
+    await t.confirmar(/Tocá de nuevo/)
+    expect(await dialogo().findByText('No sabemos si salió.')).toBeVisible()
+  }
+
+  it('tras uno dudoso que no llegó, el siguiente se manda de verdad', async () => {
+    const t = escena()
+    await perderRespuesta(t)
+    await t.usuario.click(await dialogo().findByRole('button', { name: 'Ya lo vi' }))
+    await t.usuario.click(enviar())
+    await t.confirmar(/Tocá de nuevo/)
+    await waitFor(() => expect(medialunas(t).panaderia?.pedidos).toHaveLength(2))
+    expect(medialunas(t).panaderia?.pedidos[0]?.estado).not.toBe('rechazado')
+  })
+
+  it('si la pantalla no se enteró de que no llegó, repetirlo no dice que salió', async () => {
+    const t = escena()
+    await perderRespuesta(t, true)
+    await t.usuario.click(enviar())
+    await t.confirmar(/Tocá de nuevo/)
+    expect(await screen.findByText(/Ese pedido no se guardó en la panadería/)).toBeInTheDocument()
+    expect(screen.queryByText('Pedido en camino a la panadería')).toBeNull()
+    expect(await dialogo().findByRole('button', { name: 'Ya lo vi' })).toBeVisible()
+  })
+
+  it('uno dudoso no se cierra sin preguntar, aunque se toquen las cantidades', async () => {
+    const t = escena()
+    t.abrir()
+    await armar(t)
+    t.control.interceptar = (m) => (m === 'POST' ? { estado: 500, cuerpo: { error: 'x', mensaje: 'x' } } : undefined)
+    await t.usuario.click(enviar())
+    await t.confirmar(/Tocá de nuevo/)
+    await dialogo().findByText('No sabemos si salió.')
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Sumar una docena' }))
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Restar una docena' }))
+    expect(dialogo().getByText('No sabemos si salió.')).toBeVisible()
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Cancelar' }))
+    expect(await screen.findByRole('button', { name: 'Descartar' })).toBeVisible()
+  })
+
   it('si otro pide mientras está abierta, no pisa lo escrito y hay que verlo antes de enviar', async () => {
     const t = escena()
     t.abrir()
@@ -349,6 +403,42 @@ describe('otro pedido', () => {
     expect(oferta(medialunas(t))).toEqual({ sugerido: 2, diferencia: true })
     t.abrir()
     expect(await franja()).toHaveTextContent('Faltan 2 docenas')
+  })
+
+  it('la diferencia pedida por teléfono después ya no se ofrece', () => {
+    const t = escena()
+    pedirPorApi(t, { docenas: 4 })
+    t.reservar({ habitacion: '5', nombre: 'Prueba Cinco', desayuno: true, pax: 10 })
+    const m = medialunas(t)
+    expect(oferta(m)).toEqual({ sugerido: 2, diferencia: true })
+    const despues = new Date(Date.parse(m.panaderia!.pedidos[0]!.creado_el) + 60_000).toISOString()
+    expect(oferta({ ...m, pedido_el: despues })).toBeNull()
+  })
+
+  it('«Ya pedido» marcado en otro lado con la ventana abierta: hay que verlo antes de enviar', async () => {
+    const t = escena()
+    t.abrir()
+    await armar(t)
+    expect(enviar()).toBeEnabled()
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    // Pasado el rato en que no se vuelve a preguntar.
+    const ahora = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    expect(await dialogo().findByText(/Recién se marcó que las medialunas ya están pedidas/)).toBeVisible()
+    ahora.mockRestore()
+    expect(enviar()).toBeDisabled()
+    await t.usuario.click(dialogo().getByRole('button', { name: 'Ya lo vi' }))
+    expect(enviar()).toBeEnabled()
+  })
+
+  it('en el detalle también está', async () => {
+    const t = escena()
+    t.llamar('PUT', '/api/medialunas/pedido', { fecha: '2027-01-11', pedido: true })
+    t.abrir()
+    await t.usuario.click(within(await franja()).getByRole('button', { name: 'Ver detalle' }))
+    await t.usuario.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Hacer otro pedido' }))
+    await screen.findByRole('dialog', { name: 'Pedido a la panadería' })
+    expect(campo()).toHaveValue('0')
   })
 
   it('sólo pan, con las medialunas pedidas por teléfono: no ofrece las medialunas', () => {

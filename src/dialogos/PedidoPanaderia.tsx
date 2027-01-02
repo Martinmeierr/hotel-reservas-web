@@ -47,23 +47,26 @@ const OTRO: Oferta = { sugerido: 0, diferencia: false }
 
 function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialunas; p: Panaderia; fecha: string; inicial: Oferta; children: ReactNode; alCerrar: () => void }) {
   const envio = useEnviarPedido()
-  /** Uno por ventana: repetir un envío dudoso no puede duplicarlo. */
-  const [operacion] = useState(() => crypto.randomUUID())
+  /** Repetir un envío dudoso no puede duplicarlo. Cambia sólo con «Ya lo vi»: ahí va otro `ultimo`, y el anterior, si sigue viajando, se rechaza. */
+  const [operacion, setOperacion] = useState(() => crypto.randomUUID())
   /** Lo que había a la vista al empezar, o lo último que se dijo haber visto. */
-  const [visto, setVisto] = useState({ fecha: m.fecha, ultimo: p.ultimo })
+  const [visto, setVisto] = useState({ fecha: m.fecha, ultimo: p.ultimo, marcado: m.pedido_el })
   const [docenas, setDocenas] = useState(String(inicial.sugerido))
   const [conPan, setConPan] = useState(false)
   const [pan, setPan] = useState('0')
+  /** Hubo un envío sin respuesta. Cambiar las cantidades no lo aclara. */
+  const [dudoso, setDudoso] = useState(false)
   const id = useId()
   useOcupado(envio.isPending)
-  useSinGuardar(docenas !== String(inicial.sugerido) || conPan, envio.isError && esIncierto(envio.error) ? 'revisá el pedido en el Tablero' : undefined)
+  useSinGuardar(docenas !== String(inicial.sugerido) || conPan || dudoso, dudoso ? 'revisá el pedido en el Tablero' : undefined)
 
   const n = leerDocenas(docenas)
   const k = conPan ? leerKilos(pan) : 0
   const sugerido = oferta(m)?.sugerido ?? 0
   const cambio = m.fecha !== visto.fecha
     ? `Cambió el día: ahora el pedido es para el desayuno del ${diaDesayuno(m.fecha)}.`
-    : p.ultimo !== visto.ultimo ? 'Recién se hizo otro pedido para esta entrega. Miralo antes de enviar.' : ''
+    : p.ultimo !== visto.ultimo ? 'Recién se hizo otro pedido para esta entrega. Miralo antes de enviar.'
+    : m.pedido_el && m.pedido_el !== visto.marcado ? 'Recién se marcó que las medialunas ya están pedidas. Fijate si hace falta pedir más.' : ''
   const impide = !p.abierta ? cerrada(p, fecha)
     : p.pedidos.some(sinResolver) ? 'Hay un pedido sin resolver: primero hay que saber si llegó.'
     : cambio ? 'Confirmá que viste el aviso.'
@@ -80,11 +83,20 @@ function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialuna
   function enviar() {
     if (impide || envio.isPending || n === null || k === null) return
     envio.mutate({ fecha: visto.fecha, docenas: n, pan_kg: k, ultimo: visto.ultimo, operacion }, {
-      onSuccess: () => {
+      onSuccess: (r) => {
+        // Era la repetición de uno que ya se había anotado y no salió: no se mandó nada nuevo.
+        if (r.panaderia?.pedidos[0]?.estado === 'rechazado') return avisar('Ese pedido no se guardó en la panadería. Miralo y envialo de nuevo.')
         avisar('Pedido en camino a la panadería')
         alCerrar()
       },
+      onError: (e) => { if (esIncierto(e)) setDudoso(true) },
     })
+  }
+  function yaLoVi() {
+    envio.reset()
+    setVisto({ fecha: m.fecha, ultimo: p.ultimo, marcado: m.pedido_el })
+    setOperacion(crypto.randomUUID())
+    setDudoso(false)
   }
 
   return (
@@ -94,7 +106,7 @@ function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialuna
         {cambio && (
           <div className="msg info" role="alert">
             <p><b>Ojo.</b> {cambio}</p>
-            <button type="button" className="btn sm" onClick={() => setVisto({ fecha: m.fecha, ultimo: p.ultimo })}>Ya lo vi</button>
+            <button type="button" className="btn sm" onClick={yaLoVi}>Ya lo vi</button>
           </div>
         )}
         <Cantidad etiqueta="Medialunas de manteca (docenas)" unidad="una docena" valor={docenas} numero={n} paso={1} max={MAX_DOCENAS} ayuda={ayuda} error={`Un número entero, de 0 a ${MAX_DOCENAS}.`} alCambiar={cambiar(setDocenas)} />
@@ -103,13 +115,13 @@ function Formulario({ m, p, fecha, inicial, children, alCerrar }: { m: Medialuna
         <HistorialPedidos />
       </div>
       <div className="mdl-f">
-        <div className={envio.isError ? 'mdl-sum bad' : 'mdl-sum info'} id={id} role="status">
-          {envio.isError
-            ? esIncierto(envio.error) ? <><b>No sabemos si salió.</b> Mirá el pedido antes de repetirlo.</> : <><b>No se envió.</b> {mensajeDe(envio.error)}</>
-            : impide && <b>{impide}</b>}
+        <div className={envio.isError || (dudoso && !impide) ? 'mdl-sum bad' : 'mdl-sum info'} id={id} role="status">
+          {envio.isError && !esIncierto(envio.error) ? <><b>No se envió.</b> {mensajeDe(envio.error)}</>
+            : impide && !envio.isError ? <b>{impide}</b>
+            : dudoso && <><b>No sabemos si salió.</b> Mirá el pedido antes de repetirlo.</>}
         </div>
         <BotonCancelar disabled={envio.isPending} />
-        <BotonConfirmar className="cta" confirmar="¿Enviar? Tocá de nuevo" descripcion={id} disabled={Boolean(impide) || envio.isPending} reinicio={[docenas, conPan, pan, sugerido, p.ultimo, m.fecha].join()} alConfirmar={enviar}>
+        <BotonConfirmar className="cta" confirmar="¿Enviar? Tocá de nuevo" descripcion={id} disabled={Boolean(impide) || envio.isPending} reinicio={[docenas, conPan, pan, sugerido, p.ultimo, m.fecha, m.pedido_el].join()} alConfirmar={enviar}>
           {envio.isPending ? 'Enviando…' : 'Enviar pedido'}
         </BotonConfirmar>
       </div>

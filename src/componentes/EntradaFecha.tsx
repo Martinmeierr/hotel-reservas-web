@@ -12,6 +12,8 @@ interface Props {
   alCambiar: (fecha: string, elegida: boolean) => void
   min?: string | undefined
   max?: string | undefined
+  /** Un año de dos cifras puede ser del siglo pasado. */
+  nacimiento?: boolean
   disabled?: boolean
   required?: boolean
   alTeclear?: (e: KeyboardEvent<HTMLInputElement>) => void
@@ -23,7 +25,7 @@ interface Props {
  * La fecha, siempre día/mes/año: el campo del navegador la muestra con el mes primero según el idioma de la computadora.
  * Se escribe a mano o se elige en el calendario del navegador, que se abre desde el botón.
  */
-export function EntradaFecha({ id, name, valor, alCambiar, min, max, disabled = false, required = false, alTeclear, alSalir }: Props) {
+export function EntradaFecha({ id, name, valor, alCambiar, min, max, nacimiento = false, disabled = false, required = false, alTeclear, alSalir }: Props) {
   const campo = useRef<HTMLInputElement>(null)
   const [texto, setTexto] = useState(numerica(valor))
   // Si cambió desde afuera, vale eso y no lo que se había escrito.
@@ -32,7 +34,7 @@ export function EntradaFecha({ id, name, valor, alCambiar, min, max, disabled = 
   useEffect(() => campo.current?.setCustomValidity(mal ? 'La fecha va día/mes/año.' : ''), [mal])
 
   function acomodar(): string {
-    const fecha = completarFecha(visto, max) ?? ''
+    const fecha = completarFecha(visto, nacimiento ? max : undefined) ?? ''
     setTexto(fecha ? numerica(fecha) : visto.trim())
     if (fecha !== valor) alCambiar(fecha, false)
     return fecha

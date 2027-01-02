@@ -70,13 +70,13 @@ export function leerFecha(texto: string): string | null {
   const [, d = '', m = '', a = ''] = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/.exec(t) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(t) ?? []
   return armar(d, m, a)
 }
-/** Como `leerFecha`, pero ya terminada de escribir: acepta el año de dos cifras. Con `max`, el siglo es el que no la pasa. */
-export function completarFecha(texto: string, max?: string): string | null {
+/** Como `leerFecha`, pero ya terminada de escribir: acepta el año de dos cifras. Con `hasta` (un nacimiento), el siglo es el que no la pasa. */
+export function completarFecha(texto: string, hasta?: string): string | null {
   const t = texto.trim()
   const [, d = '', m = '', a] = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{2})$/.exec(t) ?? /^(\d{2})(\d{2})(\d{2})$/.exec(t) ?? []
   if (a === undefined) return leerFecha(t)
   const fecha = armar(d, m, `20${a}`)
-  return fecha && max && fecha > max ? armar(d, m, `19${a}`) : fecha
+  return fecha && hasta && fecha > hasta ? armar(d, m, `19${a}`) : fecha
 }
 export const larga = (s: string): string => mayuscula(fLarga.format(aFecha(s)))
 export const media = (s: string): string => mayuscula(fMedia.format(aFecha(s)))
