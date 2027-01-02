@@ -55,11 +55,12 @@ export class Api {
   /**
    * Corre una estadía un día hacia atrás, como si hubiera entrado ayer. La API no permite fabricar el pasado
    * (y está bien), así que se toca la base de pruebas.
+   * Si otra prueba ya dejó en esa habitación una estadía terminada de ayer, se la saca del medio.
    */
   async retroceder(id: number) {
     if (process.env.HOTEL_E2E === 'simulado') return void (await fetch(`${API}/_prueba/retroceder/${id}`, { method: 'POST' }))
     const servidor = process.env.HOTEL_PG ?? `postgres://${userInfo().username}@127.0.0.1:5432`
-    execFileSync('psql', [`${servidor}/${process.env.HOTEL_BASE_E2E ?? 'hotel_e2e'}`, '-qv', 'ON_ERROR_STOP=1', '-c', `update tramo set entrada = entrada - 1, salida = salida - 1, ocupada_el = ocupada_el - interval '1 day' where reserva_id = ${Number(id)}`])
+    execFileSync('psql', [`${servidor}/${process.env.HOTEL_BASE_E2E ?? 'hotel_e2e'}`, '-qv', 'ON_ERROR_STOP=1', '-c', `update tramo v set activo = false from tramo t where t.reserva_id = ${Number(id)} and v.habitacion_id = t.habitacion_id and v.reserva_id <> t.reserva_id and v.liberada_el is not null and v.entrada < t.salida - 1 and v.salida > t.entrada - 1; update tramo set entrada = entrada - 1, salida = salida - 1, ocupada_el = ocupada_el - interval '1 day' where reserva_id = ${Number(id)}`])
   }
 
   /** Un huésped que entró ayer y se va hoy. */
