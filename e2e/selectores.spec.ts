@@ -277,8 +277,8 @@ test('@webkit sin lugar debajo, la lista abre hacia arriba y no se recorta', asy
     expect(c).toEqual(antes)
     // Con un píxel de gracia: según dónde caiga el campo, el navegador redondea.
     expect(Math.abs(c.y - (l.y + l.height) - 6)).toBeLessThanOrEqual(1)
+    await sinRecorte(page)
   }).toPass({ timeout: 2_000 })
-  await sinRecorte(page)
 })
 
 test('dentro de un diálogo corto la lista se sale de él sin recortarse ni estirarlo', async ({ page }) => {

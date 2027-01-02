@@ -210,8 +210,13 @@ function useGrilla(completa: boolean, p: DatosPlanilla | undefined) {
     const clave = `${p.desde}/${p.hasta}`
     const nuevo = visto.current !== clave
     if (!nuevo && m.clientWidth === q.w && m.clientHeight === q.h && ancho === q.dia && completa === q.completa) return
-    // Al abrir, hoy a la vista con un par de días antes. Al cambiar de rango, desde el principio.
-    if (nuevo) mirado.current.dia = visto.current || p.hoy > p.hasta ? 0 : Math.max(0, diasEntre(p.desde, p.hoy) - 2)
+    // Se empieza por el principio. Sólo al abrir, si hoy no entra (en el celular), se corre hasta un par de días antes.
+    if (nuevo) {
+      const hasta = diasEntre(p.desde, p.hoy)
+      const columna = m.scrollWidth - largo(p) * ancho
+      const entra = columna + (hasta + 1) * ancho <= m.clientWidth
+      mirado.current.dia = visto.current || p.hoy > p.hasta || entra ? 0 : Math.max(0, hasta - 2)
+    }
     visto.current = clave
     m.scrollLeft = mirado.current.dia * ancho
     if (nuevo) mirado.current.alto = m.scrollTop

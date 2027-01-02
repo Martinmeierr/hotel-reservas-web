@@ -87,22 +87,38 @@ test('un recambio se toca; tocar una barra abre la reserva y un vacío abre el a
   }
 })
 
+test('al entrar se ve desde una semana atrás, con hoy a la vista; también al volver de otro lado', async ({ page, api }) => {
+  await abrir(page)
+  await seVe(page, api.dia(-7), api.dia(34))
+  await expect.poll(() => marco(page).evaluate((e) => e.scrollLeft)).toBe(0)
+  await expect(page.locator('.pl-dias .hoy')).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Mes que viene' }).click()
+  await page.getByRole('link', { name: 'Tablero' }).click()
+  await page.getByRole('link', { name: 'Planilla' }).click()
+  await seVe(page, api.dia(-7), api.dia(34))
+  // En el celular no entran los siete: arranca cerca de hoy, y lo de antes queda a la izquierda.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await seVe(page, api.dia(-7), api.dia(34))
+  await expect(page.locator('.pl-dias .hoy')).toBeInViewport({ ratio: 1 })
+})
+
 test('rango inicial, botones de 7 días y atajos; sobrevive a recargar', async ({ page, api }) => {
   await abrir(page)
-  await seVe(page, api.dia(-3), api.dia(38))
-  await expect(page.locator('.rinfo')).toHaveText(`42 días · ${describirRango({ desde: api.dia(-3), hasta: api.dia(38) })}`)
+  await seVe(page, api.dia(-7), api.dia(34))
+  await expect(page.locator('.rinfo')).toHaveText(`42 días · ${describirRango({ desde: api.dia(-7), hasta: api.dia(34) })}`)
   await expect(page.locator('.pl-dias .hoy')).toHaveText(new RegExp(`^${Number(api.hoy.slice(8))}\\D`))
   await page.getByRole('button', { name: 'Avanzar 7 días' }).click()
-  await seVe(page, api.dia(4), api.dia(45))
-  await expect(page.locator('.pl-dias .hoy')).toHaveCount(0)
+  await seVe(page, api.dia(0), api.dia(41))
+  await expect(page.locator('.pl-dias .hoy')).toHaveCount(1)
   await page.reload()
-  await seVe(page, api.dia(4), api.dia(45))
+  await seVe(page, api.dia(0), api.dia(41))
   await page.getByRole('button', { name: 'Retroceder 7 días' }).click()
   await page.getByRole('button', { name: 'Retroceder 7 días' }).click()
-  await seVe(page, api.dia(-10), api.dia(31))
+  await seVe(page, api.dia(-14), api.dia(27))
   const mes = api.hoy.slice(0, 7)
   const fin = (m: string) => sumarDias(`${sumarMeses(m, 1)}-01`, -1)
-  for (const [atajo, d, h] of [['Este mes', `${mes}-01`, fin(mes)], ['Mes que viene', `${sumarMeses(mes, 1)}-01`, fin(sumarMeses(mes, 1))], ['Dos meses', `${mes}-01`, fin(sumarMeses(mes, 1))], ['Desde hoy, 6 semanas', api.dia(-3), api.dia(38)]] as const) {
+  for (const [atajo, d, h] of [['Este mes', `${mes}-01`, fin(mes)], ['Mes que viene', `${sumarMeses(mes, 1)}-01`, fin(sumarMeses(mes, 1))], ['Dos meses', `${mes}-01`, fin(sumarMeses(mes, 1))], ['Desde hoy, 6 semanas', api.dia(-7), api.dia(34)]] as const) {
     await page.getByRole('button', { name: atajo }).click()
     await seVe(page, d, h)
   }
@@ -110,7 +126,7 @@ test('rango inicial, botones de 7 días y atajos; sobrevive a recargar', async (
   await seVe(page, `${mes}-01`, fin(sumarMeses(mes, 1)))
   // Un rango que no se entiende abre el de siempre, y en los bordes del período no hay a dónde correrse.
   await page.goto('/#/planilla?desde=2027-02-30&hasta=9')
-  await seVe(page, api.dia(-3), api.dia(38))
+  await seVe(page, api.dia(-7), api.dia(34))
   await abrir(page, '2099-12-10', '2099-12-31')
   await expect(page.getByRole('button', { name: 'Avanzar 7 días' })).toBeDisabled()
 })
@@ -221,7 +237,7 @@ test('el desplazamiento: hoy a la vista al abrir, al principio al cambiar, y qui
   expect(await x()).toBe(700)
   // El atajo del rango que ya se ve lleva al principio.
   await page.getByRole('button', { name: 'Desde hoy' }).click()
-  await seVe(page, api.dia(-3), api.dia(38))
+  await seVe(page, api.dia(-7), api.dia(34))
   await marco(page).evaluate((e) => e.scrollTo(300, 0))
   await page.getByRole('button', { name: 'Desde hoy' }).click()
   await expect.poll(x).toBe(0)

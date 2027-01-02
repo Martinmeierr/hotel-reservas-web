@@ -13,7 +13,8 @@ export const largo = (r: Rango): number => diasEntre(r.desde, r.hasta) + 1
 export const describirRango = ({ desde, hasta }: Rango): string => (desde === hasta ? corta(desde) : `${corta(desde)} al ${corta(hasta)}`)
 
 const mesEntero = (mes: string, hastaMes = mes): Rango => ({ desde: `${mes}-01`, hasta: `${hastaMes}-${diasDelMes(hastaMes)}` })
-export const rangoInicial = (hoy: string): Rango => ({ desde: sumarDias(hoy, -3), hasta: sumarDias(hoy, 38) })
+/** El de cada vez que se entra a la planilla: seis semanas desde una atrás. Con más, impresa no entra en una hoja. */
+export const rangoInicial = (hoy: string): Rango => ({ desde: sumarDias(hoy, -7), hasta: sumarDias(hoy, 34) })
 
 export function atajos(hoy: string): { nombre: string; rango: Rango }[] {
   const mes = mesDe(hoy)

@@ -104,12 +104,12 @@ describe('ancho de cada día en pantalla completa', () => {
 
 describe('rango que se ve', () => {
   const leer = (q: string) => leerRango(new URLSearchParams(q), HOY)
-  const inicial = r('2026-12-28', '2027-02-07')
+  const inicial = r('2026-12-24', '2027-02-03')
 
-  it('por defecto, de 3 días atrás a 6 semanas', () => {
+  it('por defecto, seis semanas desde una atrás', () => {
     expect(leer('')).toEqual(inicial)
     expect(largo(inicial)).toBe(42)
-    expect(describirRango(inicial)).toBe('lun 28/12 al dom 7/2')
+    expect(describirRango(inicial)).toBe('jue 24/12 al mié 3/2')
   })
   it('lee la dirección, y un enlace viejo abre su mes', () => {
     expect(leer('desde=2027-01-24&hasta=2027-02-21')).toEqual(r('2027-01-24', '2027-02-21'))
@@ -121,7 +121,7 @@ describe('rango que se ve', () => {
   })
   it('atajos', () => {
     expect(atajos(HOY).map((a) => [a.nombre, a.rango.desde, a.rango.hasta])).toEqual([
-      ['Desde hoy, 6 semanas', '2026-12-28', '2027-02-07'],
+      ['Desde hoy, 6 semanas', '2026-12-24', '2027-02-03'],
       ['Este mes', '2026-12-01', '2026-12-31'],
       ['Mes que viene', '2027-01-01', '2027-01-31'],
       ['Dos meses', '2026-12-01', '2027-01-31'],
@@ -151,7 +151,7 @@ describe('rango que se ve', () => {
     }), { numRuns: 500 })
   })
   it('correr conserva el largo y no se sale del período', async () => {
-    expect(correr(inicial, 7)).toEqual(r('2027-01-04', '2027-02-14'))
+    expect(correr(inicial, 7)).toEqual(r('2026-12-31', '2027-02-10'))
     expect(correr(r('2099-12-01', '2099-12-28'), 7)).toEqual(r('2099-12-04', '2099-12-31'))
     expect(correr(r('2000-01-03', '2000-01-09'), -7)).toEqual(r('2000-01-01', '2000-01-07'))
     await fc.assert(fc.property(rango, fc.constantFrom(-7, 7), (x, n) => {
